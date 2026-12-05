@@ -53,6 +53,7 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
   const selectedWallet = walletsForAccount.find((wallet) => wallet.id === walletId)
   const assignedCategoryId = requiresWallet ? selectedWallet?.category_id : selectedAccount?.category_id
   const canConfirm = Boolean(accountId && (!requiresWallet || selectedWallet) && categoryId && (transaction.type !== 'Gasto' || assignedCategoryId))
+  const fieldId = (name: string) => `review-${transaction.id}-${name}`
 
   function chooseAccount(nextAccountId: string) {
     const nextAccount = accounts.find((account) => account.id === nextAccountId)
@@ -88,23 +89,23 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
         <input type="hidden" name="id" value={transaction.id} />
 
         <div className="col-span-2">
-          <label className="text-xs text-ledger-muted">Descripción</label>
-          <input name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
+          <label htmlFor={fieldId('description')} className="text-xs text-ledger-muted">Descripción</label>
+          <input id={fieldId('description')} name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
         </div>
 
         <div>
-          <label className="text-xs text-ledger-muted">Fecha</label>
-          <input type="date" lang="es-CO" name="occurred_at" defaultValue={transaction.raw_data?.date_inferred ? '' : transaction.occurred_at} required className={inputClass} />
+          <label htmlFor={fieldId('date')} className="text-xs text-ledger-muted">Fecha</label>
+          <input id={fieldId('date')} type="date" lang="es-CO" name="occurred_at" defaultValue={transaction.raw_data?.date_inferred ? '' : transaction.occurred_at} required className={inputClass} />
         </div>
 
         <div>
-          <label className="text-xs text-ledger-muted">Monto</label>
-          <input type="number" name="amount" min="1" step="1" required defaultValue={transaction.raw_data?.amount_conflict ? '' : transaction.amount || ''} className={inputClass} />
+          <label htmlFor={fieldId('amount')} className="text-xs text-ledger-muted">Monto</label>
+          <input id={fieldId('amount')} type="number" name="amount" min="1" step="1" required defaultValue={transaction.raw_data?.amount_conflict ? '' : transaction.amount || ''} className={inputClass} />
         </div>
 
         <div>
-          <label className="text-xs text-ledger-muted">Categoría</label>
-          <select name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={Boolean(assignedCategoryId) || transaction.type === 'Gasto'} required className={inputClass}>
+          <label htmlFor={fieldId('category')} className="text-xs text-ledger-muted">Categoría</label>
+          <select id={fieldId('category')} name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={Boolean(assignedCategoryId) || transaction.type === 'Gasto'} required className={inputClass}>
             <option value="">Sin categoría asignada</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -112,16 +113,16 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
         </div>
 
         <div>
-          <label className="text-xs text-ledger-muted">Cuenta</label>
-          <select name="account_id" value={accountId} onChange={(e) => chooseAccount(e.target.value)} className={inputClass}>
+          <label htmlFor={fieldId('account')} className="text-xs text-ledger-muted">Cuenta</label>
+          <select id={fieldId('account')} name="account_id" value={accountId} onChange={(e) => chooseAccount(e.target.value)} className={inputClass}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
 
         {requiresWallet && (
           <div>
-            <label className="text-xs text-ledger-muted">Bolsillo</label>
-            <select name="wallet_id" value={walletId} onChange={(event) => chooseWallet(event.target.value)} required className={inputClass}>
+            <label htmlFor={fieldId('wallet')} className="text-xs text-ledger-muted">Bolsillo</label>
+            <select id={fieldId('wallet')} name="wallet_id" value={walletId} onChange={(event) => chooseWallet(event.target.value)} required className={inputClass}>
               <option value="">Selecciona un bolsillo</option>
               {walletsForAccount.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>

@@ -13,13 +13,13 @@ financial correctness, security, responsive behavior, or WCAG 2.2 AA.
 
 | Finding | Remediation | Evidence / limitation |
 |---|---|---|
-| A01 | Added category creation for empty workspaces in the category-budget and new-transaction journeys; category names are user-owned and limited to 80 characters. | Repeated, empty, and fresh-user browser flows still require live verification. |
-| A02 | Associated visible labels with date, type, account, wallet, category, destination, description, amount, exchange amount and necessary-state controls in new and edit forms. Account and wallet creation controls now have explicit names. | The dedicated browser/screen-reader keyboard pass remains open. |
-| A03 | Transaction status is reloaded for the month of the selected date, and historical entry/confirmation explicitly identifies the selected financial period. | Live historical-entry verification remains open. |
+| A01 | Added category creation for empty workspaces and an always-available “create another” action on category budgets; names are user-owned and limited to 80 characters. Category lookup/insert errors and success are announced, and return paths are restricted to the supported local route. | Repeated, empty, and fresh-user browser flows still require live verification. |
+| A02 | Associated labels with date, type, account, wallet, category, destination, description, amount, exchange amount and necessary-state controls in new, edit and review forms. Account, pocket, budget-threshold and yield controls have labels. | The dedicated browser/screen-reader keyboard pass remains open. |
+| A03 | Transaction status is reloaded for the month of the selected date; expenses remain blocked until matching-period status data is loaded. Entry and confirmation explicitly identify the selected financial period. | Live historical-entry verification remains open. |
 | A04 | Replaced the dashboard shortcut that merged review counts with Gmail by a source-neutral `Revisión` shortcut. | The global review count still includes all pending sources by design; email-specific counts require a separate source query. |
 | A05 | Clarified that the dashboard pocket count is limited to pockets with budget or movement in the selected period. | Live period-count verification remains open. |
 | A06 | Moved account creation behind a clear add-account disclosure after existing account summaries. Empty workspaces open the creator automatically. | Live account-management verification remains open. |
-| A07 | Added persistent desktop navigation with active-page semantics while retaining the mobile drawer. | Tablet/mobile navigation and drawer focus restoration remain open. |
+| A07 | Added persistent desktop navigation with active-page semantics while retaining the mobile drawer. The drawer has dialog semantics, Escape-to-close, focus containment and focus restoration. | Keyboard behavior has not been exercised in a browser; responsive presentation remains for the planned visual audit. |
 | A08 | Clarified in UI copy that category available values aggregate their assigned account/pocket locations and do not create a second pool of money. No financial formula or persisted record was changed. | The existing P2 contract and live transfer/rollover scenarios must close this separately. |
 | A09 | Added explicit accessible month names and visible Spanish period context. | Native month-picker text remains browser-locale-dependent; tablet/mobile density has not been captured locally. |
 | A10 | Preserved skip navigation, semantic headings, chart alternatives and disclosure controls while changing the tested surfaces. | Full contrast, target-size, keyboard and screen-reader validation remains open. |
@@ -30,6 +30,11 @@ financial correctness, security, responsive behavior, or WCAG 2.2 AA.
 - `npm.cmd run lint`: passed.
 - `npm.cmd run test:unit`: 52 tests passed.
 - `npm.cmd run build`: passed.
+
+The local Playwright Python package is not installed and the Docker daemon is
+unavailable. The local Supabase migration history is not a safe clean-install
+baseline, so it was not started or replayed. No authenticated live browser flow
+or two-user isolation test was run.
 
 ## Open Phase 2 gates
 

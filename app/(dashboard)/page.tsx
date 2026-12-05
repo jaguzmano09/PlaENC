@@ -172,7 +172,7 @@ export default async function DashboardHomePage({
           {pendingCount > 0 && (
             <Link href="/revision" className="mt-4 inline-flex items-center gap-2 border-b border-amber-700 pb-1 text-sm font-semibold text-amber-800 hover:text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700">
               <span className="h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
-              {pendingCount} {pendingCount === 1 ? 'movimiento por revisar' : 'movimientos por revisar'}
+              {pendingCount} {pendingCount === 1 ? 'movimiento por revisar' : 'movimientos por revisar'} · todos los meses
             </Link>
           )}
         </div>

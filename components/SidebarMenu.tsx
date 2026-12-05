@@ -1,6 +1,6 @@
 'use client'
 import { Logo } from '@/components/Logo'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from '@/lib/actions/auth'
 import { usePathname } from 'next/navigation'
 
@@ -17,8 +17,50 @@ const NAV_ITEMS = [
 
 export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string; isAdmin?: boolean }) {
   const [open, setOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
   const navItems = isAdmin ? [...NAV_ITEMS, { href: '/admin', label: 'Administración' }] : NAV_ITEMS
+
+  const closeMenu = useCallback(() => {
+    setOpen(false)
+    requestAnimationFrame(() => menuButtonRef.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    closeButtonRef.current?.focus()
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeMenu()
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable?.length) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [open, closeMenu])
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-black/[0.07] bg-white/85 shadow-[0_4px_20px_rgba(20,37,29,0.06)] backdrop-blur-xl">
@@ -27,9 +69,11 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
       </a>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         <button
+          ref={menuButtonRef}
           onClick={() => setOpen(true)}
           aria-label="Abrir menú"
           aria-expanded={open}
+          aria-controls="primary-navigation-drawer"
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] bg-white p-2.5 text-ledger-text shadow-sm transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30 lg:hidden"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -68,27 +112,33 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
       </nav>
 
       {open && (
-        <div className="fixed inset-0 z-[60] bg-black/35" onClick={() => setOpen(false)}>
-          <nav
-          className="fixed inset-y-0 left-0 z-[61] flex h-screen min-h-full w-80 max-w-[88vw] flex-col overflow-y-auto border-r border-black/[0.08] bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+        <div className="fixed inset-0 z-[60] bg-black/35" onClick={closeMenu}>
+          <div
+            ref={dialogRef}
+            id="primary-navigation-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="primary-navigation-title"
+            className="fixed inset-y-0 left-0 z-[61] flex h-screen min-h-full w-80 max-w-[88vw] flex-col overflow-y-auto border-r border-black/[0.08] bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="font-serif text-lg text-ledger-text">Menú</span>
-              <button onClick={() => setOpen(false)} aria-label="Cerrar menú" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-ledger-muted transition hover:bg-black/5 hover:text-ledger-text focus:outline-none focus:ring-2 focus:ring-ledger-green/30">
+              <span id="primary-navigation-title" className="font-serif text-lg text-ledger-text">Menú</span>
+              <button ref={closeButtonRef} onClick={closeMenu} aria-label="Cerrar menú" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-ledger-muted transition hover:bg-black/5 hover:text-ledger-text focus:outline-none focus:ring-2 focus:ring-ledger-green/30">
                 ×
               </button>
             </div>
             <div className="mt-2 h-1 w-10 rounded-full bg-ledger-green" />
 
-            <div className="mt-7 flex flex-col gap-1.5">
+            <nav aria-label="Navegación principal" className="mt-7 flex flex-col gap-1.5">
               {navItems.map((item) => {
                 const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
                 return (
                 <a
                   key={item.href}
                   href={item.href}
-                  onClick={() => setOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={closeMenu}
                   className={`flex min-h-11 items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-medium transition ${
                     isActive
                       ? 'border-ledger-green/15 bg-ledger-green/10 text-ledger-green'
@@ -100,7 +150,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
                 </a>
                 )
               })}
-            </div>
+            </nav>
 
             <div className="mt-auto border-t border-black/10 pt-4">
               <p className="truncate text-xs text-ledger-muted">{userEmail}</p>
@@ -110,7 +160,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
                 </button>
               </form>
             </div>
-          </nav>
+          </div>
         </div>
       )}
     </header>

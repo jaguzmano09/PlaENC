@@ -67,6 +67,8 @@ export function NuevaTransaccionForm({
   const [isLoadingStatuses, setIsLoadingStatuses] = useState(false)
   const [statusLoadFailed, setStatusLoadFailed] = useState(false)
   const selectedPeriodMonth = `${occurredAt.slice(0, 7)}-01`
+  const [statusesPeriodMonth, setStatusesPeriodMonth] = useState(currentPeriodMonth)
+  const statusesMatchSelectedPeriod = statusesPeriodMonth === selectedPeriodMonth
 
   useEffect(() => {
     let cancelled = false
@@ -75,7 +77,10 @@ export function NuevaTransaccionForm({
       setStatusLoadFailed(false)
       try {
         const statuses = await refreshExpenseLocationStatuses(selectedPeriodMonth)
-        if (!cancelled) setLocationStatuses(statuses)
+        if (!cancelled) {
+          setLocationStatuses(statuses)
+          setStatusesPeriodMonth(selectedPeriodMonth)
+        }
       } catch {
         if (!cancelled) setStatusLoadFailed(true)
       } finally {
@@ -136,12 +141,12 @@ export function NuevaTransaccionForm({
   const expenseBlockReason = type !== 'Gasto' ? ''
     : !selectedAccount ? 'Selecciona una cuenta.'
       : selectedAccount.has_wallets && !walletId ? 'Elige un bolsillo de esta cuenta para consultar su categoría y presupuesto.'
-        : isLoadingStatuses ? 'Consultando el presupuesto del periodo…'
+        : isLoadingStatuses || !statusesMatchSelectedPeriod ? 'Consultando el presupuesto del periodo…'
           : statusLoadFailed ? 'No pudimos verificar el presupuesto. Inténtalo de nuevo antes de registrar el gasto.'
             : !selectedLocationStatus?.category_id ? `No se puede registrar el gasto: ${selectedLocationStatus?.location_name ?? (sourceWallet ? `${selectedAccount.name} / ${sourceWallet.name}` : selectedAccount.name)} no tiene una categoría ni un presupuesto categorizado para este mes. Registra primero un ingreso o una transferencia para asignarlos.`
               : !selectedLocationStatus.budget_assigned ? `No se puede registrar el gasto: ${selectedLocationStatus.location_name} tiene la categoría ${selectedLocationStatus.category_name ?? ''}, pero no tiene presupuesto asignado para este mes. Registra un ingreso o recibe una transferencia en este destino.`
                 : ''
-  const canContinueExpense = type !== 'Gasto' || (!expenseBlockReason && !isLoadingStatuses)
+  const canContinueExpense = type !== 'Gasto' || (!expenseBlockReason && !isLoadingStatuses && statusesMatchSelectedPeriod)
 
   async function retryLocationStatuses() {
     setIsLoadingStatuses(true)
@@ -149,6 +154,7 @@ export function NuevaTransaccionForm({
     try {
       const statuses = await refreshExpenseLocationStatuses(selectedPeriodMonth)
       setLocationStatuses(statuses)
+      setStatusesPeriodMonth(selectedPeriodMonth)
     } catch {
       setStatusLoadFailed(true)
     } finally {
@@ -212,7 +218,7 @@ export function NuevaTransaccionForm({
             </div>
           )}
 
-          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
+          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
 
           <div>
             <label htmlFor="transaction-category" className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
@@ -255,7 +261,7 @@ export function NuevaTransaccionForm({
               </select>
             </div>
             {!assignedDestinationCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al destino al confirmar.</p>}
-            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
+            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
             {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
           </>}
 
@@ -408,7 +414,7 @@ function LocationStatusSummary({ status, currentPeriodMonth, transactionType, ro
     <section aria-label={`Estado actual de ${status.location_name}`} aria-busy={isLoading} className="overflow-hidden rounded-xl border border-black/[0.07] bg-[#f8faf8]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ledger-muted">Estado actual · {periodLabel}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ledger-muted">Estado del periodo · {periodLabel}</p>
           <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ledger-muted">{status.location_name}</p>
           <p className="mt-0.5 truncate text-sm font-semibold text-ledger-text">{status.category_name ?? 'Sin categoría asignada'}</p>
         </div>
@@ -428,7 +434,7 @@ function LocationStatusSummary({ status, currentPeriodMonth, transactionType, ro
       </dl>}
       {!isLoading && !hasError && !status.category_id && <p className="border-t border-black/[0.06] px-4 py-2.5 text-xs leading-5 text-ledger-muted">{transactionType === 'Ingreso' && role === 'source' ? 'La categoría que seleccionaste se asignará al registrar este ingreso.' : transactionType === 'Transferencia' ? `La categoría de ${role === 'source' ? 'origen' : 'destino'} se asignará al confirmar la transferencia.` : 'Registra un ingreso o una transferencia para asignar la categoría y habilitar su presupuesto.'}</p>}
       {!isLoading && !hasError && status.category_id && !status.budget_assigned && <p className="border-t border-black/[0.06] px-4 py-2.5 text-xs leading-5 text-ledger-muted">{transactionType === 'Ingreso' ? 'Este ingreso asignará presupuesto a la ubicación al confirmar.' : transactionType === 'Transferencia' && role === 'destination' ? 'Esta transferencia asignará fondos a este destino al confirmar.' : 'Registra un ingreso o recibe una transferencia en este destino para asignar el presupuesto.'}</p>}
-      {showDateNote && !isLoading && !hasError && <p className="border-t border-black/[0.06] px-4 py-2.5 text-xs leading-5 text-ledger-muted">Este resumen muestra el estado actual; la fecha seleccionada solo identifica el movimiento.</p>}
+      {showDateNote && !isLoading && !hasError && <p className="border-t border-black/[0.06] px-4 py-2.5 text-xs leading-5 text-ledger-muted">Este resumen corresponde al mes de la fecha seleccionada.</p>}
     </section>
   )
 }

@@ -115,7 +115,7 @@ export default async function CuentasPage({
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-ledger-muted">Disponible incluye movimientos del mes y rendimiento estimado.</p>
-          <MonthSelector yearMonth={yearMonth} basePath="/cuentas" />
+          <MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" />
         </div>
       </header>
 

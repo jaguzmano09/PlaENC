@@ -8,9 +8,9 @@ import { NuevaTransaccionForm } from './NuevaTransaccionForm'
 export default async function NuevaTransaccionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; occurred_at?: string; description?: string; amount?: string; purchase_draft_id?: string }>
+  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; purchase_draft_id?: string }>
 }) {
-  const { error, occurred_at, description, amount, purchase_draft_id } = await searchParams
+  const { error, category_error, success, occurred_at, description, amount, purchase_draft_id } = await searchParams
   const supabase = await createClient()
   const today = todayInBogota()
   const defaultOccurredAt = occurred_at || today
@@ -37,6 +37,8 @@ export default async function NuevaTransaccionPage({
         <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Nueva transacción</h1>
         <p className="mt-1 text-sm text-ledger-muted">Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente.</p>
       </header>
+      {category_error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(category_error)}</p>}
+      {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
       {draft && <p className="mt-4 rounded-sm border border-ledger-green/20 bg-ledger-green/5 p-3 text-sm">Compra consolidada: <strong>${draftTotal.toFixed(2)}</strong>. Solo se confirmará con los precios reales seleccionados.</p>}
       {(categories ?? []).length === 0 && (
         <section aria-labelledby="create-category-title" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
@@ -47,7 +49,7 @@ export default async function NuevaTransaccionPage({
               <label htmlFor="new-category-name" className="text-xs font-medium text-ledger-muted">Nombre de la categoría</label>
               <input id="new-category-name" name="name" required maxLength={80} autoComplete="off" className="input mt-1 w-full" placeholder="Ej. Mercado" />
             </div>
-            <input type="hidden" name="redirect_to" value="/transacciones/nueva" />
+            <input type="hidden" name="redirect_to" value={purchase_draft_id ? `/transacciones/nueva?purchase_draft_id=${encodeURIComponent(purchase_draft_id)}` : '/transacciones/nueva'} />
             <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
           </form>
         </section>

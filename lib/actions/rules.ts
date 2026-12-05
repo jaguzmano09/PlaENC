@@ -11,21 +11,27 @@ export async function createCategory(formData: FormData) {
 
   const name = String(formData.get('name') ?? '').trim()
   const redirectTo = String(formData.get('redirect_to') ?? '/presupuestos/categorias')
-  const safeRedirectTo = redirectTo.startsWith('/') && !redirectTo.startsWith('//')
-    ? redirectTo
+  const transactionReturn = redirectTo.match(/^\/transacciones\/nueva(?:\?purchase_draft_id=([0-9a-f-]{36}))?$/i)
+  const safeRedirectTo = transactionReturn
+    ? `/transacciones/nueva${transactionReturn[1] ? `?purchase_draft_id=${encodeURIComponent(transactionReturn[1])}` : ''}`
     : '/presupuestos/categorias'
+  const errorParameter = safeRedirectTo.startsWith('/transacciones/nueva') ? 'category_error' : 'error'
+  const fail = (message: string): never => {
+    redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + `${errorParameter}=` + encodeURIComponent(message))
+  }
   if (!name || name.length > 80) {
-    redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + 'error=' + encodeURIComponent('Escribe un nombre de categoría de hasta 80 caracteres.'))
+    fail('Escribe un nombre de categoría de hasta 80 caracteres.')
   }
 
-  const { data: existing } = await supabase
+  const { data: categories, error: categoriesError } = await supabase
     .from('categories')
-    .select('id')
+    .select('name')
     .eq('user_id', user.id)
-    .ilike('name', name)
-    .maybeSingle()
-  if (existing) {
-    redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + 'error=' + encodeURIComponent('Ya existe una categoría con ese nombre.'))
+  if (categoriesError) {
+    fail('No pudimos verificar tus categorías. Inténtalo de nuevo.')
+  }
+  if ((categories ?? []).some((category) => category.name.trim().toLocaleLowerCase('es-CO') === name.toLocaleLowerCase('es-CO'))) {
+    fail('Ya existe una categoría con ese nombre.')
   }
 
   const { error } = await supabase.from('categories').insert({
@@ -34,7 +40,7 @@ export async function createCategory(formData: FormData) {
     is_active: true,
   })
   if (error) {
-    redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + 'error=' + encodeURIComponent('No pudimos crear la categoría. Inténtalo de nuevo.'))
+    fail('No pudimos crear la categoría. Inténtalo de nuevo.')
   }
 
   revalidatePath('/presupuestos/categorias')

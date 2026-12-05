@@ -37,9 +37,10 @@ export default async function PresupuestoCategoriasPage({
 
   return (
     <div className="max-w-6xl">
-      {(categories ?? []).filter((category) => category.is_active).length === 0 && (
-        <section aria-labelledby="create-category-title" className="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
-          <h2 id="create-category-title" className="font-serif text-xl text-ledger-text">Crea tu primera categoría</h2>
+      <details open={(categories ?? []).filter((category) => category.is_active).length === 0} className="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
+          <summary className="cursor-pointer font-serif text-xl text-ledger-text">
+            {(categories ?? []).filter((category) => category.is_active).length === 0 ? 'Crea tu primera categoría' : 'Crear otra categoría'}
+          </summary>
           <p className="mt-1 text-sm leading-6 text-ledger-muted">Las categorías permiten asignar ingresos y habilitar gastos en sus cuentas o bolsillos.</p>
           <form action={createCategory} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
@@ -48,10 +49,9 @@ export default async function PresupuestoCategoriasPage({
             </div>
             <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
           </form>
-          {error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(error)}</p>}
-          {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
-        </section>
-      )}
+      </details>
+      {error && <p role="alert" className="feedback feedback-error mb-5">{decodeURIComponent(error)}</p>}
+      {success && <p role="status" className="feedback feedback-success mb-5">{decodeURIComponent(success)}</p>}
       <header className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-[0_12px_35px_rgba(23,35,31,0.07)]">
         <div className="bg-gradient-to-br from-ledger-green via-[#347957] to-[#1f5239] px-5 py-6 text-white sm:px-7 sm:py-8">
         <div>
@@ -62,7 +62,7 @@ export default async function PresupuestoCategoriasPage({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-black/5 bg-white px-5 py-4 sm:px-7">
           <p className="text-sm text-ledger-muted">Consulta el desempeño de cada categoría.</p>
-          <MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" />
+          <MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" />
         </div>
       </header>
 
