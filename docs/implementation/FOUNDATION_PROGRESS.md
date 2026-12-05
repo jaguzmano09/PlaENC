@@ -54,6 +54,12 @@ Docker Desktop was started and a separate local Supabase/Postgres project was in
 
 This proves that the local database engine is usable without cloud spend and that the test pattern exercises RLS. It does not test PlaENC's deployed policies, application Auth flow, grants, service-role behavior, foreign-key ownership, RPCs, or transaction/transfer behavior. No app migration history or financial data was loaded. P1.3/P1.4 remain open until the reviewed schema baseline is available locally and synthetic Auth-level isolation cases cover the actual application.
 
+## Local stack capacity follow-up — 2026-12-05
+
+The isolated project's `supabase start` was retried with CLI versions 3.1.0 and 3.5.0. Both returned only `DB_URL`; Docker retained only the healthy local Postgres container and stopped the other services. Docker reports 3.99 GB of available memory. Supabase's current CLI reference recommends at least 7 GB to start the full stack ([CLI `start` reference](https://supabase.com/docs/reference/cli/supabase-start)). Insufficient memory is a plausible explanation, but the CLI emitted no explicit OOM error and Docker did not mark Postgres as OOM-killed, so the cause is not confirmed.
+
+Auth/API-level isolation cannot proceed in this environment as configured. Do not treat the generic Postgres probe above as P1.3/P1.4 completion. The temporary local Postgres container was stopped after diagnosis; it contains no application schema or retained probe rows. No hosted project, production data, repository migration history, or paid resource was used.
+
 ## Follow-up privacy gate — 2026-11-13
 
 Source review found Gemini calls could send receipt images, extracted text, and allowlisted email bodies to Google, while an optional configured PaddleOCR endpoint could receive receipt images. Production provider configuration and approval were not verified. The owner has not approved external processing of personal financial data, and the project is constrained to free resources.
