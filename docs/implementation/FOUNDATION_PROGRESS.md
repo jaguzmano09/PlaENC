@@ -44,6 +44,16 @@ The functional specification and README describe the new behavior and reproducib
 
 No financial calculation semantics, visual identity, or administrative privileges changed in this delivery.
 
+## Local zero-cost isolation probe — 2026-12-05
+
+Docker Desktop was started and a separate local Supabase/Postgres project was initialized outside the repository's migration directory. Only its local Postgres container was left running; production credentials, hosted data, and repository migrations were not used. A transaction-scoped probe used two synthetic UUID principals with the local `auth.uid()` function and an owner-only RLS policy.
+
+- User A and User B each observed only their own row.
+- User A could not insert a row owned by User B or reassign A's row to B.
+- The probe transaction rolled back; a follow-up catalog query confirmed its temporary table no longer exists.
+
+This proves that the local database engine is usable without cloud spend and that the test pattern exercises RLS. It does not test PlaENC's deployed policies, application Auth flow, grants, service-role behavior, foreign-key ownership, RPCs, or transaction/transfer behavior. No app migration history or financial data was loaded. P1.3/P1.4 remain open until the reviewed schema baseline is available locally and synthetic Auth-level isolation cases cover the actual application.
+
 ## Follow-up privacy gate — 2026-11-13
 
 Source review found Gemini calls could send receipt images, extracted text, and allowlisted email bodies to Google, while an optional configured PaddleOCR endpoint could receive receipt images. Production provider configuration and approval were not verified. The owner has not approved external processing of personal financial data, and the project is constrained to free resources.
