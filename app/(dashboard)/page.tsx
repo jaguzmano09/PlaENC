@@ -66,6 +66,15 @@ export default async function DashboardHomePage({
   const foreignCurrencies = Array.from(new Set(foreignAccounts.map((account) => account.currency_code)))
   const foreignSummaries = new Map(await Promise.all(foreignCurrencies.map(async (currency) => [currency, await getMonthSummary(supabase, monthStart, currency)] as const)))
   const foreignCopRates = await getDailyCopReferenceRates(foreignCurrencies, todayInBogota())
+  const foreignTotals = foreignCurrencies.map((currency) => ({
+    currency,
+    amount: foreignAccounts.filter((account) => account.currency_code === currency).reduce(
+      (total, account) => total + (foreignSummaries.get(currency)?.accountById.get(account.id)?.balance ?? 0), 0,
+    ),
+    rate: foreignCopRates[currency],
+  }))
+  const foreignTotalCop = foreignTotals.reduce((total, item) => total + (item.rate ? item.amount * item.rate.rateToCop : 0), 0)
+  const missingForeignRates = foreignTotals.filter((item) => !item.rate).length
   const copAccountIds = new Set((accounts ?? []).map((account) => account.id))
   const wallets = ((walletsData ?? []) as DashboardWallet[]).filter((wallet) => copAccountIds.has(wallet.account_id))
   const categoryBudgets = categoryBudgetsData as CategoryBudget[] | null
@@ -198,6 +207,26 @@ export default async function DashboardHomePage({
         </div>
       </section>
 
+      {foreignTotals.length > 0 && (
+        <section aria-labelledby="foreign-total-title" className="origin-dashboard__foreign-total rounded-xl bg-white px-5 py-5 sm:px-7">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div>
+              <h2 id="foreign-total-title" className="font-serif text-xl text-ledger-text">Tus otras monedas</h2>
+              <p className="mt-1 text-sm text-ledger-muted">Total calculado del periodo en cada moneda; conversión de referencia, no tasa de tu operación.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {foreignTotals.map((item) => <span key={item.currency} className="rounded-lg bg-ledger-paper px-3 py-1.5 text-sm font-semibold tabular-nums text-ledger-text">{formatMoney(item.amount, item.currency)}</span>)}
+              </div>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-xs text-ledger-muted">Equivalente referencial en COP</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-ledger-green">{missingForeignRates === foreignTotals.length ? 'Sin tasas disponibles' : formatCOP(foreignTotalCop)}</p>
+              {missingForeignRates > 0 && <p className="mt-1 text-xs text-amber-800">{missingForeignRates} {missingForeignRates === 1 ? 'moneda sin tasa; no incluida' : 'monedas sin tasa; no incluidas'} en el equivalente.</p>}
+              {missingForeignRates === 0 && <p className="mt-1 text-xs text-ledger-muted">Tasas diarias de referencia; pueden diferir del P2P.</p>}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section aria-labelledby="dashboard-reading-title" className="origin-dashboard__reading">
         <div>
           <h2 id="dashboard-reading-title" className="font-serif text-xl text-ledger-text sm:text-2xl">Una lectura del mes</h2>
@@ -273,7 +302,7 @@ export default async function DashboardHomePage({
               Administrar presupuestos
             </a>
           </div>
-          <div className="divide-y divide-ledger-line">
+          <div className="space-y-3">
           {categoryBudgetsWithActivity.map((budget) => {
             return (
               <BudgetCard
@@ -345,7 +374,7 @@ export default async function DashboardHomePage({
             {walletsToDisplay.length} bolsillos
           </span>
         </summary>
-        <div className="divide-y divide-ledger-line py-2">
+        <div className="space-y-3 py-2">
           {walletsToDisplay.map((wallet) => {
             const budget = (walletBudgets ?? []).find((item) => item.wallet_id === wallet.id)
             const spent = summary.gastoByWallet.get(wallet.id) ?? 0
@@ -409,7 +438,7 @@ export default async function DashboardHomePage({
             {accountsWithMovement.length} con movimiento
           </span>
         </div>
-        <div className="mt-2 divide-y divide-ledger-line">
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
           {accountsWithMovement.map((account) => {
             const accountSummary = summary.accountById.get(account.id)
             const rollover = accountSummary?.rollover ?? 0
@@ -420,7 +449,7 @@ export default async function DashboardHomePage({
               : 0
 
             return (
-              <article key={account.id} className="py-5">
+              <article key={account.id} className="origin-dashboard__account-tile min-w-0 p-4 sm:p-5">
                 <div className="pb-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-center gap-3">
@@ -554,7 +583,7 @@ function BudgetCard({ label, sublabel, spent, total, available, alertThreshold, 
   const tone = isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-600' : 'bg-ledger-green'
 
   return (
-    <article className="py-4 sm:py-5">
+    <article className="origin-dashboard__location-tile p-4 sm:p-5">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.9fr)_auto] sm:items-center sm:gap-6">
         <div className="min-w-0">
           <div className="flex items-center gap-2">

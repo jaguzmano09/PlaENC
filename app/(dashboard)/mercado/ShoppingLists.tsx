@@ -38,7 +38,7 @@ type List = {
 }
 
 const units = ['und', 'kg', 'g', 'lb', 'l', 'ml']
-const money = (value: number | null) => value == null ? '—' : `$${value.toFixed(2)}`
+const money = (value: number | null) => value == null ? '—' : value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
 
 export function ShoppingLists({
   lists,
@@ -53,10 +53,13 @@ export function ShoppingLists({
   itemSuccess?: string
   itemSuccessListId?: string
 }) {
-  const [isSectionOpen, setIsSectionOpen] = useState(false)
-  const [open, setOpen] = useState<string | null>(null)
+  const [isSectionOpen, setIsSectionOpen] = useState(true)
+  const [open, setOpen] = useState<string | null>(lists.find((list) => list.status === 'activa')?.id ?? null)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [checkedOverrides, setCheckedOverrides] = useState<Record<string, boolean>>({})
+  const [priceOverrides, setPriceOverrides] = useState<Record<string, number | null>>({})
+  const [estimateOverrides, setEstimateOverrides] = useState<Record<string, number | null>>({})
+  const [quantityOverrides, setQuantityOverrides] = useState<Record<string, number>>({})
   const [dirtyItems, setDirtyItems] = useState<Record<string, boolean>>({})
   const [isPending, startTransition] = useTransition()
   const [query, setQuery] = useState('')
@@ -131,10 +134,16 @@ export function ShoppingLists({
           </div>
           {selectedForPurchase.size > 0 && <form action={createShoppingPurchaseDraft} className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-3"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button className="btn btn-primary mt-2 w-full sm:w-auto">Preparar compra consolidada</button></form>}
       {filteredLists.map((list) => {
-        const estimated = list.shopping_list_items.reduce((sum, i) => sum + (i.estimated_unit_price ?? 0) * i.quantity, 0)
+        const quantityFor = (item: Item) => quantityOverrides[item.id] ?? item.quantity
+        const priceFor = (item: Item) => Object.prototype.hasOwnProperty.call(priceOverrides, item.id) ? priceOverrides[item.id] : item.actual_unit_price
+        const estimateFor = (item: Item) => Object.prototype.hasOwnProperty.call(estimateOverrides, item.id) ? estimateOverrides[item.id] : item.estimated_unit_price
+        const estimated = list.shopping_list_items.reduce((sum, i) => sum + (estimateFor(i) ?? 0) * quantityFor(i), 0)
         const checked = list.shopping_list_items.filter((i) => isItemChecked(i))
-        const realTotal = checked.reduce((sum, i) => sum + (i.actual_unit_price ?? 0) * i.quantity, 0)
-        const estimateForUnpriced = checked.reduce((sum, i) => sum + (i.actual_unit_price == null ? (i.estimated_unit_price ?? 0) * i.quantity : 0), 0)
+        const realTotal = checked.reduce((sum, i) => sum + (priceFor(i) ?? 0) * quantityFor(i), 0)
+        const estimateForUnpriced = checked.reduce((sum, i) => sum + (priceFor(i) == null ? (estimateFor(i) ?? 0) * quantityFor(i) : 0), 0)
+        const remainingEstimate = list.shopping_list_items.filter((item) => !isItemChecked(item)).reduce((sum, item) => sum + (estimateFor(item) ?? 0) * quantityFor(item), 0)
+        const unpricedChecked = checked.filter((item) => priceFor(item) == null && estimateFor(item) == null).length
+        const unpricedRemaining = list.shopping_list_items.filter((item) => !isItemChecked(item) && estimateFor(item) == null).length
         const store = stores.find((s) => s.id === list.store_id)?.name
         const isOpen = open === list.id
 
@@ -149,6 +158,13 @@ export function ShoppingLists({
             </div>
             {isOpen && (
               <div className="space-y-6 border-t border-black/10 bg-white/40 p-4 sm:p-6">
+                <div className="sticky top-2 z-10 rounded-xl border border-ledger-green/20 bg-white px-4 py-3 shadow-sm" aria-live="polite">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-xs font-medium text-ledger-muted">En el carrito · {checked.length} de {list.shopping_list_items.length} artículos</p><p className="text-2xl font-semibold tabular-nums text-ledger-green">{money(realTotal + estimateForUnpriced)}</p></div>
+                    <div className="text-sm text-ledger-muted">Falta por marcar: <strong className="font-semibold text-ledger-text">{money(remainingEstimate)}</strong>{unpricedRemaining > 0 && <span className="block text-xs">{unpricedRemaining} {unpricedRemaining === 1 ? 'artículo sin estimación' : 'artículos sin estimación'}</span>}</div>
+                  </div>
+                  {(estimateForUnpriced > 0 || unpricedChecked > 0 || Object.keys(priceOverrides).length > 0 || Object.keys(estimateOverrides).length > 0) && <p className="mt-1 text-xs text-ledger-muted">Incluye precios estimados cuando falta el real. Los precios editados aquí se reflejan al instante; guarda el artículo para conservarlos.{unpricedChecked > 0 ? ` ${unpricedChecked} artículos marcados aún no tienen precio.` : ''}</p>}
+                </div>
                 <div className="flex flex-col gap-3 rounded-xl border border-black/5 bg-ledger-paper/60 p-4 sm:flex-row sm:items-end">
                   <form action={updateShoppingList} className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
                     <input type="hidden" name="id" value={list.id} />
@@ -176,11 +192,11 @@ export function ShoppingLists({
                     <strong className="mt-1 block text-lg">{money(estimated)}</strong>
                   </div>
                   <div className="rounded-xl border border-ledger-green/10 bg-ledger-green/5 p-3 text-center">
-                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Total real</p>
+                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Precio real marcado</p>
                     <strong className="mt-1 block text-lg">{money(realTotal)}</strong>
                   </div>
                   <div className="rounded-xl border border-black/5 bg-ledger-paper/60 p-3 text-center">
-                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Estimación pendiente</p>
+                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Estimado marcado</p>
                     <strong className="mt-1 block text-lg">{money(estimateForUnpriced)}</strong>
                   </div>
                 </div>
@@ -208,10 +224,10 @@ export function ShoppingLists({
                         <label className="block text-xs font-medium text-ledger-muted">Artículo<input name="name" list="shopping-item-suggestions" defaultValue={item.name} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full text-base" /></label>
                         <label className="mt-3 block text-xs text-ledger-muted">Grupo libre <input name="group_name" defaultValue={item.group_name ?? ''} placeholder="Ej. Despensa" className="input mt-1 w-full" /></label>
                         <div className="mt-3 grid grid-cols-2 gap-2">
-                        <label className="text-xs text-ledger-muted">Cantidad<input name="quantity" type="number" min="0.001" step="0.001" defaultValue={item.quantity} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full" /></label>
+                        <label className="text-xs text-ledger-muted">Cantidad<input name="quantity" type="number" min="0.001" step="0.001" defaultValue={item.quantity} onChange={(event) => { setQuantityOverrides((current) => ({ ...current, [item.id]: Number(event.target.value) || 0 })); updateDirtyState(item, event.currentTarget.form) }} className="input mt-1 w-full" /></label>
                         <label className="text-xs text-ledger-muted">Unidad<select name="unit" defaultValue={item.unit} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full">{units.map((unit) => <option key={unit}>{unit}</option>)}</select></label>
-                        <label className="text-xs text-ledger-muted">Precio estimado<input name="estimated_unit_price" type="number" min="0" step="0.01" placeholder="Opcional" defaultValue={item.estimated_unit_price ?? ''} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full" /></label>
-                        <label className="text-xs text-ledger-muted">Precio real<input name="actual_unit_price" type="number" min="0" step="0.01" placeholder="Opcional" defaultValue={item.actual_unit_price ?? ''} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full" /></label>
+                        <label className="text-xs text-ledger-muted">Precio estimado<input name="estimated_unit_price" type="number" min="0" step="0.01" placeholder="Opcional" defaultValue={item.estimated_unit_price ?? ''} onChange={(event) => { setEstimateOverrides((current) => ({ ...current, [item.id]: event.target.value === '' ? null : Number(event.target.value) })); updateDirtyState(item, event.currentTarget.form) }} className="input mt-1 w-full" /></label>
+                        <label className="text-xs text-ledger-muted">Precio real<input name="actual_unit_price" type="number" min="0" step="0.01" placeholder="Opcional" defaultValue={item.actual_unit_price ?? ''} onChange={(event) => { setPriceOverrides((current) => ({ ...current, [item.id]: event.target.value === '' ? null : Number(event.target.value) })); updateDirtyState(item, event.currentTarget.form) }} className="input mt-1 w-full" /></label>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-black/5 pt-3">
                           <button className="btn btn-secondary btn-sm w-full disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!dirtyItems[item.id]}>Guardar cambios</button>

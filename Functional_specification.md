@@ -317,6 +317,20 @@ observed actual price for the exact normalized product, unit, and store; they
 remain editable and never use external price APIs. Real checked totals are the
 primary summary and estimates are secondary.
 
+While shopping, the open active list shows a live cart subtotal from checked
+items. An actual price takes precedence; an estimated price is used only when
+the actual price is absent. The remaining estimate covers unchecked items and
+explicitly counts items without an estimate. Edits to quantity or price update
+the on-screen preview immediately, but must be saved on the item to persist.
+This preview does not create a transaction or change price history.
+
+While shopping, the open active list shows a live cart subtotal from checked
+items. An actual price takes precedence; an estimated price is used only when
+the actual price is absent. The remaining estimate covers unchecked items and
+explicitly counts items without an estimate. Edits to quantity or price update
+the on-screen preview immediately, but must be saved on the item to persist.
+This preview does not create a transaction or change price history.
+
 Lists support name/status/store search and date semantics: active lists use
 `created_at`, completed lists use `completed_at`. Frequent-product suggestions
 come only from completed-list items. Price memory displays product/store/unit

@@ -222,6 +222,14 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 6px 24px rgba(61, 48, 32, 0.06);
 }
 
+.origin-dashboard__foreign-total,
+.origin-dashboard__account-tile,
+.origin-dashboard__location-tile {
+  border-radius: 0.875rem;
+  background: var(--origin-canvas);
+  box-shadow: 0 6px 24px rgba(61, 48, 32, 0.06);
+}
+
 .origin-dashboard__ledger,
 .origin-dashboard__destinations {
   padding: 1.25rem;
