@@ -254,7 +254,7 @@ export default function LoginPage() {
 
 function getEmailConfirmationReturnUrl() {
   const origin = process.env.NODE_ENV === 'production' ? 'https://plaenc.vercel.app' : window.location.origin
-  return `${origin}/confirmar-correo`
+  return `${origin}/login`
 }
 
 function getSafeReturnPath() {
