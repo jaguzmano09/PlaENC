@@ -1,6 +1,18 @@
-# PlaENC — Plata en contexto
+# PlaENC — Plata en Contexto
 
-> A modern Progressive Web App for personal finance management, designed to centralize expenses, budgets, accounts, and intelligent transaction classification in a single platform.
+<p align="center">
+  <img src="docs/brand/plaenc/concept-b-allocation.svg" alt="PlaENC — connected allocations, working brand mark" width="280" />
+</p>
+
+<p align="center"><strong>Tu plata, en contexto.</strong></p>
+
+PlaENC is a personal finance Progressive Web App designed for people in Colombia who want to record, organize and understand their money across accounts, pockets, categories and budgets.
+
+The working brand draws on Colombian coffee-growing culture, with a focus on clarity, care and continuity. Assisted transaction classification and imports support the experience without replacing the user's review and control.
+
+[Open PlaENC](https://plaenc.vercel.app/) · [Product direction](PRODUCT.md) · [Brand identity](docs/brand/plaenc/README.md)
+
+*Working brand identity; final visual system and name clearance remain under review.*
 
 [![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js\&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react\&logoColor=white)](https://react.dev/)
