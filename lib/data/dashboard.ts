@@ -21,6 +21,7 @@ type AccountSummary = Totals & {
   transferIn: number
   transferOut: number
   rollover: number
+  funded: number // Budget allocation for the period (assigned + rollover), fixed at month start
   balance: number
   yield: number
 }
@@ -47,7 +48,7 @@ function emptyTotals(): Totals {
 }
 
 function emptyAccountSummary(): AccountSummary {
-  return { ...emptyTotals(), savingsNet: 0, outflow: 0, transferIn: 0, transferOut: 0, rollover: 0, balance: 0, yield: 0 }
+  return { ...emptyTotals(), savingsNet: 0, outflow: 0, transferIn: 0, transferOut: 0, rollover: 0, funded: 0, balance: 0, yield: 0 }
 }
 
 export async function getMonthSummary(supabase: DashboardClient, monthStart: string, currencyCode = 'COP') {
@@ -85,7 +86,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
       supabase.from('accounts').select('id, currency_code'),
       supabase
         .from('wallet_budgets')
-        .select('account_id, wallet_id, rollover_amount')
+        .select('account_id, wallet_id, assigned_amount, rollover_amount, total_budget')
         .eq('period_month', monthStart),
       supabase.from('wallets').select('id, account_id'),
       supabase.from('yield_configs').select('id, account_id, wallet_id, start_date, is_active'),
@@ -126,8 +127,11 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
       if (Number(budget.rollover_amount) !== 0) walletIdsWithMovement.add(budget.wallet_id)
     }
     rolloverTotal += Number(budget.rollover_amount)
+    // Use total_budget (assigned + rollover) as funded, per owner-confirmed semantics (D14, D17)
+    const funded = Number(budget.total_budget ?? (Number(budget.assigned_amount) + Number(budget.rollover_amount)))
+    accountSummary.funded += funded
     accountSummary.balance = calculateAvailableBalance({
-      funded: accountSummary.ingreso + accountSummary.rollover,
+      funded: accountSummary.funded,
       spent: accountSummary.outflow,
       savingsNet: accountSummary.savingsNet,
       transferIn: accountSummary.transferIn,
@@ -172,7 +176,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
         : accountById.get(t.destination_account_id) ?? emptyAccountSummary()
       destinationSummary.transferIn += destinationAmount
       destinationSummary.balance = calculateAvailableBalance({
-        funded: destinationSummary.ingreso + destinationSummary.rollover,
+        funded: destinationSummary.funded,
         spent: destinationSummary.outflow,
         savingsNet: destinationSummary.savingsNet,
         transferIn: destinationSummary.transferIn,
@@ -184,7 +188,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
     if (sourceIncluded) {
       if (t.type === 'Transferencia' && t.destination_account_id) accountSummary.transferOut += amount
       accountSummary.balance = calculateAvailableBalance({
-        funded: accountSummary.ingreso + accountSummary.rollover,
+        funded: accountSummary.funded,
         spent: accountSummary.outflow,
         savingsNet: accountSummary.savingsNet,
         transferIn: accountSummary.transferIn,

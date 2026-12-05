@@ -47,7 +47,11 @@ export function calculateDailyYield(input: DailyYieldInput) {
       const rate = [...input.rates]
         .filter((candidate) => candidate.validFrom <= date)
         .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]
-      if (rate) total += balance * dailyRate(rate.eaPercent)
+      if (rate) {
+        const dailyInterest = balance * dailyRate(rate.eaPercent)
+        total += dailyInterest
+        balance += dailyInterest // Daily compounding: interest earns interest on subsequent days
+      }
     }
     date = addDays(date)
   }

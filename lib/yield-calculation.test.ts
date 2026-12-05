@@ -29,6 +29,19 @@ test('calcula rendimiento sobre saldo constante', () => {
   assert.ok(value < 100)
 })
 
+test('capitaliza diariamente para alcanzar la tasa efectiva anual en 365 días', () => {
+  const value = calculateDailyYield({
+    openingBalance: 100000,
+    periodStart: '2026-01-01',
+    periodEnd: '2027-01-01',
+    activationDate: '2026-01-01',
+    movements: [],
+    rates: rate,
+  })
+
+  assert.equal(value, 36500)
+})
+
 test('un ingreso comienza a rendir desde su fecha', () => {
   const value = calculateDailyYield({
     openingBalance: 0,
