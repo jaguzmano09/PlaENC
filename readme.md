@@ -23,7 +23,7 @@ The working brand draws on Colombian coffee-growing culture, with a focus on cla
 https://plaenc.vercel.app/
 
 **Repository:**
-https://github.com/jaguzmano09/Control-de-gastos-personales
+https://github.com/jaguzmano09/PlaENC
 
 ---
 
@@ -472,9 +472,9 @@ npm --version
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/jaguzmano09/Control-de-gastos-personales.git
+git clone https://github.com/jaguzmano09/PlaENC.git
 
-cd Control-de-gastos-personales
+cd PlaENC
 ```
 
 ---
@@ -684,7 +684,7 @@ https://plaenc.vercel.app/
 ## 📂 Project Structure
 
 ```text
-Control-de-gastos-personales/
+PlaENC/
 │
 ├── app/                    # Next.js App Router
 │
@@ -955,7 +955,7 @@ This project is part of an ongoing effort to build practical software solutions 
 If you find the project interesting, consider giving it a ⭐ on GitHub.
 
 **Repository:**
-https://github.com/jaguzmano09/Control-de-gastos-personales
+https://github.com/jaguzmano09/PlaENC
 
 **Live application:**
 https://plaenc.vercel.app/
