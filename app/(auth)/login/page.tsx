@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { TurnstileChallenge } from '@/components/TurnstileChallenge'
 
@@ -21,12 +21,47 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaReset, setCaptchaReset] = useState(0)
+  const [canResend, setCanResend] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    if (params.has('confirmation_error')) {
+      setError('El enlace de confirmación venció, ya fue utilizado o no es válido. Escribe tu correo para solicitar uno nuevo.')
+      setCanResend(true)
+      return
+    }
+    if (!params.has('code') && !params.has('error_code') && !fragment.has('access_token')) return
+    const errorCode = params.get('error_code')
+    if (errorCode) {
+      setError(errorCode === 'otp_expired'
+        ? 'El enlace de confirmación venció o ya fue utilizado. Escribe tu correo para solicitar uno nuevo.'
+        : 'No pudimos confirmar el correo. Solicita un enlace nuevo e inténtalo otra vez.')
+      setCanResend(true)
+      return
+    }
+
+    const supabase = createClient()
+    let active = true
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (active && event === 'SIGNED_IN' && session) window.location.replace('/')
+    })
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      if (data.session) window.location.replace('/')
+      else {
+        setError('No pudimos completar la confirmación. Solicita un enlace nuevo e inténtalo otra vez.')
+        setCanResend(true)
+      }
+    })
+    return () => { active = false; listener.subscription.unsubscribe() }
+  }, [])
 
   function selectMode(nextMode: Mode) {
     setMode(nextMode)
     setError('')
     setMessage('')
-
+    setCanResend(false)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -57,7 +92,14 @@ export default function LoginPage() {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken || undefined } })
       setCaptchaToken('')
       setCaptchaReset((count) => count + 1)
-      if (signInError) setError(signInError.status === 429 ? 'Demasiados intentos. Espera un momento y vuelve a intentarlo.' : 'No pudimos iniciar sesión. Verifica tus datos e inténtalo de nuevo.')
+      if (signInError) {
+        setError(signInError.status === 429
+          ? 'Demasiados intentos. Espera un momento y vuelve a intentarlo.'
+          : signInError.code === 'email_not_confirmed'
+            ? 'Confirma tu correo antes de entrar. Puedes solicitar un enlace nuevo.'
+            : 'No pudimos iniciar sesión. Verifica tus datos e inténtalo de nuevo.')
+        setCanResend(signInError.code === 'email_not_confirmed')
+      }
       else window.location.assign(getSafeReturnPath())
       setLoading(false)
       return
@@ -68,6 +110,7 @@ export default function LoginPage() {
       password,
       options: {
         captchaToken: captchaToken || undefined,
+        emailRedirectTo: getEmailConfirmationReturnUrl(),
         data: {
           terms_version: TERMS_VERSION,
           privacy_version: PRIVACY_VERSION,
@@ -84,7 +127,32 @@ export default function LoginPage() {
       window.location.assign(getSafeReturnPath())
     } else {
       setMessage('Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.')
+      setCanResend(true)
     }
+    setLoading(false)
+  }
+
+  async function resendConfirmation() {
+    if (!email.trim()) {
+      setError('Escribe tu correo electrónico para solicitar un enlace nuevo.')
+      return
+    }
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError('Completa la verificación de seguridad para continuar.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    const supabase = createClient()
+    const { error: resendError } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { captchaToken: captchaToken || undefined, emailRedirectTo: getEmailConfirmationReturnUrl() },
+    })
+    setCaptchaToken('')
+    setCaptchaReset((count) => count + 1)
+    setMessage(resendError ? '' : 'Si el correo tiene una confirmación pendiente, recibirás un enlace nuevo.')
+    if (resendError) setError(resendError.status === 429 ? 'Demasiados intentos. Espera un momento y vuelve a intentarlo.' : 'No pudimos solicitar otro enlace. Inténtalo más tarde.')
     setLoading(false)
   }
 
@@ -145,6 +213,7 @@ export default function LoginPage() {
               </>}
               {error && <p role="alert" className="feedback feedback-error">{error}</p>}
               {message && <p role="status" className="feedback feedback-success">{message}</p>}
+              {canResend && <button type="button" onClick={resendConfirmation} disabled={loading} className="text-sm font-semibold text-ledger-green underline underline-offset-2 disabled:opacity-60">Enviar otro enlace de confirmación</button>}
               {TURNSTILE_SITE_KEY && <TurnstileChallenge siteKey={TURNSTILE_SITE_KEY} onToken={setCaptchaToken} resetCount={captchaReset} />}
               <button className="btn btn-primary btn-full min-h-12" disabled={loading}>{loading ? 'Procesando...' : mode === 'login' ? 'Entrar a mi espacio' : 'Crear mi cuenta'}</button>
             </form>
@@ -181,6 +250,11 @@ export default function LoginPage() {
       </section>
     </div>
   )
+}
+
+function getEmailConfirmationReturnUrl() {
+  const origin = process.env.NODE_ENV === 'production' ? 'https://plaenc.vercel.app' : window.location.origin
+  return `${origin}/confirmar-correo`
 }
 
 function getSafeReturnPath() {

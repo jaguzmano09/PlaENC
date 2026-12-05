@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { getCanonicalPageUrl } from "@/lib/site-origin"
 
-const PUBLIC_PATHS = new Set(['/inicio', '/login', '/terminos', '/privacidad', '/seguridad', '/soporte', '/cuenta-eliminada'])
+const PUBLIC_PATHS = new Set(['/inicio', '/login', '/confirmar-correo', '/terminos', '/privacidad', '/seguridad', '/soporte', '/cuenta-eliminada'])
 const PUBLIC_ASSET_PATHS = new Set(['/manifest.webmanifest', '/sw.js', '/offline.html', '/robots.txt', '/sitemap.xml'])
 
 export async function updateSession(request: NextRequest) {
@@ -94,7 +94,7 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  if (!isPublicPath || isSignedInSupportPage) {
+  if (!isPublicPath || isSignedInSupportPage || request.nextUrl.pathname === '/confirmar-correo') {
     response.headers.set('Cache-Control', 'private, no-store')
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   }
