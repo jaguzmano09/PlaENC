@@ -16,17 +16,19 @@ export default function UpdatePasswordPage() {
   useEffect(() => {
     const supabase = createClient()
     const recoveryLink = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
+    let recoveryVerifiedByEvent = false
     let active = true
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return
       if (event === 'PASSWORD_RECOVERY' && session) {
+        recoveryVerifiedByEvent = true
         setValidRecovery(true)
         setReady(true)
       }
     })
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
-      setValidRecovery(Boolean(data.session && recoveryLink))
+      setValidRecovery(Boolean(data.session && (recoveryLink || recoveryVerifiedByEvent)))
       setReady(true)
     })
     return () => {
