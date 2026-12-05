@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { TurnstileChallenge } from '@/components/TurnstileChallenge'
 
-type Mode = 'login' | 'signup'
+type Mode = 'login' | 'signup' | 'magic' | 'recovery'
 
 const TERMS_VERSION = '2026-11-08'
 const PRIVACY_VERSION = '2026-11-20.2'
@@ -26,6 +26,7 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const fragment = new URLSearchParams(window.location.hash.slice(1))
+    if (params.get('recovery') === '1') setMode('recovery')
     if (params.has('confirmation_error')) {
       setError('El enlace de confirmación venció, ya fue utilizado o no es válido. Escribe tu correo para solicitar uno nuevo.')
       setCanResend(true)
@@ -62,6 +63,10 @@ export default function LoginPage() {
     setError('')
     setMessage('')
     setCanResend(false)
+    setPassword('')
+    setPasswordConfirmation('')
+    setCaptchaToken('')
+    setCaptchaReset((count) => count + 1)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -87,6 +92,36 @@ export default function LoginPage() {
 
     setLoading(true)
     const supabase = createClient()
+
+    if (mode === 'magic') {
+      const { error: magicError } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          shouldCreateUser: false,
+          captchaToken: captchaToken || undefined,
+          emailRedirectTo: getEmailConfirmationReturnUrl(),
+        },
+      })
+      setCaptchaToken('')
+      setCaptchaReset((count) => count + 1)
+      setMessage(magicError ? '' : 'Si existe una cuenta con ese correo, recibirás un enlace para iniciar sesión.')
+      if (magicError) setError(magicError.status === 429 ? 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.' : 'No pudimos enviar el enlace. Inténtalo más tarde.')
+      setLoading(false)
+      return
+    }
+
+    if (mode === 'recovery') {
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        captchaToken: captchaToken || undefined,
+        redirectTo: getPasswordRecoveryReturnUrl(),
+      })
+      setCaptchaToken('')
+      setCaptchaReset((count) => count + 1)
+      setMessage(recoveryError ? '' : 'Si existe una cuenta con ese correo, recibirás instrucciones para recuperar el acceso.')
+      if (recoveryError) setError(recoveryError.status === 429 ? 'Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.' : 'No pudimos procesar la solicitud. Inténtalo más tarde.')
+      setLoading(false)
+      return
+    }
 
     if (mode === 'login') {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken || undefined } })
@@ -189,19 +224,19 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-7">
-              <p className="eyebrow">{mode === 'login' ? 'Qué bueno verte' : 'Crea tu espacio'}</p>
-              <h2 id="access-title" className="mt-2 font-serif text-3xl tracking-tight text-ledger-text">{mode === 'login' ? 'Continúa donde quedaste' : 'Empieza con claridad'}</h2>
-              <p className="mt-2 text-sm leading-6 text-ledger-muted">{mode === 'login' ? 'Accede a tu espacio financiero personal.' : 'Configura tu espacio y registra tu primer movimiento a tu ritmo.'}</p>
+              <p className="eyebrow">{mode === 'signup' ? 'Crea tu espacio' : mode === 'recovery' ? 'Recuperación segura' : mode === 'magic' ? 'Acceso por correo' : 'Qué bueno verte'}</p>
+              <h2 id="access-title" className="mt-2 font-serif text-3xl tracking-tight text-ledger-text">{mode === 'signup' ? 'Empieza con claridad' : mode === 'recovery' ? 'Recupera tu acceso' : mode === 'magic' ? 'Entra con un enlace' : 'Continúa donde quedaste'}</h2>
+              <p className="mt-2 text-sm leading-6 text-ledger-muted">{mode === 'signup' ? 'Configura tu espacio y registra tu primer movimiento a tu ritmo.' : mode === 'recovery' ? 'Te enviaremos un enlace seguro para elegir una contraseña nueva.' : mode === 'magic' ? 'Te enviaremos un enlace de un solo uso para entrar sin contraseña.' : 'Accede a tu espacio financiero personal.'}</p>
             </div>
 
             <form className="mt-6 space-y-5" onSubmit={submit}>
               <label className="block text-sm font-medium text-ledger-text">Correo electrónico
                 <input className="input mt-2 min-h-12 w-full px-4" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
               </label>
-              <label className="block text-sm font-medium text-ledger-text">Contraseña
+              {mode !== 'magic' && mode !== 'recovery' && <label className="block text-sm font-medium text-ledger-text">Contraseña
                 <input className="input mt-2 min-h-12 w-full px-4" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
                 {mode === 'signup' && <span className="mt-1.5 block text-xs font-normal leading-5 text-ledger-muted">Usa al menos 8 caracteres y una contraseña que no reutilices.</span>}
-              </label>
+              </label>}
               {mode === 'signup' && <>
                 <label className="block text-sm font-medium text-ledger-text">Confirmar contraseña
                   <input className="input mt-2 min-h-12 w-full px-4" type="password" autoComplete="new-password" minLength={8} required value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
@@ -215,9 +250,10 @@ export default function LoginPage() {
               {message && <p role="status" className="feedback feedback-success">{message}</p>}
               {canResend && <button type="button" onClick={resendConfirmation} disabled={loading} className="text-sm font-semibold text-ledger-green underline underline-offset-2 disabled:opacity-60">Enviar otro enlace de confirmación</button>}
               {TURNSTILE_SITE_KEY && <TurnstileChallenge siteKey={TURNSTILE_SITE_KEY} onToken={setCaptchaToken} resetCount={captchaReset} />}
-              <button className="btn btn-primary btn-full min-h-12" disabled={loading}>{loading ? 'Procesando...' : mode === 'login' ? 'Entrar a mi espacio' : 'Crear mi cuenta'}</button>
+              <button className="btn btn-primary btn-full min-h-12" disabled={loading}>{loading ? 'Procesando...' : mode === 'signup' ? 'Crear mi cuenta' : mode === 'recovery' ? 'Enviar instrucciones' : mode === 'magic' ? 'Enviar enlace de acceso' : 'Entrar a mi espacio'}</button>
             </form>
-            {mode === 'login' && <p className="mt-5 text-center text-sm text-ledger-muted">¿Aún no tienes cuenta? <button type="button" onClick={() => selectMode('signup')} className="font-semibold text-ledger-green underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30">Crear cuenta</button></p>}
+            {mode === 'login' && <div className="mt-5 space-y-3 text-center text-sm text-ledger-muted"><p>¿Aún no tienes cuenta? <button type="button" onClick={() => selectMode('signup')} className="font-semibold text-ledger-green underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30">Crear cuenta</button></p><p className="flex flex-wrap justify-center gap-x-4 gap-y-2"><button type="button" onClick={() => selectMode('magic')} className="font-semibold text-ledger-green underline underline-offset-2">Entrar con un enlace</button><button type="button" onClick={() => selectMode('recovery')} className="font-semibold text-ledger-green underline underline-offset-2">Olvidé mi contraseña</button></p></div>}
+            {(mode === 'magic' || mode === 'recovery') && <p className="mt-5 text-center text-sm text-ledger-muted"><button type="button" onClick={() => selectMode('login')} className="font-semibold text-ledger-green underline underline-offset-2">Volver al inicio de sesión</button></p>}
           </section>
         </div>
       </section>
@@ -255,6 +291,11 @@ export default function LoginPage() {
 function getEmailConfirmationReturnUrl() {
   const origin = process.env.NODE_ENV === 'production' ? 'https://plaenc.vercel.app' : window.location.origin
   return `${origin}/login`
+}
+
+function getPasswordRecoveryReturnUrl() {
+  const origin = process.env.NODE_ENV === 'production' ? 'https://plaenc.vercel.app' : window.location.origin
+  return `${origin}/actualizar-contrasena`
 }
 
 function getSafeReturnPath() {
