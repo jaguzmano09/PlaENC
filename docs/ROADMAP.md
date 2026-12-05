@@ -192,6 +192,8 @@ Primary input: experience/identity assessment. Supporting findings: F08, F09, F1
 
 Dashboard clarity checkpoint — 2026-12-04: [static semantic inspection](product/FINANCIAL_MODEL_PROPOSAL.md#dashboard-semantic-inspection--2026-12-04) traced the current headline, account, category, review, and currency figures. The headline and account amounts include estimated yield and budget rollover; they are not verified cumulative cash balances. The inspection also identifies legacy savings, investment/category differences, active-account scope differences, all-period review counts, and zero-base account alerts. Next: implement scoped, truthful explanations and hierarchy, with synthetic tests for changed behavior, before reference-screen validation. No formulas, records, UI, or P2 completion status changed in this documentation checkpoint.
 
+Dashboard implementation checkpoint — 2026-12-05: the overview now separates a qualified calculated result from the recorded-expense reading, makes movement creation the direct primary action, and moves account/pocket details behind disclosure. Account labels no longer call a selected-period estimate an actual current balance. Charts remain visible and scoped to confirmed COP expenses. Financial formulas and records were not changed; P5.1 remains in progress until authenticated responsive/accessible visual review and the underlying ledger semantics are reconciled.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

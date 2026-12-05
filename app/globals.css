@@ -140,57 +140,40 @@ a { color: inherit; text-decoration: none; }
   --origin-pine: #244c36;
   --origin-roast: #694a34;
   --origin-line: #d8cbb4;
+  --origin-canvas: #fffdf8;
 }
 
 .origin-dashboard__header {
-  border-color: var(--origin-line);
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--origin-line);
 }
 
-.origin-dashboard__seal {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  border: 1px solid var(--origin-line);
-  border-radius: 0.75rem;
-  background: var(--origin-paper);
-  padding: 0.45rem 0.7rem;
-  color: var(--origin-pine);
-}
-
-.origin-dashboard__seal span {
-  display: grid;
-  gap: 0.08rem;
-}
-
-.origin-dashboard__seal strong {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 0.88rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.origin-dashboard__seal small {
+.origin-dashboard__period {
   color: var(--origin-roast);
-  font-size: 0.68rem;
+  font-size: 0.8rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.origin-dashboard__quick-actions a {
-  border-color: var(--origin-line);
-  border-radius: 0.75rem;
-  background: var(--origin-paper);
-  box-shadow: none;
+.origin-dashboard__reading {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  border-block: 1px solid var(--origin-line);
 }
 
-.origin-dashboard__quick-actions a:hover {
-  border-color: var(--origin-pine);
-  background: #f0e8d8;
+.origin-dashboard__reading-fact {
+  display: grid;
+  align-content: center;
+  gap: 0.5rem;
+  max-width: 42rem;
 }
 
-.origin-dashboard__summary {
-  border-color: var(--origin-line);
-  border-radius: 1.25rem;
-  box-shadow: 0 12px 24px rgba(61, 48, 32, 0.08);
+@media (min-width: 768px) {
+  .origin-dashboard__reading {
+    grid-template-columns: minmax(12rem, 0.7fr) minmax(0, 1.3fr);
+    align-items: center;
+  }
 }
 
 .origin-dashboard__summary-primary {
@@ -204,64 +187,10 @@ a { color: inherit; text-decoration: none; }
   z-index: 1;
 }
 
-.origin-dashboard__summary-stats {
-  background: var(--origin-line);
-}
-
-.origin-dashboard__summary-stats > div {
-  background: var(--origin-paper);
-}
-
-.origin-dashboard__charts article {
-  border-color: var(--origin-line);
-  border-radius: 1rem;
-  background: #fbf8f1;
-  box-shadow: 0 8px 18px rgba(61, 48, 32, 0.045);
-}
-
-.origin-dashboard__budget,
-.origin-dashboard__accounts {
-  border-color: var(--origin-line);
-  border-radius: 1.25rem;
-  box-shadow: 0 10px 22px rgba(61, 48, 32, 0.055);
-}
-
-.origin-dashboard__budget > summary,
-.origin-dashboard__accounts > div:first-child {
-  background: var(--origin-paper);
-}
-
-.origin-dashboard__budget-card {
-  border-color: var(--origin-line);
-  border-radius: 0.9rem;
-  background: #fffdf8;
-  box-shadow: none;
-}
-
-.origin-dashboard__budget-card:hover {
-  border-color: #b99a6c;
-}
-
-.origin-dashboard__account-card {
-  border-color: var(--origin-line);
-  border-radius: 0.95rem;
-  box-shadow: none;
-}
-
-.origin-dashboard__account-card > div:first-child {
-  background: var(--origin-paper);
-}
-
-.origin-dashboard__account-card:hover {
-  border-color: #b99a6c;
-  transform: none;
-  box-shadow: 0 8px 18px rgba(61, 48, 32, 0.08);
-}
-
 .origin-dashboard__overview {
-  border: 1px solid var(--origin-line);
-  border-radius: 1rem;
-  background: var(--origin-paper);
+  border-radius: 0.875rem;
+  background: var(--origin-canvas);
+  box-shadow: 0 12px 32px rgba(61, 48, 32, 0.09);
 }
 
 .origin-dashboard__overview-stats {
@@ -287,24 +216,23 @@ a { color: inherit; text-decoration: none; }
 }
 
 .origin-dashboard__chart-grid article {
-  padding: 1.25rem;
-  border: 1px solid var(--origin-line);
-  border-radius: 1rem;
-  background: #fffdf8;
+  padding: 1.5rem;
+  border-radius: 0.875rem;
+  background: var(--origin-canvas);
+  box-shadow: 0 6px 24px rgba(61, 48, 32, 0.06);
 }
 
 .origin-dashboard__ledger,
 .origin-dashboard__destinations {
   padding: 1.25rem;
-  border: 1px solid var(--origin-line);
-  border-radius: 1rem;
-  background: var(--origin-paper);
+  border-top: 1px solid var(--origin-line);
+  background: transparent;
 }
 
 .origin-dashboard__destinations details {
-  background: rgba(255, 253, 248, 0.65);
+  background: var(--origin-canvas);
   padding-inline: 1rem;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
 }
 
 @media (min-width: 640px) {

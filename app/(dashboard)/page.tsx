@@ -75,6 +75,8 @@ export default async function DashboardHomePage({
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]))
   const dailyExpenses = Array.from(summary.expenseCharts.daily, ([date, value]) => ({ name: date.slice(8, 10), value })).sort((a, b) => a.name.localeCompare(b.name))
   const categoryExpenses = Array.from(summary.expenseCharts.categories, ([id, value]) => ({ name: categoryNameById.get(id) ?? 'Sin categoría', value })).sort((a, b) => b.value - a.value)
+  const leadingExpense = categoryExpenses[0]
+  const confirmedExpenseTotal = categoryExpenses.reduce((total, category) => total + category.value, 0)
   const walletsByAccount = new Map<string, DashboardWallet[]>()
   for (const wallet of wallets ?? []) {
     const list = walletsByAccount.get(wallet.account_id) ?? []
@@ -152,19 +154,12 @@ export default async function DashboardHomePage({
   ]
 
   return (
-    <div className="origin-dashboard space-y-10 pb-8">
-      <header className="origin-dashboard__header flex flex-wrap items-end justify-between gap-5">
+    <div className="origin-dashboard space-y-9 pb-8">
+      <header className="origin-dashboard__header grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div>
-          <h1 className="font-serif text-3xl leading-tight tracking-tight text-ledger-text sm:text-4xl">Tu dinero, en contexto</h1>
-          <p className="mt-2 text-sm text-ledger-muted">{formatYearMonth(selectedPeriod)} · un panorama de tus movimientos y destinos.</p>
-          <div className="origin-dashboard__seal mt-4">
-            <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0" fill="none" aria-hidden="true">
-              <path d="M7 4.75h15.5L29 11.25v20H7z" stroke="currentColor" strokeWidth="1.35" />
-              <path d="M22.5 5v6.5H29M12 17h12M12 21.5h8" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-              <circle cx="12" cy="27" r="1.5" fill="currentColor" />
-            </svg>
-            <span><strong>PlaENC</strong><small>COP · {selectedPeriod}</small></span>
-          </div>
+          <p className="origin-dashboard__period">{formatYearMonth(selectedPeriod)} · COP</p>
+          <h1 className="mt-2 font-serif text-3xl leading-tight tracking-tight text-ledger-text sm:text-4xl">Tu plata, en contexto</h1>
+          <p className="mt-2 text-sm text-ledger-muted">Lo que registraste, dónde está asignado y qué necesita tu atención.</p>
           {pendingCount > 0 && (
             <Link href="/revision" className="mt-4 inline-flex items-center gap-2 border-b border-amber-700 pb-1 text-sm font-semibold text-amber-800 hover:text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700">
               <span className="h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
@@ -172,30 +167,27 @@ export default async function DashboardHomePage({
             </Link>
           )}
         </div>
+        <div className="flex flex-wrap items-end gap-3 lg:justify-end">
         <form method="get" className="flex flex-wrap items-end gap-2">
           <div className="min-w-40">
             <label htmlFor="dashboard-period" className="block text-xs font-medium text-ledger-muted">Periodo</label>
             <input id="dashboard-period" type="month" name="period" defaultValue={selectedPeriod} className={`${inputClass} mt-1 w-full`} />
           </div>
           <button type="submit" className="btn btn-primary">Aplicar</button>
-          <Link href="/" className="btn btn-secondary">Mes actual</Link>
+          {selectedPeriod !== currentYearMonth() && <Link href="/" className="btn btn-secondary">Mes actual</Link>}
         </form>
-          <Link
-            href={`/transacciones?period=${selectedPeriod}`}
-            className="btn btn-primary mt-3"
-          >
-            Registrar movimiento
-          </Link>
+        <Link href="/transacciones/nueva" className="btn btn-primary">Registrar movimiento</Link>
+        </div>
       </header>
 
       <section aria-label="Balance y movimientos del periodo" className="origin-dashboard__overview overflow-hidden">
         <div className="grid lg:grid-cols-[minmax(17rem,1.1fr)_1.9fr]">
           <div className="origin-dashboard__summary-primary flex flex-col justify-between p-6 text-white sm:p-8">
             <div>
-              <p className="text-sm font-medium text-white/80">Balance del periodo · COP – incluye ingresos, gastos, ahorros, rollover y rendimiento estimado (no es saldo bancario verificable)</p>
+              <p className="text-sm font-medium text-white/80">Resultado calculado del periodo · COP</p>
               <p className="mt-3 break-words text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">{formatCOP(summary.balance)}</p>
             </div>
-            <p className="mt-5 max-w-sm text-sm leading-6 text-white/80">Resultado de ingresos, gastos, ahorro y saldos anteriores en {formatYearMonth(selectedPeriod)}.</p>
+            <p className="mt-5 max-w-sm text-sm leading-6 text-white/85">Incluye movimientos confirmados, sobrante anterior y rendimiento estimado. No equivale al saldo bancario.</p>
           </div>
           <dl className="origin-dashboard__overview-stats grid grid-cols-2 gap-x-6 gap-y-5 p-6 sm:grid-cols-4 sm:p-8">
             <SummaryStat label="Ingresos" value={summary.totals.ingreso} />
@@ -203,6 +195,19 @@ export default async function DashboardHomePage({
             <SummaryStat label="Gastos" value={summary.totals.gasto} />
             <SummaryStat label="Ahorro" value={summary.totals.ahorro} />
           </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="dashboard-reading-title" className="origin-dashboard__reading">
+        <div>
+          <h2 id="dashboard-reading-title" className="font-serif text-xl text-ledger-text sm:text-2xl">Una lectura del mes</h2>
+          <p className="mt-1 text-sm text-ledger-muted">Un punto de partida para entender tus movimientos confirmados.</p>
+        </div>
+        <div className="origin-dashboard__reading-fact">
+          {leadingExpense ? (
+            <p className="text-sm text-ledger-text"><strong className="font-semibold">{leadingExpense.name}</strong> concentra {confirmedExpenseTotal > 0 ? Math.round(leadingExpense.value / confirmedExpenseTotal * 100) : 0}% de tus gastos registrados en COP ({formatCOP(leadingExpense.value)}).</p>
+          ) : <p className="text-sm text-ledger-text">Aún no hay gastos confirmados en COP para este periodo.</p>}
+          <Link href={`/transacciones?period=${selectedPeriod}`} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Explorar movimientos</Link>
         </div>
       </section>
 
@@ -218,7 +223,7 @@ export default async function DashboardHomePage({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="expense-charts-title" className="font-serif text-2xl text-ledger-text">Así se movieron tus gastos</h2>
-            <p className="mt-1 text-sm text-ledger-muted">Solo movimientos confirmados en COP durante {formatYearMonth(selectedPeriod)}.</p>
+            <p className="mt-1 text-sm text-ledger-muted">Cuándo gastaste y en qué categorías, con movimientos confirmados en COP.</p>
           </div>
           <Link href={`/transacciones?period=${selectedPeriod}`} className="text-sm font-medium text-ledger-green underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ledger-green">
             Ver movimientos
@@ -322,7 +327,7 @@ export default async function DashboardHomePage({
             </div>
           )}
         </div>
-      <details open id="wallet-overview" className="border-t border-ledger-line overflow-hidden">
+      <details id="wallet-overview" className="border-t border-ledger-line overflow-hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-ledger-line py-5 [&::-webkit-details-marker]:hidden sm:py-6">
           <div className="flex items-start gap-3">
             <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700" aria-hidden="true">
@@ -336,7 +341,7 @@ export default async function DashboardHomePage({
               <p className="mt-1 text-sm text-ledger-muted">Consulta cuánto tienes asignado y cuánto queda disponible.</p>
             </div>
           </div>
-          <span className="hidden rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700 sm:inline-flex">
+          <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">
             {walletsToDisplay.length} bolsillos
           </span>
         </summary>
@@ -377,7 +382,7 @@ export default async function DashboardHomePage({
         </div>
       </details>
 
-      <details open className="border-t border-ledger-line overflow-hidden">
+      <details className="border-t border-ledger-line overflow-hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 border-b border-ledger-line py-5 [&::-webkit-details-marker]:hidden sm:py-6">
           <div className="flex items-start gap-3">
             <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700" aria-hidden="true">
@@ -391,7 +396,7 @@ export default async function DashboardHomePage({
               <p className="mt-1 text-sm text-ledger-muted">Consulta saldos y movimientos en su moneda original.</p>
             </div>
           </div>
-          <span className="hidden rounded-full bg-sky-100 px-3 py-1 text-xs font-medium text-sky-700 sm:inline-flex">
+          <span className="shrink-0 rounded-full bg-sky-100 px-3 py-1 text-xs font-medium text-sky-700">
             {(accounts?.length ?? 0) + foreignAccounts.length} activas
           </span>
         </summary>
@@ -427,14 +432,14 @@ export default async function DashboardHomePage({
                       </span>
                       <div>
                         <p className="text-sm font-semibold text-ledger-text">{account.name}</p>
-                        <p className="mt-0.5 text-xs text-ledger-muted">Saldo actual</p>
+                        <p className="mt-0.5 text-xs text-ledger-muted">Periodo seleccionado</p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className={`text-xl font-semibold tracking-tight ${balance >= 0 ? 'text-ledger-green' : 'text-red-700'}`}>
                         {formatCOP(balance)}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-ledger-muted">{balance >= 0 ? 'Saldo registrado' : 'Saldo negativo'}</p>
+                      <p className="mt-0.5 text-[11px] text-ledger-muted">{balance >= 0 ? 'Valor calculado, con estimaciones' : 'Valor calculado negativo'}</p>
                     </div>
                   </div>
                 </div>
@@ -482,12 +487,14 @@ export default async function DashboardHomePage({
               const balance = foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0
               const rate = foreignCopRates[account.currency_code]
               return <article key={account.id} className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-8">
+                <div className="min-w-0">
                 <div className="flex items-start justify-between gap-3">
                   <h4 className="text-sm font-semibold text-ledger-text">{account.name}</h4>
                   <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800">{account.currency_code}</span>
                 </div>
                 <p className="mt-3 text-xs text-ledger-muted">Disponible en moneda original</p>
                 <p className="mt-0.5 break-words text-xl font-semibold tabular-nums text-ledger-text">{formatMoney(balance, account.currency_code)}</p>
+                </div>
                 <div className="mt-3 border-t border-black/5 pt-3">
                   <p className="text-xs text-ledger-muted">Equivalente estimado en COP</p>
                   <p className="mt-0.5 text-base font-semibold tabular-nums text-ledger-green">{rate ? formatCOP(balance * rate.rateToCop) : 'Sin tasa disponible'}</p>
@@ -552,7 +559,7 @@ function BudgetCard({ label, sublabel, spent, total, available, alertThreshold, 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
-            <p className="truncate text-sm font-semibold leading-5 text-ledger-text">{label}</p>
+            <p className="min-w-0 break-words text-sm font-semibold leading-5 text-ledger-text">{label}</p>
           </div>
           {sublabel && <p className="mt-1 pl-4 text-xs text-ledger-muted">Cuenta: {sublabel}</p>}
           <p className="mt-1 pl-4 text-xs text-ledger-muted">{rawPercent.toFixed(0)}% usado</p>

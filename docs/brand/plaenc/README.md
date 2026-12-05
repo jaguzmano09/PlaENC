@@ -64,6 +64,12 @@ Source-level observations from the shared stylesheet and reusable dashboard comp
 
 The dashboard page hierarchy, responsive rendering, contrast, keyboard flow, and empty/error states still require a page-level review at desktop and mobile sizes before implementation decisions are finalized.
 
+### Dashboard composition update — 2026-12-05
+
+The dashboard now leads with the selected period, a direct movement-recording action, a clearly qualified calculated result, and a short reading of the largest confirmed COP expense category. Daily and category charts follow that reading; account and pocket details are disclosed on demand. The coffee-growing direction appears through paper-toned surfaces, pine green, and restrained roast accents. The old decorative dashboard seal was removed because it repeated the product name without explaining the finances.
+
+This is an implemented hierarchy and styling change, not validation of the underlying ledger semantics. The result still includes prior rollover and estimated yield, so it is explicitly labeled as calculated and not a bank balance. Authenticated desktop/mobile visual review, contrast, keyboard behavior, and long-name/large-number checks remain required before approving the dashboard as final.
+
 ## Working system
 
 | Role | Draft color | Use |
