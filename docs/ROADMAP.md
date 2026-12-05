@@ -198,11 +198,13 @@ Dashboard clarity checkpoint — 2026-12-04: [static semantic inspection](produc
 
 Dashboard implementation checkpoint — 2026-12-05: the overview now separates a qualified calculated result from the recorded-expense reading, makes movement creation the direct primary action, and moves account/pocket details behind disclosure. Account labels no longer call a selected-period estimate an actual current balance. Charts remain visible and scoped to confirmed COP expenses. Financial formulas and records were not changed; P5.1 remains in progress until authenticated responsive/accessible visual review and the underlying ledger semantics are reconciled.
 
+Dashboard redesign direction — 2026-12-05: the owner requested a complete dashboard redesign, not a visual polish pass. Treat the existing dashboard as evidence and an anti-reference for composition while preserving product functions, confirmed brand commitments, Spanish financial language, and current financial formulas. The redesign must make available money, its account/pocket location, category allocation, period, daily yield, and multi-currency values understandable without implying that estimates are verified cash balances. Present a reviewable visual proposal before implementation; do not settle unresolved financial semantics through layout or copy.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
 
-- [ ] P5.1 — Rebuild overview hierarchy around recorded money, budget capacity, and required attention. Make every headline figure explainable.
+- [ ] P5.1 — Fully redesign the dashboard information architecture and visual composition around available money in its account/pocket context, category budget capacity, and required attention. Preserve existing capabilities and calculations unless a separately approved P2 change is required. Make every headline figure and currency conversion explainable; organize charts around decisions; specify empty, loading, error, pending-review, and no-budget states. Present a visual proposal for owner review before implementation, then verify desktop, tablet, mobile, narrow reflow, zoom, keyboard access, and screen-reader labels.
 - [ ] P5.2 — Refine transaction creation/editing with associated labels, complete step/server validation, field-level errors, appropriate defaults, and recoverable drafts.
 - [ ] P5.3 — Redesign budgets to show allocation, spent, remaining, carryover, and exact overspending. Show allocated budgets even before activity.
 - [ ] P5.4 — Improve review and duplicate decisions with source context, correction controls, confirmation impact, and consistent state transitions.

@@ -27,7 +27,7 @@ The manifest's screenshot keys resolve inside `evidence/`. The archive preserves
 
 ## Provenance and privacy
 
-- The owner designated an existing, confirmed account exclusively for this demo. Its credentials and email address are intentionally omitted here.
+- The owner designated an existing, confirmed account exclusively for this demo. Its credentials and email address are intentionally omitted here. This package does not establish whether that Auth identity was separate from the owner's ordinary account; no identity metadata is included, and no database query was performed during the current-main documentation review.
 - Accounts/pockets were created through the UI. Categories and financial fixtures were prepared through Supabase under the `authenticated` role with the demo subject; RLS and triggers remained enabled. This does **not** establish that UI onboarding succeeds.
 - Dataset: 90 transactions over October-December 2026, 3 COP accounts, 4 pockets, and 6 recurring budget categories. The six recurring budgets have 18 monthly category allocations and 18 monthly location allocations; there are not six total allocation rows.
 - Each month contains 6 confirmed income entries, 18 confirmed expenses and 6 pending expenses. This is a deliberately sparse fixture with no transfer or yield scenarios, not a financial regression suite.
@@ -36,6 +36,6 @@ The manifest's screenshot keys resolve inside `evidence/`. The archive preserves
 
 ## Design status
 
-Preserve the Colombian coffee-growing cultural direction, PlaENC name and approved connected-allocations mark. Use literal Spanish financial terminology for Colombia and English technical documentation. The proposed palette, fonts, layout and illustrative mark are not final approvals; use the exact approved mark if a future implementation is authorized. Broad redesign or changes to financial semantics require explicit owner approval.
+Preserve the Colombian coffee-growing cultural direction, PlaENC name and owner-selected connected-allocations logo direction. Use literal Spanish financial terminology for Colombia and English technical documentation. The proposed palette, fonts, layout and illustrative mark are not final approvals. The owner has since directed a complete dashboard redesign; this does not approve redesigns of other product surfaces or changes to financial semantics.
 
 Repository source reviewed during the audit: commit `7d939b9b3da5c47eeb1624755eded0033094c945` (the recursive-tree response used this commit identifier). This is not a verified deployed-source identity. The upload preserves newer repository changes, including the subsequent authentication-confirmation fix; reproduce any auth observations against current main rather than assuming the audit's older source still applies.

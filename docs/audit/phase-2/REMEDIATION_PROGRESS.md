@@ -48,5 +48,22 @@ or two-user isolation test was run.
   multi-currency and large-number scenarios.
 - Complete actual contrast and target-size checks before claiming WCAG 2.2 AA.
 
+## Current-main reconciliation — initiated 2026-12-05
+
+The audit report remains a historical snapshot of source commit
+`7d939b9b3da5c47eeb1624755eded0033094c945`. The repository was at
+`4cbc0b6c0c49c4c7120bf464fe8e2814c1b721ca` when this follow-up began. Because
+dashboard, account, transaction, authentication, and financial-model files
+changed after the audit snapshot, A01-A10 must be mapped to the current source
+and reproduced where the original finding still applies. Do not carry a finding
+forward as an active defect solely because it appears in the historical report.
+
+This reconciliation has not yet been completed. No authenticated live-browser,
+responsive, accessibility, two-real-session, or expanded financial scenario
+verification is claimed by this entry. The owner's direction for a complete
+dashboard redesign is tracked in P5.1 of `docs/ROADMAP.md`; the redesign must
+preserve current calculations until financial semantics are separately
+resolved and verified.
+
 No production data, credentials, service-role configuration or privacy policy
 was changed during this remediation.
