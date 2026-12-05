@@ -1,10 +1,8 @@
 # PlaENC — Plata en Contexto
 
 <p align="center">
-  <img src="docs/brand/plaenc/concept-b-allocation.svg" alt="PlaENC — connected allocations, working brand mark" width="280" />
+  <img src="docs/brand/plaenc/repository-banner.svg" alt="PlaENC — Your money, in context. Personal finance with Colombian roots." width="100%" />
 </p>
-
-<p align="center"><strong>Tu plata, en contexto.</strong></p>
 
 PlaENC is a personal finance Progressive Web App designed for people in Colombia who want to record, organize and understand their money across accounts, pockets, categories and budgets.
 
