@@ -159,7 +159,7 @@ export default async function DashboardHomePage({
     { href: `/transacciones?period=${selectedPeriod}`, label: 'Movimientos' },
     { href: `/presupuestos/categorias?month=${selectedPeriod}`, label: `Presupuestos · ${budgetedDestinations}` },
     { href: '/transacciones/ocr', label: 'Registrar factura' },
-    { href: '/correo', label: pendingCount > 0 ? `Correo · ${pendingCount} por revisar` : 'Correo bancario' },
+    { href: '/revision', label: pendingCount > 0 ? `Revisión · ${pendingCount} por revisar` : 'Revisión' },
   ]
 
   return (
@@ -367,11 +367,11 @@ export default async function DashboardHomePage({
             </span>
             <div>
               <h2 className="font-serif text-xl text-ledger-text sm:text-2xl">Bolsillos</h2>
-              <p className="mt-1 text-sm text-ledger-muted">Consulta cuánto tienes asignado y cuánto queda disponible.</p>
+              <p className="mt-1 text-sm text-ledger-muted">Solo cuenta los bolsillos con presupuesto o movimientos en el periodo seleccionado.</p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">
-            {walletsToDisplay.length} bolsillos
+            {walletsToDisplay.length} {walletsToDisplay.length === 1 ? 'bolsillo activo' : 'bolsillos activos'}
           </span>
         </summary>
         <div className="space-y-3 py-2">

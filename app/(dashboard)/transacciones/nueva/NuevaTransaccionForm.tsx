@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { formatYearMonth } from '@/lib/date-utils'
 import { createManualTransaction, refreshExpenseLocationStatuses } from '@/lib/actions/transactions'
@@ -66,6 +66,25 @@ export function NuevaTransaccionForm({
   const [locationStatuses, setLocationStatuses] = useState(initialLocationStatuses)
   const [isLoadingStatuses, setIsLoadingStatuses] = useState(false)
   const [statusLoadFailed, setStatusLoadFailed] = useState(false)
+  const selectedPeriodMonth = `${occurredAt.slice(0, 7)}-01`
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadSelectedPeriod() {
+      setIsLoadingStatuses(true)
+      setStatusLoadFailed(false)
+      try {
+        const statuses = await refreshExpenseLocationStatuses(selectedPeriodMonth)
+        if (!cancelled) setLocationStatuses(statuses)
+      } catch {
+        if (!cancelled) setStatusLoadFailed(true)
+      } finally {
+        if (!cancelled) setIsLoadingStatuses(false)
+      }
+    }
+    if (/^\d{4}-\d{2}-01$/.test(selectedPeriodMonth)) void loadSelectedPeriod()
+    return () => { cancelled = true }
+  }, [selectedPeriodMonth])
   const destinationAccount = accounts.find((a) => a.id === destinationAccountId)
   const sourceCurrency = accounts.find((a) => a.id === accountId)?.currency_code ?? 'COP'
   const destinationCurrency = destinationAccount?.currency_code ?? 'COP'
@@ -128,7 +147,7 @@ export function NuevaTransaccionForm({
     setIsLoadingStatuses(true)
     setStatusLoadFailed(false)
     try {
-      const statuses = await refreshExpenseLocationStatuses(currentPeriodMonth)
+      const statuses = await refreshExpenseLocationStatuses(selectedPeriodMonth)
       setLocationStatuses(statuses)
     } catch {
       setStatusLoadFailed(true)
@@ -153,21 +172,22 @@ export function NuevaTransaccionForm({
       {step === 'form' ? (
         <>
           <div>
-            <label className="block text-sm text-ledger-text">Fecha</label>
-            <input type="date" lang="es-CO" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required className={inputClass} />
+            <label htmlFor="transaction-date" className="block text-sm text-ledger-text">Fecha</label>
+            <input id="transaction-date" type="date" lang="es-CO" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required aria-describedby="transaction-date-help" className={inputClass} />
+            <p id="transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El presupuesto mostrado corresponde al mes de esta fecha: {formatYearMonth(selectedPeriodMonth.slice(0, 7))}.</p>
           </div>
 
           <div>
-            <label className="block text-sm text-ledger-text">Tipo</label>
-            <select value={type} onChange={(e) => setType(e.target.value as typeof type)} required className={inputClass}>
+            <label htmlFor="transaction-type" className="block text-sm text-ledger-text">Tipo</label>
+            <select id="transaction-type" value={type} onChange={(e) => setType(e.target.value as typeof type)} required className={inputClass}>
               {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
 
           {(type as string) === 'Ahorro' && (
             <div>
-              <label className="block text-sm text-ledger-text">Operación de ahorro</label>
-              <select value={savingsOperation} onChange={(e) => setSavingsOperation(e.target.value as typeof savingsOperation)} required className={inputClass}>
+              <label htmlFor="transaction-savings-operation" className="block text-sm text-ledger-text">Operación de ahorro</label>
+              <select id="transaction-savings-operation" value={savingsOperation} onChange={(e) => setSavingsOperation(e.target.value as typeof savingsOperation)} required className={inputClass}>
                 <option value="ingreso">Ingreso para el ahorro</option>
                 <option value="retiro">Retiro o gasto del ahorro</option>
               </select>
@@ -175,16 +195,16 @@ export function NuevaTransaccionForm({
           )}
 
           <div>
-            <label className="block text-sm text-ledger-text">Cuenta</label>
-            <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
+            <label htmlFor="transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
+            <select id="transaction-account" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
               {selectableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency_code}</option>)}
             </select>
           </div>
 
           {selectedAccount?.has_wallets && (
             <div>
-              <label className="block text-sm text-ledger-text">Bolsillo</label>
-              <select value={walletId} onChange={(e) => { setWalletId(e.target.value); setCategoryId('') }} required className={inputClass}>
+              <label htmlFor="transaction-wallet" className="block text-sm text-ledger-text">Bolsillo</label>
+              <select id="transaction-wallet" value={walletId} onChange={(e) => { setWalletId(e.target.value); setCategoryId('') }} required className={inputClass}>
                 <option value="">— Elige uno —</option>
                 {walletsForAccount.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
               </select>
@@ -192,14 +212,14 @@ export function NuevaTransaccionForm({
             </div>
           )}
 
-          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={currentPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
+          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
 
           <div>
-            <label className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
+            <label htmlFor="transaction-category" className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
             {type === 'Gasto' ? (
-              <input readOnly aria-readonly="true" value={selectedLocationStatus?.category_name ?? 'Sin categoría asignada'} className={`${inputClass} cursor-default bg-black/[0.03] text-ledger-muted`} />
+              <input id="transaction-category" readOnly aria-readonly="true" value={selectedLocationStatus?.category_name ?? 'Sin categoría asignada'} className={`${inputClass} cursor-default bg-black/[0.03] text-ledger-muted`} />
             ) : (
-              <select value={type === 'Transferencia' || type === 'Ingreso' ? assignedSourceCategoryId || categoryId : categoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && !assignedSourceCategoryId)} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId} className={inputClass}>
+              <select id="transaction-category" value={type === 'Transferencia' || type === 'Ingreso' ? assignedSourceCategoryId || categoryId : categoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && !assignedSourceCategoryId)} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId} className={inputClass}>
                 <option value="">— Selecciona una categoría —</option>
                 {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
@@ -215,44 +235,45 @@ export function NuevaTransaccionForm({
 
           {type === 'Transferencia' && <>
             <div>
-              <label className="block text-sm text-ledger-text">Cuenta de destino</label>
-              <select value={destinationAccountId} onChange={(e) => { setDestinationAccountId(e.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
+              <label htmlFor="transaction-destination-account" className="block text-sm text-ledger-text">Cuenta de destino</label>
+              <select id="transaction-destination-account" value={destinationAccountId} onChange={(e) => { setDestinationAccountId(e.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
                 {selectableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency_code}</option>)}
               </select>
             </div>
             {destinationAccount?.has_wallets && <div>
-              <label className="block text-sm text-ledger-text">Bolsillo de destino</label>
-              <select value={destinationWalletId} onChange={(e) => { setDestinationWalletId(e.target.value); setDestinationCategoryChoice('') }} required className={inputClass}>
+              <label htmlFor="transaction-destination-wallet" className="block text-sm text-ledger-text">Bolsillo de destino</label>
+              <select id="transaction-destination-wallet" value={destinationWalletId} onChange={(e) => { setDestinationWalletId(e.target.value); setDestinationCategoryChoice('') }} required className={inputClass}>
                 <option value="">— Elige uno —</option>
                 {destinationWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
               </select>
             </div>}
             <div>
-              <label className="block text-sm text-ledger-text">Categoría de destino</label>
-              <select value={assignedDestinationCategoryId || destinationCategoryChoice} onChange={(e) => setDestinationCategoryChoice(e.target.value)} required={!assignedDestinationCategoryId} disabled={!!assignedDestinationCategoryId} className={inputClass}>
+              <label htmlFor="transaction-destination-category" className="block text-sm text-ledger-text">Categoría de destino</label>
+              <select id="transaction-destination-category" value={assignedDestinationCategoryId || destinationCategoryChoice} onChange={(e) => setDestinationCategoryChoice(e.target.value)} required={!assignedDestinationCategoryId} disabled={!!assignedDestinationCategoryId} className={inputClass}>
                 <option value="">— Selecciona una categoría —</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             {!assignedDestinationCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al destino al confirmar.</p>}
-            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={currentPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
+            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses} hasError={statusLoadFailed} />}
             {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
           </>}
 
           <div>
-            <label className="block text-sm text-ledger-text">Descripción</label>
-            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
+            <label htmlFor="transaction-description" className="block text-sm text-ledger-text">Descripción</label>
+            <input id="transaction-description" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
           </div>
 
           <div>
-            <label className="block text-sm text-ledger-text">{isCurrencyConversion ? `Monto que sale (${sourceCurrency})` : `Monto (${sourceCurrency})`}</label>
-            <input type="number" min={sourceCurrency === 'COP' ? '1' : '0.000001'} step={sourceCurrency === 'COP' ? '1' : 'any'} value={amount} onChange={(e) => setAmount(e.target.value)} required className={inputClass} />
+            <label htmlFor="transaction-amount" className="block text-sm text-ledger-text">{isCurrencyConversion ? `Monto que sale (${sourceCurrency})` : `Monto (${sourceCurrency})`}</label>
+            <input id="transaction-amount" type="number" min={sourceCurrency === 'COP' ? '1' : '0.000001'} step={sourceCurrency === 'COP' ? '1' : 'any'} value={amount} onChange={(e) => setAmount(e.target.value)} required aria-describedby="transaction-amount-help" className={inputClass} />
+            <p id="transaction-amount-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">Usa el importe real de este movimiento; no incluyas una estimación.</p>
           </div>
 
           {isCurrencyConversion && <section className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-4">
             <h2 className="mb-3 text-sm font-semibold text-ledger-text">Cambio de moneda</h2>
-            <label className="block text-sm font-medium text-ledger-text">Monto recibido en {destinationCurrency}
-              <input type="number" min={destinationCurrency === 'COP' ? '1' : '0.000001'} step={destinationCurrency === 'COP' ? '1' : 'any'} value={destinationAmount} onChange={(e) => setDestinationAmount(e.target.value)} required className={inputClass} />
+            <label htmlFor="transaction-destination-amount" className="block text-sm font-medium text-ledger-text">Monto recibido en {destinationCurrency}
+              <input id="transaction-destination-amount" type="number" min={destinationCurrency === 'COP' ? '1' : '0.000001'} step={destinationCurrency === 'COP' ? '1' : 'any'} value={destinationAmount} onChange={(e) => setDestinationAmount(e.target.value)} required className={inputClass} />
             </label>
             <p className="mt-2 text-xs leading-5 text-ledger-muted">Escribe el importe que llegó realmente al destino, después de las comisiones del cambio.</p>
             <p aria-live="polite" className="mt-3 text-sm font-semibold text-ledger-green">{exchangeRate ? `Tasa efectiva: ${formatExchangeRate(exchangeRate, sourceCurrency, destinationCurrency)}` : 'La tasa efectiva aparecerá al completar ambos importes.'}</p>
@@ -265,8 +286,8 @@ export function NuevaTransaccionForm({
           </div>
 
           <div>
-            <label className="block text-sm text-ledger-text">¿Necesario?</label>
-            <select value={isNecessary} onChange={(e) => setIsNecessary(e.target.value)} className={inputClass}>
+            <label htmlFor="transaction-necessary" className="block text-sm text-ledger-text">¿Necesario?</label>
+            <select id="transaction-necessary" value={isNecessary} onChange={(e) => setIsNecessary(e.target.value)} className={inputClass}>
               <option value="">— No aplica —</option>
               <option value="true">Sí</option>
               <option value="false">No</option>
@@ -281,6 +302,11 @@ export function NuevaTransaccionForm({
         </>
       ) : (
         <>
+          {selectedPeriodMonth.slice(0, 7) !== currentPeriodMonth.slice(0, 7) && (
+            <p role="status" className="feedback feedback-warning">
+              Movimiento histórico: el periodo financiero seleccionado es {formatYearMonth(selectedPeriodMonth.slice(0, 7))}. Confirma que el registro corresponde a esa fecha y no al mes actual.
+            </p>
+          )}
           <div className="rounded-sm border border-black/10 bg-white p-4">
             <p className="text-sm font-medium text-ledger-text">Revisa antes de confirmar</p>
             <dl className="mt-3 space-y-1.5 text-sm">

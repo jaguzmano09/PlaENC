@@ -90,6 +90,10 @@ Nequi
 
 The database model is designed so that additional accounts can support wallets in the future without requiring structural changes.
 
+New workspaces can create categories directly from the category-budget or
+new-transaction journey. Existing accounts lead the accounts screen, while
+account creation remains available as a clear secondary action.
+
 ---
 
 ### 🧾 Transaction Management

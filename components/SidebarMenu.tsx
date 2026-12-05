@@ -30,7 +30,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
           onClick={() => setOpen(true)}
           aria-label="Abrir menú"
           aria-expanded={open}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] bg-white p-2.5 text-ledger-text shadow-sm transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] bg-white p-2.5 text-ledger-text shadow-sm transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30 lg:hidden"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M3 5h12M3 9h12M3 13h12" strokeLinecap="round" />
@@ -47,6 +47,25 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
           <span className="text-xs font-semibold text-ledger-muted">Espacio personal</span>
         </div>
       </div>
+      <nav aria-label="Navegación principal" className="mx-auto hidden max-w-7xl items-center gap-1 overflow-x-auto px-6 pb-3 lg:flex lg:px-8">
+        {navItems.map((item) => {
+          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-ledger-green/30 ${
+                isActive
+                  ? 'bg-ledger-green/10 text-ledger-green'
+                  : 'text-ledger-muted hover:bg-ledger-green/5 hover:text-ledger-green'
+              }`}
+            >
+              {item.label}
+            </a>
+          )
+        })}
+      </nav>
 
       {open && (
         <div className="fixed inset-0 z-[60] bg-black/35" onClick={() => setOpen(false)}>

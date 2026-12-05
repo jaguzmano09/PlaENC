@@ -1,0 +1,47 @@
+# Phase 2 remediation progress
+
+Date: 2026-12-05
+
+Status: scoped source remediation applied; live authenticated browser and accessibility
+verification remain open.
+
+This record applies the implementation-ready findings from
+`PlaENC_Phase2_Audit.md`. It does not rewrite the dated audit or certify
+financial correctness, security, responsive behavior, or WCAG 2.2 AA.
+
+## Applied changes
+
+| Finding | Remediation | Evidence / limitation |
+|---|---|---|
+| A01 | Added category creation for empty workspaces in the category-budget and new-transaction journeys; category names are user-owned and limited to 80 characters. | Repeated, empty, and fresh-user browser flows still require live verification. |
+| A02 | Associated visible labels with date, type, account, wallet, category, destination, description, amount, exchange amount and necessary-state controls in new and edit forms. Account and wallet creation controls now have explicit names. | The dedicated browser/screen-reader keyboard pass remains open. |
+| A03 | Transaction status is reloaded for the month of the selected date, and historical entry/confirmation explicitly identifies the selected financial period. | Live historical-entry verification remains open. |
+| A04 | Replaced the dashboard shortcut that merged review counts with Gmail by a source-neutral `Revisión` shortcut. | The global review count still includes all pending sources by design; email-specific counts require a separate source query. |
+| A05 | Clarified that the dashboard pocket count is limited to pockets with budget or movement in the selected period. | Live period-count verification remains open. |
+| A06 | Moved account creation behind a clear add-account disclosure after existing account summaries. Empty workspaces open the creator automatically. | Live account-management verification remains open. |
+| A07 | Added persistent desktop navigation with active-page semantics while retaining the mobile drawer. | Tablet/mobile navigation and drawer focus restoration remain open. |
+| A08 | Clarified in UI copy that category available values aggregate their assigned account/pocket locations and do not create a second pool of money. No financial formula or persisted record was changed. | The existing P2 contract and live transfer/rollover scenarios must close this separately. |
+| A09 | Added explicit accessible month names and visible Spanish period context. | Native month-picker text remains browser-locale-dependent; tablet/mobile density has not been captured locally. |
+| A10 | Preserved skip navigation, semantic headings, chart alternatives and disclosure controls while changing the tested surfaces. | Full contrast, target-size, keyboard and screen-reader validation remains open. |
+
+## Validation
+
+- `npm.cmd run typecheck`: passed.
+- `npm.cmd run lint`: passed.
+- `npm.cmd run test:unit`: 52 tests passed.
+- `npm.cmd run build`: passed.
+
+## Open Phase 2 gates
+
+- Reproduce A01-A10 in real authenticated 390x844, 834x1112 and 1440x900
+  viewports; add 320px reflow and 200% zoom.
+- Exercise keyboard focus, drawer close/Escape/focus restoration and screen-reader
+  names/errors/status announcements.
+- Complete two-real-session synthetic isolation for reads, writes, RPCs,
+  exports and storage.
+- Validate transfer, investment, overspend, negative/zero rollover,
+  multi-currency and large-number scenarios.
+- Complete actual contrast and target-size checks before claiming WCAG 2.2 AA.
+
+No production data, credentials, service-role configuration or privacy policy
+was changed during this remediation.

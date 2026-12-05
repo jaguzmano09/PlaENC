@@ -126,8 +126,6 @@ export default async function CuentasPage({
         <a className="font-semibold underline underline-offset-2" href={`#cuenta-${createdAccount.id}`}>Ir a la cuenta</a>
       </p>}
 
-      <div className="mt-7"><AccountCreator /></div>
-
       {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
         <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>
         <p className="text-xs text-ledger-muted">Abre una cuenta para crear bolsillos o revisar su disponible.</p>
@@ -208,11 +206,13 @@ export default async function CuentasPage({
               )}
               <form action={createWallet} className="mt-5 flex flex-col gap-2 rounded-xl border border-dashed border-ledger-green/30 bg-ledger-green/[0.03] p-3 sm:flex-row">
                 <input type="hidden" name="account_id" value={account.id} />
-                <input name="name" placeholder="Nombre del bolsillo, ej. viaje" required className={`${inputClass} !mt-0 min-w-0 flex-1`} />
+                <label htmlFor={`wallet-name-${account.id}`} className="sr-only">Nombre del bolsillo</label>
+                <input id={`wallet-name-${account.id}`} name="name" placeholder="Nombre del bolsillo, ej. viaje" required aria-describedby={`wallet-name-help-${account.id}`} className={`${inputClass} !mt-0 min-w-0 flex-1`} />
                 <button type="submit" className="btn btn-primary btn-sm shrink-0">
                   Crear bolsillo
                 </button>
               </form>
+              <p id={`wallet-name-help-${account.id}`} className="sr-only">Escribe el nombre del bolsillo que quieres crear dentro de esta cuenta.</p>
             </div>
 
             {!account.has_wallets && (
@@ -226,6 +226,15 @@ export default async function CuentasPage({
           </section>
         ))}
       </div>
+
+      <details open={(accounts ?? []).length === 0} className="mt-8 rounded-2xl border border-ledger-green/15 bg-white shadow-sm">
+        <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-ledger-green sm:px-6">
+          {(accounts ?? []).length === 0 ? 'Crear tu primera cuenta' : 'Crear otra cuenta'}
+        </summary>
+        <div className="border-t border-black/[0.06] p-5 sm:p-6">
+          <AccountCreator />
+        </div>
+      </details>
 
     </div>
   )

@@ -5,15 +5,16 @@ import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
 import { MonthSelector } from '@/components/MonthSelector'
 import { getCategoryLocationBudgets } from '@/lib/data/category-location-budgets'
 import { formatMoney } from '@/lib/finance/currency'
+import { createCategory } from '@/lib/actions/rules'
 
 const inputClass = 'input mt-1 w-20'
 
 export default async function PresupuestoCategoriasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>
+  searchParams: Promise<{ month?: string; error?: string; success?: string }>
 }) {
-  const { month } = await searchParams
+  const { month, error, success } = await searchParams
   const yearMonth = month ?? currentYearMonth()
   const periodMonth = yearMonthToDate(yearMonth)
 
@@ -36,12 +37,27 @@ export default async function PresupuestoCategoriasPage({
 
   return (
     <div className="max-w-6xl">
+      {(categories ?? []).filter((category) => category.is_active).length === 0 && (
+        <section aria-labelledby="create-category-title" className="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
+          <h2 id="create-category-title" className="font-serif text-xl text-ledger-text">Crea tu primera categoría</h2>
+          <p className="mt-1 text-sm leading-6 text-ledger-muted">Las categorías permiten asignar ingresos y habilitar gastos en sus cuentas o bolsillos.</p>
+          <form action={createCategory} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label htmlFor="first-category-name" className="text-xs font-medium text-ledger-muted">Nombre de la categoría</label>
+              <input id="first-category-name" name="name" required maxLength={80} autoComplete="off" className={`${inputClass} !mt-1 w-full`} placeholder="Ej. Mercado" />
+            </div>
+            <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
+          </form>
+          {error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(error)}</p>}
+          {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
+        </section>
+      )}
       <header className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-[0_12px_35px_rgba(23,35,31,0.07)]">
         <div className="bg-gradient-to-br from-ledger-green via-[#347957] to-[#1f5239] px-5 py-6 text-white sm:px-7 sm:py-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Planificación mensual</p>
           <h1 className="mt-2 font-serif text-3xl text-white sm:text-4xl">Presupuesto por categoría</h1>
-          <p className="mt-1 text-sm text-white/75">Controla gastos, ahorros y saldo restante sin perder el contexto del mes.</p>
+          <p className="mt-1 text-sm text-white/75">El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo.</p>
         </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-black/5 bg-white px-5 py-4 sm:px-7">

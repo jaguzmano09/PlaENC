@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getExpenseLocationStatusesWithYield } from '@/lib/data/expense-location-status'
 import { todayInBogota, yearMonthToDate } from '@/lib/date-utils'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
+import { createCategory } from '@/lib/actions/rules'
 import { NuevaTransaccionForm } from './NuevaTransaccionForm'
 
 export default async function NuevaTransaccionPage({
@@ -37,6 +38,20 @@ export default async function NuevaTransaccionPage({
         <p className="mt-1 text-sm text-ledger-muted">Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente.</p>
       </header>
       {draft && <p className="mt-4 rounded-sm border border-ledger-green/20 bg-ledger-green/5 p-3 text-sm">Compra consolidada: <strong>${draftTotal.toFixed(2)}</strong>. Solo se confirmará con los precios reales seleccionados.</p>}
+      {(categories ?? []).length === 0 && (
+        <section aria-labelledby="create-category-title" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <h2 id="create-category-title" className="font-serif text-xl text-ledger-text">Crea una categoría antes de registrar</h2>
+          <p className="mt-1 text-sm leading-6 text-ledger-muted">Las categorías permiten financiar una cuenta o bolsillo y controlar sus gastos.</p>
+          <form action={createCategory} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label htmlFor="new-category-name" className="text-xs font-medium text-ledger-muted">Nombre de la categoría</label>
+              <input id="new-category-name" name="name" required maxLength={80} autoComplete="off" className="input mt-1 w-full" placeholder="Ej. Mercado" />
+            </div>
+            <input type="hidden" name="redirect_to" value="/transacciones/nueva" />
+            <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
+          </form>
+        </section>
+      )}
       <NuevaTransaccionForm
         categories={categories ?? []}
         accounts={accounts ?? []}

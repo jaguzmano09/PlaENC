@@ -9,6 +9,7 @@ Audit date: **2026-12-05**, America/Bogota.
 1. Read [the audit report](PlaENC_Phase2_Audit.md), especially its evidence boundaries and dataset provenance. The [PDF](PlaENC_Phase2_Audit.pdf) is the reviewable document version.
 2. Use [the Codex handoff](CODEX_HANDOFF.md) to reproduce and triage the findings against current code before attempting fixes.
 3. Review [the proposed screen designs](proposals/PlaENC_design_proposals.pdf). These are proposals, not production screenshots or approved implementation specifications.
+4. For implementation status, read [the remediation progress record](REMEDIATION_PROGRESS.md). It records source fixes and keeps live browser/accessibility/financial gates explicit.
 
 ## Contents
 

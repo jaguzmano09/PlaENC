@@ -188,13 +188,14 @@ export function EditTransaccionForm({
         <input type="hidden" name="destination_cop_rate_source" value={type !== 'Transferencia' ? '' : destinationCurrency === 'COP' ? 'cop' : destinationCopRate?.source ?? ''} />
 
         <div>
-          <label className="block text-sm text-ledger-text">Fecha</label>
-          <input type="date" lang="es-CO" name="occurred_at" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required className={inputClass} />
+          <label htmlFor="edit-transaction-date" className="block text-sm text-ledger-text">Fecha</label>
+          <input id="edit-transaction-date" type="date" lang="es-CO" name="occurred_at" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required aria-describedby="edit-transaction-date-help" className={inputClass} />
+          <p id="edit-transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El movimiento se registra en el mes de esta fecha.</p>
         </div>
 
         <div>
-          <label className="block text-sm text-ledger-text">Tipo</label>
-          <select name="type" value={type} onChange={(e) => setType(e.target.value)} required className={inputClass}>
+          <label htmlFor="edit-transaction-type" className="block text-sm text-ledger-text">Tipo</label>
+          <select id="edit-transaction-type" name="type" value={type} onChange={(e) => setType(e.target.value)} required className={inputClass}>
             {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             {transaction.type === 'Ahorro' && <option value="Ahorro">Ahorro (histórico)</option>}
           </select>
@@ -202,8 +203,8 @@ export function EditTransaccionForm({
 
         {type === 'Ahorro' && (
           <div>
-            <label className="block text-sm text-ledger-text">Operación de ahorro</label>
-            <select name="savings_operation" defaultValue={transaction.savings_operation ?? 'retiro'} required className={inputClass}>
+            <label htmlFor="edit-transaction-savings-operation" className="block text-sm text-ledger-text">Operación de ahorro</label>
+            <select id="edit-transaction-savings-operation" name="savings_operation" defaultValue={transaction.savings_operation ?? 'retiro'} required className={inputClass}>
               <option value="ingreso">Ingreso para el ahorro</option>
               <option value="retiro">Retiro o gasto del ahorro</option>
             </select>
@@ -211,8 +212,8 @@ export function EditTransaccionForm({
         )}
 
         <div>
-          <label className="block text-sm text-ledger-text">Cuenta</label>
-          <select name="account_id" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
+          <label htmlFor="edit-transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
+          <select id="edit-transaction-account" name="account_id" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
             {accounts.map((account) => {
               const status = statusByTarget.get(`account:${account.id}`)
               return <option key={account.id} value={account.id}>{account.name} · {account.currency_code}{account.has_wallets ? ' · Tiene bolsillos' : ` · ${optionDetails(status, account.currency_code)}`}</option>
@@ -222,8 +223,8 @@ export function EditTransaccionForm({
 
         {selectedAccount?.has_wallets && (
           <div>
-            <label className="block text-sm text-ledger-text">Bolsillo</label>
-            <select name="wallet_id" value={walletId} onChange={(event) => { setWalletId(event.target.value); setCategoryId('') }} required className={inputClass}>
+            <label htmlFor="edit-transaction-wallet" className="block text-sm text-ledger-text">Bolsillo</label>
+            <select id="edit-transaction-wallet" name="wallet_id" value={walletId} onChange={(event) => { setWalletId(event.target.value); setCategoryId('') }} required className={inputClass}>
               <option value="">— Elige uno —</option>
               {walletsForAccount.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {optionDetails(statusByTarget.get(`wallet:${wallet.id}`), sourceCurrency)}</option>)}
             </select>
@@ -231,11 +232,11 @@ export function EditTransaccionForm({
         )}
 
         <div>
-          <label className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
+          <label htmlFor="edit-transaction-category" className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
           {type === 'Gasto' ? (
-            <input readOnly aria-readonly="true" value={selectedLocationStatus?.category_name ?? 'Sin categoría asignada'} className={`${inputClass} cursor-default bg-black/[0.03] text-ledger-muted`} />
+            <input id="edit-transaction-category" readOnly aria-readonly="true" value={selectedLocationStatus?.category_name ?? 'Sin categoría asignada'} className={`${inputClass} cursor-default bg-black/[0.03] text-ledger-muted`} />
           ) : (
-            <select value={type === 'Ingreso' || type === 'Transferencia' ? sourceCategoryId || categoryId : categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={(type === 'Ingreso' || type === 'Transferencia') && !!sourceCategoryId} required={type === 'Ingreso' || (type === 'Transferencia' && !sourceCategoryId)} className={inputClass}>
+            <select id="edit-transaction-category" value={type === 'Ingreso' || type === 'Transferencia' ? sourceCategoryId || categoryId : categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={(type === 'Ingreso' || type === 'Transferencia') && !!sourceCategoryId} required={type === 'Ingreso' || (type === 'Transferencia' && !sourceCategoryId)} className={inputClass}>
               <option value="">— Selecciona una categoría —</option>
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
@@ -250,22 +251,22 @@ export function EditTransaccionForm({
 
         {type === 'Transferencia' && <>
           <div>
-            <label className="block text-sm text-ledger-text">Cuenta de destino</label>
-            <select name="destination_account_id" value={destinationAccountId} onChange={(event) => { setDestinationAccountId(event.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
+            <label htmlFor="edit-transaction-destination-account" className="block text-sm text-ledger-text">Cuenta de destino</label>
+            <select id="edit-transaction-destination-account" name="destination_account_id" value={destinationAccountId} onChange={(event) => { setDestinationAccountId(event.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
               <option value="">— Selecciona una cuenta —</option>
               {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency_code}{account.has_wallets ? ' · Tiene bolsillos' : ''}</option>)}
             </select>
           </div>
           {destinationAccount?.has_wallets && <div>
-            <label className="block text-sm text-ledger-text">Bolsillo de destino</label>
-            <select name="destination_wallet_id" value={destinationWalletId} onChange={(event) => { setDestinationWalletId(event.target.value); setDestinationCategoryChoice('') }} required className={inputClass}>
+            <label htmlFor="edit-transaction-destination-wallet" className="block text-sm text-ledger-text">Bolsillo de destino</label>
+            <select id="edit-transaction-destination-wallet" name="destination_wallet_id" value={destinationWalletId} onChange={(event) => { setDestinationWalletId(event.target.value); setDestinationCategoryChoice('') }} required className={inputClass}>
               <option value="">— Elige uno —</option>
               {destinationWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} · {optionDetails(statusByTarget.get(`wallet:${wallet.id}`), destinationCurrency)}</option>)}
             </select>
           </div>}
           <div>
-            <label className="block text-sm text-ledger-text">Categoría de destino</label>
-            <select value={destinationCategoryId || destinationCategoryChoice} onChange={(event) => setDestinationCategoryChoice(event.target.value)} required={!destinationCategoryId} disabled={!!destinationCategoryId} className={inputClass}>
+            <label htmlFor="edit-transaction-destination-category" className="block text-sm text-ledger-text">Categoría de destino</label>
+            <select id="edit-transaction-destination-category" value={destinationCategoryId || destinationCategoryChoice} onChange={(event) => setDestinationCategoryChoice(event.target.value)} required={!destinationCategoryId} disabled={!!destinationCategoryId} className={inputClass}>
               <option value="">— Selecciona una categoría —</option>
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
@@ -276,18 +277,19 @@ export function EditTransaccionForm({
         </>}
 
         <div>
-          <label className="block text-sm text-ledger-text">Descripción</label>
-          <input type="text" name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
+          <label htmlFor="edit-transaction-description" className="block text-sm text-ledger-text">Descripción</label>
+          <input id="edit-transaction-description" type="text" name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
         </div>
 
         <div>
-          <label className="block text-sm text-ledger-text">{isCurrencyConversion ? `Monto que sale (${sourceCurrency})` : `Monto (${sourceCurrency})`}</label>
-          <input type="number" name="amount" min={sourceCurrency === 'COP' ? '1' : '0.000001'} step={sourceCurrency === 'COP' ? '1' : 'any'} value={amount} onChange={(event) => setAmount(event.target.value)} required className={inputClass} />
+          <label htmlFor="edit-transaction-amount" className="block text-sm text-ledger-text">{isCurrencyConversion ? `Monto que sale (${sourceCurrency})` : `Monto (${sourceCurrency})`}</label>
+          <input id="edit-transaction-amount" type="number" name="amount" min={sourceCurrency === 'COP' ? '1' : '0.000001'} step={sourceCurrency === 'COP' ? '1' : 'any'} value={amount} onChange={(event) => setAmount(event.target.value)} required aria-describedby="edit-transaction-amount-help" className={inputClass} />
+          <p id="edit-transaction-amount-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">Usa el importe real confirmado del movimiento.</p>
         </div>
 
         {isCurrencyConversion && <div className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-4">
-          <label className="block text-sm font-medium text-ledger-text">Monto recibido en {destinationCurrency}
-            <input type="number" name="destination_amount" min={destinationCurrency === 'COP' ? '1' : '0.000001'} step={destinationCurrency === 'COP' ? '1' : 'any'} value={destinationAmount} onChange={(event) => setDestinationAmount(event.target.value)} required className={inputClass} />
+          <label htmlFor="edit-transaction-destination-amount" className="block text-sm font-medium text-ledger-text">Monto recibido en {destinationCurrency}
+            <input id="edit-transaction-destination-amount" type="number" name="destination_amount" min={destinationCurrency === 'COP' ? '1' : '0.000001'} step={destinationCurrency === 'COP' ? '1' : 'any'} value={destinationAmount} onChange={(event) => setDestinationAmount(event.target.value)} required className={inputClass} />
           </label>
           <p aria-live="polite" className="mt-2 text-sm font-semibold text-ledger-green">{exchangeRate ? `Tasa efectiva: ${formatExchangeRate(exchangeRate, sourceCurrency, destinationCurrency)}` : 'Completa ambos importes para revisar la tasa.'}</p>
         </div>}
@@ -298,8 +300,8 @@ export function EditTransaccionForm({
         </div>
 
         <div>
-          <label className="block text-sm text-ledger-text">¿Necesario?</label>
-          <select name="is_necessary" defaultValue={transaction.is_necessary === null ? '' : String(transaction.is_necessary)} className={inputClass}>
+          <label htmlFor="edit-transaction-necessary" className="block text-sm text-ledger-text">¿Necesario?</label>
+          <select id="edit-transaction-necessary" name="is_necessary" defaultValue={transaction.is_necessary === null ? '' : String(transaction.is_necessary)} className={inputClass}>
             <option value="">— No aplica —</option>
             <option value="true">Sí</option>
             <option value="false">No</option>
