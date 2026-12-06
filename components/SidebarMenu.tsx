@@ -3,17 +3,7 @@ import { Logo } from '@/components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from '@/lib/actions/auth'
 import { usePathname } from 'next/navigation'
-
-const NAV_ITEMS = [
-  { href: '/', label: 'Resumen' },
-  { href: '/transacciones', label: 'Transacciones' },
-  { href: '/mercado', label: 'Lista de mercado' },
-  { href: '/revision', label: 'Revisión' },
-  { href: '/presupuestos/categorias', label: 'Presupuesto por categoría' },
-  { href: '/cuentas', label: 'Cuentas y bolsillos' },
-  { href: '/reglas', label: 'Reglas' },
-  { href: '/correo', label: 'Correo' },
-]
+import { NAV_ITEMS } from '@/lib/nav-items'
 
 export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string; isAdmin?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -30,6 +20,12 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
 
   useEffect(() => {
     if (!open) return
+    const previousBodyOverflow = document.body.style.overflow
+    const previousDocumentOverflow = document.documentElement.style.overflow
+    const previousBodyOverscroll = document.body.style.overscrollBehavior
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overscrollBehavior = 'none'
     closeButtonRef.current?.focus()
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -59,7 +55,12 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
     }
 
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousBodyOverflow
+      document.documentElement.style.overflow = previousDocumentOverflow
+      document.body.style.overscrollBehavior = previousBodyOverscroll
+    }
   }, [open, closeMenu])
 
   return (
@@ -72,6 +73,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
           ref={menuButtonRef}
           onClick={() => setOpen(true)}
           aria-label="Abrir menú"
+          aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls="primary-navigation-drawer"
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-ledger-line bg-white p-2.5 text-ledger-text transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30 lg:hidden"
@@ -110,21 +112,25 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
         })}
       </nav>
 
-      {open && (
-        <div className="fixed inset-0 z-[60] bg-black/35" onClick={closeMenu}>
+      <div hidden={!open} className="primary-navigation-backdrop fixed inset-0 z-[60] bg-black/35" onClick={closeMenu}>
           <div
             ref={dialogRef}
             id="primary-navigation-drawer"
             role="dialog"
-            aria-modal="true"
+            aria-modal={open ? true : undefined}
             aria-labelledby="primary-navigation-title"
-            className="fixed inset-y-0 left-0 z-[61] flex h-screen min-h-full w-80 max-w-[88vw] flex-col overflow-y-auto border-r border-black/[0.08] bg-white p-6 shadow-2xl"
+            className="primary-navigation-drawer fixed left-0 top-0 z-[61] flex w-80 max-w-[88vw] flex-col overflow-y-auto overscroll-contain border-r border-black/[0.08] bg-ledger-paper p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span id="primary-navigation-title" className="font-serif text-lg text-ledger-text">Menú</span>
-              <button ref={closeButtonRef} onClick={closeMenu} aria-label="Cerrar menú" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl text-ledger-muted transition hover:bg-black/5 hover:text-ledger-text focus:outline-none focus:ring-2 focus:ring-ledger-green/30">
-                ×
+              <div className="flex items-center gap-2">
+                <Logo className="h-8 w-8 shrink-0" />
+                <span id="primary-navigation-title" className="font-serif text-lg text-ledger-text">Menú</span>
+              </div>
+              <button ref={closeButtonRef} onClick={closeMenu} aria-label="Cerrar menú" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-ledger-line bg-white/70 text-ledger-muted transition hover:bg-white hover:text-ledger-text focus:outline-none focus:ring-2 focus:ring-ledger-green/30">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                  <path d="m4 4 10 10M14 4 4 14" strokeLinecap="round" />
+                </svg>
               </button>
             </div>
             <div className="mt-2 h-1 w-10 rounded-full bg-ledger-green" />
@@ -152,16 +158,15 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
             </nav>
 
             <div className="mt-auto border-t border-black/10 pt-4">
-              <p className="truncate text-xs text-ledger-muted">{userEmail}</p>
+              {userEmail && <p className="truncate text-xs text-ledger-muted">{userEmail}</p>}
               <form action={signOut}>
-                <button className="btn-link mt-2 px-0 text-ledger-green hover:bg-transparent hover:underline">
+                <button className="btn-link mt-2 inline-flex min-h-11 items-center px-0 text-ledger-green hover:bg-transparent hover:underline">
                   Salir
                 </button>
               </form>
             </div>
           </div>
-        </div>
-      )}
+      </div>
     </header>
   )
 }

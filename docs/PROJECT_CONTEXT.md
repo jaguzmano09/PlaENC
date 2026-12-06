@@ -37,6 +37,7 @@ Confirmed audience: individuals in Colombia, COP, America/Bogota. The owner chos
 
 - Shared workspace panels use an asymmetric opacity gradient so each route's coffee-growing watermark is visible through the page surface. Financial inputs remain opaque; important figures retain a readable canvas ground. The visibility was increased after owner feedback that the earlier fade was too subtle.
 - The dashboard's foreign-currency accounts appear in a dedicated nested disclosure with a descriptive heading and account count. Assigned categories are shown in both the per-currency overview and each individual account. Each account keeps the period result in its original currency visually primary and presents its COP conversion separately as a dated daily reference estimate. These are presentation changes; financial calculations and stored data are unchanged. See [DESIGN.md](../DESIGN.md).
+- The authenticated mobile navigation is `components/SidebarMenu.tsx`; the unused legacy `MobileNav` implementation was removed. The drawer uses the shared navigation list, dynamic viewport sizing, safe-area padding, background scroll lock, focus trapping, Escape/backdrop close, and focus return.
 
 ## Route map
 

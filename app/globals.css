@@ -560,3 +560,18 @@ a { color: inherit; text-decoration: none; }
   .origin-dashboard__foreign-row { grid-template-columns: minmax(0, 1fr); }
   .foreign-account__reference { text-align: left; }
 }
+
+.primary-navigation-backdrop { overscroll-behavior: contain; }
+.primary-navigation-drawer {
+  height: 100vh;
+  max-height: 100vh;
+  padding-top: max(1.5rem, env(safe-area-inset-top));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+@supports (height: 100dvh) {
+  .primary-navigation-drawer { height: 100dvh; max-height: 100dvh; }
+}
