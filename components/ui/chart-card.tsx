@@ -1,6 +1,6 @@
 'use client'
 
-import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type ChartPoint = { name: string; value: number; isActive?: boolean; hasActivity?: boolean }
 type ChartCardProps = {
@@ -13,7 +13,7 @@ type ChartCardProps = {
   dataLabel?: string
 }
 
-const chartPalette = ['#254b39', '#8a5738', '#6f8461', '#c49b60', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
+const chartPalette = ['#4c6636', '#8a5738', '#6f8461', '#c49b60', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
 
 function formatCOP(value: number) {
   return value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
@@ -57,13 +57,13 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
         <div className="context-chart__empty-state">
           <svg viewBox="0 0 640 132" role="img" aria-label="Eje temporal sin gastos confirmados" className="context-chart__empty-plot">
             <path d="M32 16v88h576M32 76h576M32 46h576" />
-            <path d="M52 92c54-8 72-25 124-16s73 19 124 13 76-16 126-8 81 2 130-10" className="context-chart__empty-contour context-chart__empty-contour--fine" />
           </svg>
           <p>{isRanking ? 'Aún no hay gastos confirmados para comparar en este período.' : 'Aún no hay gastos confirmados en este período.'}</p>
           <small>Al registrar y confirmar un gasto, aquí verás su evolución y distribución.</small>
         </div>
       ) : isRanking ? (
         <>
+          <p className="context-chart__reading"><strong>{rankedData[0].name}</strong> representa el <strong>{rankedData[0].share.toFixed(0)}%</strong> del gasto mostrado. Cada porcentaje indica cuánto aporta al total.</p>
           <div className="context-chart__distribution" role="img" aria-label={`${dataLabel ?? 'Distribución de gastos'}: ${data.length} ${pluralLabel}, total ${formatCOP(total)}`}>
             {rankedData.map((item, index) => <span key={`${item.name}-${index}`} title={`${item.name}: ${formatCOP(item.value)} (${item.share.toFixed(1)}%)`} style={{ width: `${item.share}%`, background: chartPalette[index % chartPalette.length] }} />)}
           </div>
@@ -74,7 +74,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             </li>
           ))}</ol>
           {rankedData.length > 6 && <details className="context-chart__data"><summary>Ver los {rankedData.length - 6} {pluralLabel} restantes</summary><ol className="context-ranking" start={7}>{rankedData.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
-          <div className="context-chart__statline"><span>Total confirmado<strong>{formatCOP(total)}</strong></span><span>{pluralLabel} con gasto<strong>{data.length}</strong></span><span>Las tres primeras reúnen<strong>{Math.round(rankedData.slice(0, 3).reduce((sum, item) => sum + item.share, 0))}%</strong></span></div>
+          <div className="context-chart__statline"><span>Total confirmado<strong>{formatCOP(total)}</strong></span><span>{pluralLabel} con gasto<strong>{data.length}</strong></span><span>Los primeros tres reúnen<strong>{Math.round(rankedData.slice(0, 3).reduce((sum, item) => sum + item.share, 0))}%</strong></span></div>
         </>
       ) : isDonut ? (
         <>
@@ -116,7 +116,8 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             {highestDay && <div><span>Mayor gasto diario</span><strong>{formatCOP(highestDay.value)}</strong><small>Día {highestDay.name}{data.filter((item) => item.value === maximum).length > 1 ? ' (uno de varios)' : ''}</small></div>}
             {data.length > 3 && <div><span>Promedio por día</span><strong>{formatCOP(average)}</strong></div>}
           </div>
-          <p className="context-chart__axis-note">Cada columna muestra el gasto del día; la línea punteada indica el promedio del período.</p>
+          {!sparseDays && <div className="context-chart__legend" aria-label="Leyenda del gráfico"><span><i aria-hidden="true" />Gasto del día</span><span><i aria-hidden="true" />Promedio del período</span></div>}
+          <p className="context-chart__axis-note">Montos en COP. Consulta cada día para ver el valor exacto; cero indica que no hay gasto confirmado.</p>
           {sparseDays ? (
             <div className="mt-5">
               <p className="text-sm text-ledger-muted">
@@ -137,13 +138,11 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             <div className="context-chart__plot" aria-label="Gastos confirmados por día del período">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 6 }}>
-                  <defs><linearGradient id="dailyExpenseFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#78906b" stopOpacity={0.28} /><stop offset="100%" stopColor="#78906b" stopOpacity={0.02} /></linearGradient></defs>
                   <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="2 5" />
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />
                   <YAxis width={52} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatCompact} />
                   <Tooltip formatter={(value) => formatCOP(Number(value))} labelFormatter={(label) => `Día ${String(label)}`} contentStyle={{ borderColor: '#d8d0c2', borderRadius: 10, fontSize: 12 }} />
-                  <Area type="monotone" dataKey="value" name="Gasto diario" stroke="#71845c" strokeWidth={2} fill="url(#dailyExpenseFill)" isAnimationActive={false} />
-                  <Bar dataKey="value" name="Gasto confirmado" fill="#254b39" fillOpacity={0.48} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                  <Bar dataKey="value" name="Gasto confirmado" fill="rgb(var(--moss))" radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
                   <Line type="monotone" dataKey="average" name="Promedio diario del período" stroke="#8a5738" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>

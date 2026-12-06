@@ -8,17 +8,17 @@ Status: owner-approved colored-pencil coffee illustrations integrated on 2026-12
 - Use the owner-approved coffee-growing direction as visual language: cultivated slopes, connected paths, crop contours, and drying-rack geometry. Do not turn the owner's private origin story into public product copy.
 - Place the cultivated-slope scene in the first viewport of the public homepage and access page. The scene combines paths, crop contours, shade trees, and drying-rack geometry. Inside the workspace, use a compact finca illustration in shared page headings and a path illustration beside the dashboard heading. The owner approved all three compositions, refined with visible directional colored-pencil strokes and varied pressure. Never put scenery or texture behind numbers, forms, or transaction controls.
 - On narrow access screens, show the compact scene and login form before the longer product explanation so access stays immediately available.
-- Preserve the connected-allocations PlaENC mark. These decorative motifs do not imply bank connections, transfers, investment returns, or financial guarantees.
+- Preserve the connected-allocations PlaENC mark. Artwork uses multiply blending and a soft edge fade to join the paper surface. Shared headers and the dashboard masthead use the same warm paper grouping; keep imagery beside headings, with financial content below on clear canvas. These decorative motifs do not imply bank connections, transfers, investment returns, or financial guarantees.
 
 ## Shared interface
 
 - Newsreader is the editorial heading face; self-hosted Manrope is the interface face. Both are loaded locally through `next/font/local`.
-- CSS variables in `app/globals.css` define paper, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
+- CSS variables in `app/globals.css` define paper, warm canvas, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
 - Use `WorkspacePageHeader` for workspace page titles, descriptions, controls, and optional context. Keep the dashboard's financial masthead specialized. Consent and irreversible-action screens may keep their distinct structure while using the same type and surface tokens.
 - Public entry pages lead with a direct product promise and primary action, without a decorative eyebrow or false status indicator. Mark illustrative financial content clearly and use one deliberate elevation layer around its example.
 - Keep static information panels visually still; reserve hover changes for actual controls. Primary actions use a clear solid fill without decorative elevation.
 - Do not use status dots or badges unless the interface has a real, current status to report.
-- Use flat white panels with a single warm-gray border and a 16px radius for shared workspace surfaces. Use muted paper only for secondary grouping, and reserve tinted surfaces for meaningful states.
+- Use warm ivory panels with a single warm-gray border and a 16px radius for shared workspace surfaces. Use muted paper only for secondary grouping, and reserve tinted surfaces for meaningful states.
 - Use named fieldsets to divide longer financial forms into task steps. Keep the fieldset itself visually light so location-state summaries remain the only contextual panel inside an account/category group.
 - Keep figures and forms on plain, high-contrast surfaces. Roast/harvest accents are decorative; status colors retain their existing meaning.
 - Make user-triggered motion explain a state change: reflect reversible checklist changes immediately, announce calculated totals, expose pending state for server actions, and show recovery text when a save fails. Keep transitions brief and respect reduced-motion preferences.
@@ -34,4 +34,4 @@ Status: owner-approved colored-pencil coffee illustrations integrated on 2026-12
 
 ## Verification boundary
 
-Public entry was inspected locally at desktop width and 390px mobile width, including the mobile login form. Authenticated dashboard and internal screens still require browser review, including keyboard focus and text overflow. It does not certify accessibility, user recognition, a final logo, or release readiness.
+Public entry was inspected locally at desktop width and 390px mobile width, including the mobile login form. Shared workspace headers and daily/ranking charts were additionally inspected in a temporary development-only composition with synthetic data at desktop and 390px widths. The temporary composition was removed. Authenticated dashboard data and complete internal flows still require browser review, including keyboard focus and text overflow. It does not certify accessibility, user recognition, a final logo, or release readiness.
