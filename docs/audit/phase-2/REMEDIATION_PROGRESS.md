@@ -93,3 +93,13 @@ negative available values and missing versus zero budgets. The live
 responsive/keyboard review must be recorded separately once completed.
 This implementation does not certify WCAG 2.2 AA or the broader
 two-user data-isolation audit.
+
+The deployed production revision `66ef5c298f732762ea5c39e73d039217895b511a`
+reached Vercel READY and was reviewed in the authenticated dedicated demo
+account on desktop (1363 px browser viewport). The month heading, chart-first
+order, three account summaries, six category summaries, native account/pocket
+and budget disclosures, period-specific links and absence of horizontal
+overflow were observed. The screenshot
+`evidence/dashboard-redesign-desktop.jpg` contains only synthetic demo data.
+Mobile/tablet viewport, keyboard and assistive-technology testing remain open;
+this desktop observation does not establish those results.
