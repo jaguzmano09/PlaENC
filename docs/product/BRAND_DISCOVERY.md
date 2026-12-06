@@ -1,6 +1,6 @@
 # Brand discovery — positioning and territories
 
-Status: Draft reflecting owner direction. PlaENC is the owner-selected working name and connected allocations (Concept B) the selected logo direction. Final identity, legal clearance, and public rollout are not approved.
+Status: Research record. The owner approved the coffee-plant mark on 2026-12-06, replacing the earlier Concept B selection documented below. Current implementation guidance is in docs/brand/plaenc/README.md. Name clearance and public rollout remain open.
 Roadmap: Positioning validation remains in P4.1; final naming clearance, identity system, and rollout remain in P4.2–P4.8.
 Research date: 2026-11-13.
 
@@ -94,35 +94,12 @@ The selected logo direction and its working palette, typography, voice, and roll
 
 The owner confirmed a representative Colombian coffee-growing identity, expressive on the homepage and subtle and functional in the dashboard. The owner explicitly prefers a broader cultural expression rather than a primarily personal story. This adds a cultural layer to the current PlaENC/connected-allocations direction; it does not change the personal-finance audience or approve final visual assets.
 
-The proposed translation, surface boundaries, execution sequence, and acceptance gates are maintained in the [identity document](../brand/plaenc/README.md#coffee-growing-identity-direction--2026-12-04). Exact colors, fonts, motifs, and reference screens remain to be reviewed. Historical research below is not new usability evidence.
+The proposed translation, surface boundaries, execution sequence, and acceptance gates are maintained in the [identity document](../brand/plaenc/README.md). Exact colors, fonts, motifs, and reference screens remain to be reviewed. Historical research below is not new usability evidence.
 
-## Current identity audit
+## Current identity implementation
 
-The current in-app name (“Control de gastos”) is descriptive but generic, and the wallet glyph is a familiar category symbol rather than a distinctive mark. Existing forest-green/ivory colors and serif display typography may provide useful warmth and continuity, but should be evaluated against the chosen concept rather than treated as commitments. Source inspection also found duplicated/conflicting palette definitions between global CSS and Tailwind, plus inconsistent product labels and theme colors in app/PWA metadata. Consolidate these inconsistencies during the approved identity migration.
+PlaENC uses the owner-approved coffee-plant mark with cherries distributed across branches, replacing Concept B on 2026-12-06. Navigation, favicon, PWA and offline assets share the canonical SVG. The interface uses warm paper, ivory, foliage green, clay accents, Newsreader and Manrope, with owner-approved colored-pencil scenes. These facts supersede the initial wallet-glyph and metadata-inconsistency findings; the earlier concept research remains a historical record.
 
-**Direction confirmed:** PlaENC is the owner-selected working name and connected allocations (Concept B) the selected mark direction. Refine the mark and broader identity coherently around it. The current palette and typography are candidates for adaptation only if they strengthen recognition, legibility, and the intended personality. No final mark, palette, or typography has been approved.
+## Open evidence
 
-## Owner review needed
-
-1. Review a concrete “money in context” proposition and confirm the wording before public claims.
-2. Confirm the calm, empathetic, precise, nonjudgmental voice in real interface examples.
-3. Review the refined PlaENC Concept B mark, clarify pronunciation and wordmark casing, and compare the existing palette and typography as possible inputs to the coherent identity system.
-
-These choices should guide identity execution. The selected working name does not establish trademark availability or final public positioning.
-
-## Sources
-
-[^1]: Bancolombia, Día a Día product page: <https://www.bancolombia.com/personas/canales/app-mi-bancolombia/dia-a-dia>.
-[^2]: Bolsillos App, product page: <https://www.bolsillos.app/>.
-[^3]: Nequi Help Center, “¿Qué es ‘Habla con tu plata’?”: <https://ayuda.nequi.com.co/hc/es/articles/38205273952781--Qu%C3%A9-es-Habla-con-tu-plata>.
-[^4]: Apple App Store, Auri: Finanzas Personales: <https://apps.apple.com/co/app/auri-finanzas-personales/id6773147800>.
-[^5]: Google Play, FinanzApp: <https://play.google.com/store/apps/details?id=com.joxibe.finanzapp>.
-[^6]: Tersia product website: <https://tersia.com/>.
-[^7]: Cifria about page: <https://cifria.es/quienes-somos/>.
-[^8]: Apple App Store, Claria: Beneficios: <https://apps.apple.com/co/app/claria-beneficios/id6796450134>.
-[^9]: Tesela product website: <https://tesela.io/>.
-[^10]: Contexta: <https://contexta.es/>; Contexta Negocios: <https://contexta.com.mx/>.
-[^11]: Lugara product website: <https://lugara.me/>.
-[^12]: Walletee product website: <https://walletee.app/es>.
-[^13]: Public business listing for PLAENC in South Korea: <https://bizno.net/article/1088166251>.
-[^14]: Public business listing for PLAENC in Brazil: <https://empresas.serasaexperian.com.br/consulta-gratis/PLAENC-SERVICOS-DE-CONSTRUCAO-REFORMAS-E-ACABAMENTO-EM-IMOVEIS-LTDA-EPP-17953304000176>.
+Pronunciation, trademark clearance, public positioning and recognition with prospective users remain open. The approved visual implementation does not establish legal availability or launch readiness. Current source and verification boundaries are maintained in the [identity guide](../brand/plaenc/README.md).

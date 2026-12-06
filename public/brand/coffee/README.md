@@ -4,4 +4,4 @@ The owner approved a colored-pencil family with directional strokes, varied pres
 
 Additional scenes show harvesting, drying, tying fiber sacks, record keeping, a market, careful sorting, pruning, mail, tools and the finca landscape. Images are decorative; figures and controls retain their readable surfaces. Each route renders only its assigned WebP.
 
-Generation prompts and source information: `docs/brand/plaenc/coffee-scenes-provenance.json`. The original three compositions remain owner-approved references. The coffee plant logo is a separate proposal, not the published mark.
+Generation prompts and source information: `docs/brand/plaenc/coffee-scenes-provenance.json`. The original three compositions remain owner-approved references. The owner-approved coffee-plant logo is maintained separately as public/brand/plaenc-mark.svg.

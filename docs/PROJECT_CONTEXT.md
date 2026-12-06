@@ -6,7 +6,7 @@ Exploration date: 2026-11-11. Findings concern local source. No financial record
 
 The owner accepted the roadmap and instructed development to begin. Priorities remain a compelling public homepage, distinctive useful/enjoyable experience, owner administration alongside personal use, and privacy. See [ROADMAP.md](ROADMAP.md), now Working v6. P0 deliverables are in review; scoped P1 fixes are locally verified. Historical remote privacy remediations and owner admin provisioning are recorded below and in implementation notes.
 
-Control de Gastos Personales began as a replacement for a personal spreadsheet. The owner wants public-use readiness, a critical assessment, coherent identity, and durable development context. PlaENC is the selected working name and connected allocations (Concept B) the selected logo direction; legal clearance, final identity, rollout, and business model remain open.
+Control de Gastos Personales began as a replacement for a personal spreadsheet. The owner wants public-use readiness, a critical assessment, coherent identity, and durable development context. PlaENC is the selected working name and the coffee plant the approved logo mark (superseding Concept B on 2026-12-06); legal clearance, final identity, rollout, and business model remain open.
 
 Owner preferences, explicitly requested on 2026-11-11: communicate in Spanglish; write code comments and documentation in English. Product UI remains Spanish unless separately changed.
 
@@ -113,7 +113,7 @@ Compatibility exports are intentional: lib/types/database.types.ts reexports src
 
 ## Existing design
 
-The application shell, public pages, metadata, favicon, and PWA assets use PlaENC and the connected allocations (Concept B) mark. The interface uses a working pine/moss/paper palette, serif headings, and an Inter/system body stack. Shared Tailwind colors resolve through CSS tokens, and core financial forms use the common input style. Alerts, review states, errors, and confirmations still need consolidation. See [the current brand draft](brand/plaenc/README.md).
+The application shell, public pages, metadata, favicon, and PWA assets use PlaENC and the owner-approved coffee-plant mark. The interface uses a working pine/moss/paper palette, serif headings, and a self-hosted Manrope body stack. Shared Tailwind colors resolve through CSS tokens, and core financial forms use the common input style. Alerts, review states, errors, and confirmations still need consolidation. See [the current brand draft](brand/plaenc/README.md).
 
 ## Verification and unresolved areas
 

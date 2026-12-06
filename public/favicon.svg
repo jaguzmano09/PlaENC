@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>PlaENC</title>
-  <rect width="512" height="512" rx="112" fill="#F4F7F3"/>
-  <g fill="none" stroke="#1D5138" stroke-linecap="round" stroke-linejoin="round" stroke-width="46">
-    <path d="M68 132h105c110 0 140 124 250 124"/>
-    <path d="M68 256h355"/>
-    <path d="M68 380h105c110 0 140-124 250-124"/>
-  </g>
-  <g fill="#2F6F4E"><circle cx="68" cy="132" r="27"/><circle cx="68" cy="256" r="27"/><circle cx="68" cy="380" r="27"/></g>
-  <circle cx="430" cy="256" r="42" fill="#B96D4B"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none"><rect width="112" height="112" rx="24" fill="#FAF6EB"/><title>PlaENC</title><path d="M56 96V19M56 43 34 27M56 65l24-19M56 80 33 62" stroke="#304828" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M55 42C34 43 20 29 20 15c19 0 35 9 35 27Z" fill="#4C6636"/><path d="M58 60c0-22 12-37 34-39 1 22-13 38-34 39ZM53 82C34 83 20 73 18 57c20-2 33 7 35 25Z" fill="#4C6636"/><path d="m30 25 17 12m34-4L65 51M29 65l16 10" stroke="#FAF6EB" stroke-width="2.5" stroke-linecap="round"/><g fill="#A9553E"><circle cx="46" cy="45" r="5.5"/><circle cx="65" cy="57" r="5.5"/><circle cx="44" cy="78" r="5.5"/></g><g fill="#B96D4B"><circle cx="47" cy="35" r="5"/><circle cx="74" cy="59" r="5"/><circle cx="44" cy="68" r="5"/></g></svg>

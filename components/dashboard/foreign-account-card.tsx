@@ -1,0 +1,26 @@
+import { formatMoney } from '@/lib/finance/currency'
+
+type ForeignAccountCardProps = {
+  name: string
+  currencyCode: string
+  categoryName?: string | null
+  isActive: boolean
+  balance: number
+  rate?: { rateToCop: number; rateDate: string } | null
+}
+
+function formatCOP(value: number) {
+  return value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+}
+
+export function ForeignAccountCard({ name, currencyCode, categoryName, isActive, balance, rate }: ForeignAccountCardProps) {
+  return (
+    <li className="origin-dashboard__foreign-row">
+      <div className="foreign-account__heading"><strong>{name}</strong><span className="foreign-account__currency">{currencyCode}</span></div>
+      <p className="foreign-account__context">{categoryName ?? 'Sin categoría asignada'}{!isActive && ' · Inactiva'}</p>
+      <div className="foreign-account__native"><small>Resultado del período · moneda original</small><strong>{formatMoney(balance, currencyCode)}</strong></div>
+      <div className="foreign-account__reference"><small>Equivalente estimado en COP</small><strong>{rate ? formatCOP(balance * rate.rateToCop) : 'Sin tasa disponible'}</strong></div>
+      <p className="foreign-account__rate">{rate ? <>1 {currencyCode} = {formatCOP(rate.rateToCop)} · Referencia del {rate.rateDate}</> : 'No se incluye una conversión a COP sin tasa de referencia.'}</p>
+    </li>
+  )
+}

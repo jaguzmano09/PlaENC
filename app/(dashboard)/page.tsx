@@ -1,3 +1,4 @@
+import { ForeignAccountCard } from '@/components/dashboard/foreign-account-card'
 import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 import { createClient } from '@/lib/supabase/server'
 import { getMonthSummary, getPendingReviewCount } from '@/lib/data/dashboard'
@@ -427,15 +428,11 @@ export default async function DashboardHomePage({
           <div className="origin-dashboard__empty"><h3>Aún no hay cuentas en COP</h3><p>Crea una cuenta en pesos y, si lo necesitas, separa su dinero en bolsillos.</p><Link href={'/cuentas?month=' + selectedPeriod} className="btn btn-primary btn-sm mt-4">Crear cuenta</Link></div>
         )}
         {foreignAccountRows.length > 0 && (
-          <details className="context-secondary-disclosure origin-dashboard__foreign-accounts"><summary>Cuentas en otras monedas · {foreignAccountRows.length}<span className="context-chevron" aria-hidden="true" /></summary>
+          <details open className="context-secondary-disclosure origin-dashboard__foreign-accounts"><summary>Cuentas en otras monedas · {foreignAccountRows.length}<span className="context-chevron" aria-hidden="true" /></summary>
             <p className="context-helper py-3">Resultado calculado del período en su moneda original. El equivalente COP es una referencia diaria.</p>
             <ul className="origin-dashboard__foreign-list">
               {foreignAccountRows.map(({ account, balance, rate }) => (
-                <li key={account.id} className="origin-dashboard__foreign-row">
-                  <div><strong>{account.name}</strong><span>{account.currency_code}{account.category_id ? ' · ' + (categoryNameById.get(account.category_id) ?? 'Categoría') : ''}{!account.is_active ? ' · Inactiva' : ''}</span></div>
-                  <div><small>Resultado del período · {account.currency_code}</small><strong>{formatMoney(balance, account.currency_code)}</strong></div>
-                  <div><small>Equivalente estimado en COP</small><strong>{rate ? formatCOP(balance * rate.rateToCop) : 'Sin tasa disponible'}</strong>{rate && <small>1 {account.currency_code} = {formatCOP(rate.rateToCop)} · {rate.rateDate}</small>}</div>
-                </li>
+                <ForeignAccountCard key={account.id} name={account.name} currencyCode={account.currency_code} categoryName={account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : null} isActive={account.is_active} balance={balance} rate={rate} />
               ))}
             </ul>
           </details>

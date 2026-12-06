@@ -1,7 +1,9 @@
 const fs = require('node:fs')
 const sharp = require('sharp')
 
-const source = fs.readFileSync('public/favicon.svg')
+const markSource = fs.readFileSync('public/brand/plaenc-mark.svg', 'utf8')
+const source = Buffer.from(markSource.replace('<title>', '<rect width="112" height="112" rx="24" fill="#FAF6EB"/><title>'))
+fs.writeFileSync('public/favicon.svg', source)
 
 async function generate() {
   const faviconImages = []
@@ -34,7 +36,7 @@ async function generate() {
   fs.writeFileSync('public/favicon.ico', Buffer.concat([header, ...faviconImages.map(({ png }) => png)]))
 
   const mark = await sharp(source).resize(410, 410).png().toBuffer()
-  await sharp({ create: { width: 512, height: 512, channels: 4, background: '#F4F7F3' } })
+  await sharp({ create: { width: 512, height: 512, channels: 4, background: '#FAF6EB' } })
     .composite([{ input: mark, left: 51, top: 51 }])
     .png()
     .toFile('public/icons/icon-maskable-512.png')

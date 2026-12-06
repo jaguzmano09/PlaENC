@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
-<title id="title">PlaENC — Your money, in context.</title><desc id="desc">Repository banner with the connected allocations mark and abstract coffee-growing mountain contours.</desc>
-<rect width="1280" height="640" fill="#f4f7f3"/>
-<rect x="0" y="0" width="1280" height="14" fill="#1d5138"/>
-<g fill="none" stroke="#2f6f4e" stroke-width="2" opacity=".24">
+<title id="title">PlaENC — Your money, in context.</title><desc id="desc">Repository banner with the coffee plant mark and abstract coffee-growing mountain contours.</desc>
+<rect width="1280" height="640" fill="#faf6eb"/>
+<rect x="0" y="0" width="1280" height="14" fill="#304828"/>
+<g fill="none" stroke="#4c6636" stroke-width="2" opacity=".24">
 <path d="M760 640 Q790 430 940 350 T1280 190"/><path d="M800 640 Q830 460 970 380 T1280 240"/><path d="M840 640 Q870 490 1000 410 T1280 290"/><path d="M880 640 Q910 520 1030 440 T1280 340"/><path d="M920 640 Q950 550 1060 470 T1280 390"/><path d="M960 640 Q990 580 1090 500 T1280 440"/><path d="M1000 640 Q1030 610 1120 530 T1280 490"/>
 </g>
-<g transform="translate(90 95) scale(1.2)" fill="none" stroke="#1d5138" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"><path d="M22 30h19c20 0 25 26 53 26"/><path d="M22 56h72"/><path d="M22 82h19c20 0 25-26 53-26"/><circle cx="94" cy="56" r="8" fill="#b96d4b" stroke="none"/></g>
-<text x="245" y="181" font-family="Arial,sans-serif" font-size="78" font-weight="600" fill="#14251d">Pla<tspan fill="#1d5138">ENC</tspan></text>
+<g transform="translate(90 90) scale(1.2)"><path d="M56 96V19M56 43 34 27M56 65l24-19M56 80 33 62" stroke="#304828" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M55 42C34 43 20 29 20 15c19 0 35 9 35 27Z" fill="#4C6636"/><path d="M58 60c0-22 12-37 34-39 1 22-13 38-34 39ZM53 82C34 83 20 73 18 57c20-2 33 7 35 25Z" fill="#4C6636"/><path d="m30 25 17 12m34-4L65 51M29 65l16 10" stroke="#FAF6EB" stroke-width="2.5" stroke-linecap="round"/><g fill="#A9553E"><circle cx="46" cy="45" r="5.5"/><circle cx="65" cy="57" r="5.5"/><circle cx="44" cy="78" r="5.5"/></g><g fill="#B96D4B"><circle cx="47" cy="35" r="5"/><circle cx="74" cy="59" r="5"/><circle cx="44" cy="68" r="5"/></g></g>
+<text x="245" y="181" font-family="Arial,sans-serif" font-size="78" font-weight="600" fill="#14251d">Pla<tspan fill="#304828">ENC</tspan></text>
 <text x="110" y="305" font-family="Georgia,serif" font-size="58" fill="#14251d">Your money, in context.</text>
 <text x="112" y="370" font-family="Arial,sans-serif" font-size="25" fill="#4d6054">Record. Organize. Understand.</text>
 <path d="M112 425h72" stroke="#b96d4b" stroke-width="5"/>
-<text x="112" y="490" font-family="Arial,sans-serif" font-size="19" letter-spacing="3" fill="#1d5138">PERSONAL FINANCE · COLOMBIAN ROOTS</text>
+<text x="112" y="490" font-family="Arial,sans-serif" font-size="19" letter-spacing="3" fill="#304828">PERSONAL FINANCE · COLOMBIAN ROOTS</text>
 <text x="112" y="566" font-family="Arial,sans-serif" font-size="17" fill="#4d6054">plaenc.vercel.app</text>
 </svg>

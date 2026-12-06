@@ -1,6 +1,6 @@
 ﻿# Public-readiness roadmap
 
-Status: Working v6 — P0 decisions remain partially recorded; P1 privacy/schema isolation gates and P2 financial correctness remain open. PlaENC and logo direction B are owner-selected for refinement; final identity, legal clearance, rollout, and assistant scope remain open.
+Status: Working v6 — P0 decisions remain partially recorded; P1 privacy/schema isolation gates and P2 financial correctness remain open. PlaENC and the coffee-plant mark are owner-approved for implementation (the plant supersedes direction B on 2026-12-06); final identity, legal clearance, rollout, and assistant scope remain open.
 Prepared from the 2026-11-11 repository assessment.
 Execution began after the owner's instruction to start development. This document records scope and evidence; it does not by itself authorize deployments, destructive migration execution, or changes to real financial data.
 

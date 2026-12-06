@@ -18,7 +18,7 @@ Provide a private, understandable place to record, organize, find, and correct p
 
 The working direction is “money in context”: connect what happened, where the money is held, and which category allocation it affects. The owner likes this direction; the public proposition still needs validation against verified financial behavior and intended users.
 
-The owner selected **PlaENC** (from “Plata en Contexto”) as the working name. Its pronunciation, legal availability, final logo, and public rollout are still unapproved. A coherent wider identity should be developed around the selected name and approved mark. Existing colors and typography are candidates for adaptation, not fixed commitments.
+The owner selected **PlaENC** (from “Plata en Contexto”) as the working name. The coffee-plant logo is owner-approved; pronunciation, legal availability and public rollout remain open. A coherent wider identity should be developed around the selected name and approved mark. Existing colors and typography are candidates for adaptation, not fixed commitments.
 
 ## Operating Context
 
@@ -43,18 +43,18 @@ The owner selected **PlaENC** (from “Plata en Contexto”) as the working name
 - Keep financial terminology literal and task screens readable; cultural motifs must not obscure figures or imply financial outcomes. Exact palette, fonts, imagery, and reference screens remain proposals pending review. See [the identity direction and execution gates](docs/brand/plaenc/README.md#coffee-growing-identity-direction--2026-12-04).
 
 - Use PlaENC as the owner-selected working name; complete pronunciation and name-clearance checks before public rollout.
-- Refine the owner-selected connected-allocations logo direction (Concept B); do not treat the current SVG as a final mark.
-- Create the final logo from scratch after review of the exploratory logo concepts.
+- Owner-approved on 2026-12-06: adopt the coffee-plant mark with fruit distributed across branches; it supersedes Concept B. See public/brand/plaenc-mark.svg.
+- Preserve the approved plant geometry consistently in navigation, favicon, PWA and documentation assets.
 - Build a coherent identity around the selected name/logo; review existing colors and typography as optional source material.
 - Preferred strategic territory: money in context, subject to validation.
 - Keep personal financial information private and user-controlled.
 
 ## Evidence on Hand
 
-- Existing source code contains a generic wallet glyph and inconsistent product labels/theme colors across metadata and PWA files.
-- Current design uses forest green, ivory, clay accents, serif display headings, and an Inter/system body stack. This visual language is not approved as the future brand.
+- Shared navigation, favicon, PWA and offline assets use the approved coffee-plant mark from one canonical SVG.
+- Current design uses warm paper and ivory, foliage green and clay accents, Newsreader headings and self-hosted Manrope body text. Colored-pencil scenes and contextual watermarks are owner-approved; brand recognition still needs user evidence.
 - Public market descriptions already use categories, budgets, pockets, tracking, voice/OCR, and AI assistants. These features alone are not proven differentiators.
-- PlaENC is the working name selected by the owner; no final logo, trademark clearance, domain availability, or brand user research is established.
+- PlaENC and the coffee-plant mark are owner-selected. Trademark clearance and brand user research remain open.
 
 ## Product Principles
 
