@@ -177,18 +177,21 @@ export function NuevaTransaccionForm({
     <form action={createManualTransaction} className="mt-8 space-y-5">
       {step === 'form' ? (
         <>
-          <div>
-            <label htmlFor="transaction-date" className="block text-sm text-ledger-text">Fecha</label>
-            <input id="transaction-date" type="date" lang="es-CO" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required aria-describedby="transaction-date-help" className={inputClass} />
-            <p id="transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El presupuesto mostrado corresponde al mes de esta fecha: {formatYearMonth(selectedPeriodMonth.slice(0, 7))}.</p>
-          </div>
-
-          <div>
-            <label htmlFor="transaction-type" className="block text-sm text-ledger-text">Tipo</label>
-            <select id="transaction-type" value={type} onChange={(e) => setType(e.target.value as typeof type)} required className={inputClass}>
-              {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
+          <fieldset className="workspace-form-section">
+            <legend className="workspace-form-section__title">Movimiento</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="transaction-type" className="block text-sm text-ledger-text">Tipo</label>
+                <select id="transaction-type" value={type} onChange={(e) => setType(e.target.value as typeof type)} required className={inputClass}>
+                  {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="transaction-date" className="block text-sm text-ledger-text">Fecha</label>
+                <input id="transaction-date" type="date" lang="es-CO" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required aria-describedby="transaction-date-help" className={inputClass} />
+                <p id="transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El presupuesto mostrado corresponde al mes de esta fecha: {formatYearMonth(selectedPeriodMonth.slice(0, 7))}.</p>
+              </div>
+            </div>
 
           {(type as string) === 'Ahorro' && (
             <div>
@@ -199,7 +202,11 @@ export function NuevaTransaccionForm({
               </select>
             </div>
           )}
+          </fieldset>
 
+          <fieldset className="workspace-form-section">
+            <legend className="workspace-form-section__title">Origen y categoría</legend>
+            <p className="workspace-form-section__description">Elige dónde está el dinero. La categoría asignada determina qué presupuesto se afecta.</p>
           <div>
             <label htmlFor="transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
             <select id="transaction-account" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
@@ -238,8 +245,11 @@ export function NuevaTransaccionForm({
             <p>{expenseBlockReason}</p>
             {statusLoadFailed && <button type="button" onClick={retryLocationStatuses} className="mt-2 font-medium underline underline-offset-2">Reintentar consulta</button>}
           </div>}
+          </fieldset>
 
-          {type === 'Transferencia' && <>
+          {type === 'Transferencia' && <fieldset className="workspace-form-section">
+            <legend className="workspace-form-section__title">Destino</legend>
+            <p className="workspace-form-section__description">El dinero y el presupuesto se mueven a esta cuenta o bolsillo.</p>
             <div>
               <label htmlFor="transaction-destination-account" className="block text-sm text-ledger-text">Cuenta de destino</label>
               <select id="transaction-destination-account" value={destinationAccountId} onChange={(e) => { setDestinationAccountId(e.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
@@ -263,8 +273,10 @@ export function NuevaTransaccionForm({
             {!assignedDestinationCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al destino al confirmar.</p>}
             {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
             {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
-          </>}
+          </fieldset>}
 
+          <fieldset className="workspace-form-section">
+            <legend className="workspace-form-section__title">Importe y detalles</legend>
           <div>
             <label htmlFor="transaction-description" className="block text-sm text-ledger-text">Descripción</label>
             <input id="transaction-description" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
@@ -299,6 +311,7 @@ export function NuevaTransaccionForm({
               <option value="false">No</option>
             </select>
           </div>
+          </fieldset>
 
           {error && <p role="alert" className="feedback feedback-error">{decodeURIComponent(error)}</p>}
 

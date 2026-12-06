@@ -206,6 +206,8 @@ Workspace visual-system checkpoint — 2026-12-06: a route inventory found the s
 
 Workspace surface pass — 2026-12-06: standardized the shared `panel` treatment with the flat `surface-card` foundation and removed decorative hover elevation from the unused stat-card component. Account, category-budget, transaction, review, OCR, email, rules, admin, and consent surfaces now reuse the shared panel vocabulary in the touched areas. The authorized-email form stacks on narrow screens and its labels now identify their controls. The public access page was rendered at desktop and 390×844 without visible clipping; authenticated-route review remains pending, and no financial data was loaded for this visual check. No financial logic or stored data changed.
 
+Manual transaction form hierarchy — 2026-12-06: grouped type/date, source/category, transfer destination, and amount/details with semantic fieldsets and shared section styling. Type is now the first decision; account/pocket and assigned category remain next, with destination fields shown only for transfers. No validation, calculations, transaction fields, or server actions changed. P5.2 remains open pending authenticated end-to-end visual review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
