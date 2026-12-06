@@ -45,7 +45,7 @@ export default async function PresupuestoCategoriasPage({
       />
       {error && <p role="alert" className="feedback feedback-error mb-5">{decodeURIComponent(error)}</p>}
       {success && <p role="status" className="feedback feedback-success mb-5">{decodeURIComponent(success)}</p>}
-      <details open={(categories ?? []).filter((category) => category.is_active).length === 0} className="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
+      <details open={(categories ?? []).filter((category) => category.is_active).length === 0} className="surface-card mb-7 p-5 sm:p-6">
           <summary className="cursor-pointer font-serif text-xl text-ledger-text">
             {(categories ?? []).filter((category) => category.is_active).length === 0 ? 'Crea tu primera categoría' : 'Crear otra categoría'}
           </summary>
@@ -77,44 +77,39 @@ export default async function PresupuestoCategoriasPage({
           const spent = allocation?.spent ?? 0
           const remaining = allocation?.available ?? 0
           const threshold = budget?.alert_threshold_percent ? Number(budget.alert_threshold_percent) : undefined
-          const percent = totalBudget > 0 ? Math.min((spent / totalBudget) * 100, 100) : 0
+          const usagePercent = totalBudget > 0 ? (spent / totalBudget) * 100 : 0
+          const progressPercent = Math.max(0, Math.min(usagePercent, 100))
           const isOverBudget = remaining < 0
-          const isOverThreshold = !isOverBudget && threshold !== undefined && totalBudget > 0 && (spent / totalBudget) * 100 >= threshold
+          const isOverThreshold = !isOverBudget && threshold !== undefined && totalBudget > 0 && usagePercent >= threshold
 
           return (
             <div key={`${category.id}:${currency}`} className="surface-card overflow-hidden">
               <div className="flex items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 p-5">
                 <div>
                   <p className="text-base font-semibold text-ledger-text">{category.name} <span className="text-xs font-medium text-ledger-muted">· {currency}</span>{!category.is_active && <span className="ml-2 text-xs font-normal text-ledger-muted">Archivada</span>}</p>
-                  <p className="mt-1 text-xs text-ledger-muted">{allocation?.locations ? `${allocation.locations} cuenta(s) o bolsillo(s) · ${percent.toFixed(0)}% utilizado` : 'Sin cuenta o bolsillo asociado'}</p>
+                  <p className="mt-1 text-xs text-ledger-muted">{allocation?.locations ? `${allocation.locations} cuenta(s) o bolsillo(s) · ${usagePercent.toFixed(0)}% utilizado` : 'Sin cuenta o bolsillo asociado'}</p>
                 </div>
                 <div className="text-right">
                   <p className={`text-lg font-semibold ${remaining >= 0 ? 'text-ledger-green' : 'text-red-700'}`}>{formatMoney(remaining, currency)}</p>
-                  <p className="text-[11px] text-ledger-muted">restante</p>
+                  <p className="text-[11px] text-ledger-muted">disponible</p>
                 </div>
               </div>
               <div className="p-5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-ledger-muted">Balance de movimientos</span>
-                  <span className={isOverBudget ? 'font-medium text-red-700' : isOverThreshold ? 'font-medium text-amber-700' : 'font-medium text-ledger-text'}>
-                  Movimientos de ahorro, transferencias y rendimiento: {formatMoney(movement, currency)}
-                  </span>
-                </div>
-                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-ledger-line/60">
+                <p className="text-xs leading-5 text-ledger-muted">Ahorro neto, transferencias y rendimiento estimado: <strong className="font-semibold text-ledger-text">{formatMoney(movement, currency)}</strong></p>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-ledger-line/60" role="progressbar" aria-label={`Uso del presupuesto de ${category.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
                   <div
                     className={`h-full rounded-full ${isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-500' : 'bg-ledger-green'}`}
-                    style={{ width: `${percent}%` }}
+                    style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 xl:grid-cols-7">
-                <Metric label="Presupuesto" value={assigned} currency={currency} />
-                <Metric label={rollover < 0 ? 'Déficit anterior' : 'Sobrante'} value={rollover} currency={currency} />
-                <Metric label="Gastos" value={spent} currency={currency} />
-                <Metric label="Ahorro neto" value={allocation?.savingsNet ?? 0} currency={currency} />
-                <Metric label="Transferencias netas" value={allocation?.transferMovement ?? 0} currency={currency} />
-                <Metric label="Rendimiento estimado" value={allocation?.yieldAmount ?? 0} positive currency={currency} />
-                <Metric label="Disponible" value={remaining} positive={remaining >= 0} negative={remaining < 0} currency={currency} />
-                </div>
+                <dl className="mt-5 grid gap-x-6 sm:grid-cols-2">
+                  <Metric label="Asignado este mes" value={assigned} currency={currency} />
+                  <Metric label={rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'} value={rollover} negative={rollover < 0} currency={currency} />
+                  <Metric label="Gastos confirmados" value={spent} currency={currency} />
+                  <Metric label="Ahorro neto" value={allocation?.savingsNet ?? 0} currency={currency} />
+                  <Metric label="Transferencias netas" value={allocation?.transferMovement ?? 0} currency={currency} />
+                  <Metric label="Rendimiento estimado" value={allocation?.yieldAmount ?? 0} positive currency={currency} />
+                </dl>
               {isOverBudget && <p className="mt-2 text-xs text-red-700">Superaste el presupuesto de esta categoría.</p>}
               {isOverThreshold && <p className="mt-2 text-xs text-amber-700">Cruzaste el umbral de alerta ({threshold}%).</p>}
               {totalBudget === 0 && <p className="mt-2 text-xs text-ledger-muted">Sin presupuesto ni sobrante para esta categoría este mes.</p>}
@@ -149,9 +144,9 @@ function SummaryCard({ label, value, detail }: { label: string; value: string; d
 
 function Metric({ label, value, positive = false, negative = false, currency }: { label: string; value: number; positive?: boolean; negative?: boolean; currency: string }) {
   return (
-    <div className="rounded-sm bg-black/[0.03] px-2 py-1.5">
-      <p className="text-ledger-muted">{label}</p>
-      <p className={`mt-0.5 ${positive ? 'text-ledger-green' : negative ? 'text-red-700' : 'text-ledger-text'}`}>{formatMoney(value, currency)}</p>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 border-t border-ledger-line/70 py-2.5 text-xs">
+      <dt className="text-ledger-muted">{label}</dt>
+      <dd className={`shrink-0 text-right font-medium tabular-nums ${positive ? 'text-ledger-green' : negative ? 'text-red-700' : 'text-ledger-text'}`}>{formatMoney(value, currency)}</dd>
     </div>
   )
 }

@@ -212,6 +212,8 @@ Workspace navigation visual pass — 2026-12-06: removed decorative blur, shadow
 
 Account-creation discoverability — 2026-12-06: added a primary action to the shared account-page heading that opens the existing account form and preserves the selected month. This reduces the need to discover a collapsed form at the bottom of the account list. Account creation fields and server behavior remain unchanged.
 
+Category-budget reading pass — 2026-12-06: category usage text now reports the actual percentage even when above 100%; only the visual progress fill is capped, and it exposes a progressbar role/name/value. Replaced nested metric tiles with a compact breakdown, renamed the headline result to the owner's chosen “disponible” term, clarified the adjustment total, and changed the neutral category-creation area from warning amber to the shared surface. Financial totals and formulas remain unchanged. P5.3 remains open for authenticated rendering and broader user review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
