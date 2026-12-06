@@ -27,6 +27,9 @@ export default function HomePage() {
             <h1 className="max-w-2xl font-serif text-5xl leading-[1.02] tracking-tight text-ledger-text sm:text-6xl lg:text-[4.4rem]">
               Cada movimiento tiene un lugar. Ahora también tiene contexto.
             </h1>
+            <div className="coffee-origin-art coffee-origin-art--home-mobile mt-5 lg:hidden" aria-hidden="true">
+              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
+            </div>
             <p className="mt-6 max-w-xl text-lg leading-8 text-ledger-muted">
               Registra ingresos, gastos y transferencias. Organiza tu dinero entre cuentas, bolsillos y categorías para entender qué pasó y dónde quedó.
             </p>
@@ -38,7 +41,7 @@ export default function HomePage() {
           </div>
 
           <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
-            <div className="coffee-origin-art coffee-origin-art--public mb-5" aria-hidden="true">
+            <div className="coffee-origin-art coffee-origin-art--public mb-5 hidden lg:block" aria-hidden="true">
               <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
             </div>
             <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-[0_16px_48px_rgba(20,37,29,0.12)] sm:p-7">

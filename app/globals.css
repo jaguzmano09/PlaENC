@@ -195,6 +195,7 @@ a { color: inherit; text-decoration: none; }
   .coffee-origin-art--public { height: clamp(8rem, 16vw, 12rem); }
   .coffee-origin-art--access { height: clamp(6.5rem, 14vw, 9rem); }
   .coffee-origin-art--mobile-access { height: 4.5rem; }
+  .coffee-origin-art--home-mobile { height: 5rem; }
 
   .section-label {
     @apply text-xs font-semibold text-ledger-muted;
