@@ -1,3 +1,4 @@
+import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 import { createClient } from '@/lib/supabase/server'
 import { getMonthSummary, getPendingReviewCount } from '@/lib/data/dashboard'
 import { currentYearMonth, formatYearMonth, todayInBogota } from '@/lib/date-utils'
@@ -90,7 +91,13 @@ export default async function DashboardHomePage({
   const categoryBudgetById = new Map((categoryBudgets ?? []).map((budget) => [budget.category_id, budget]))
 
   const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]))
-  const dailyExpenses = Array.from(summary.expenseCharts.daily, ([date, value]) => ({ name: date.slice(8, 10), value })).sort((a, b) => a.name.localeCompare(b.name))
+  const daysInSelectedPeriod = new Date(Number(selectedPeriod.slice(0, 4)), Number(selectedPeriod.slice(5, 7)), 0).getDate()
+  const dailyTotals = new Map(Array.from(summary.expenseCharts.daily, ([date, value]) => [date.slice(8, 10), value]))
+  const dailyAverage = Array.from(dailyTotals.values()).reduce((sum, value) => sum + value, 0) / daysInSelectedPeriod
+  const dailyExpenses = Array.from({ length: daysInSelectedPeriod }, (_, index) => {
+    const name = String(index + 1).padStart(2, '0')
+    return { name, value: dailyTotals.get(name) ?? 0, average: dailyAverage }
+  })
   const categoryExpenses = Array.from(summary.expenseCharts.categories, ([id, value]) => ({ name: categoryNameById.get(id) ?? 'Sin categoría', value })).sort((a, b) => b.value - a.value)
   const leadingExpense = categoryExpenses[0]
   const confirmedExpenseTotal = categoryExpenses.reduce((total, category) => total + category.value, 0)
@@ -233,6 +240,7 @@ export default async function DashboardHomePage({
       value: destination.spent,
       isActive: destination.isActive,
       hasActivity: destination.hasActivity,
+      hasBudget: destination.hasBudget,
     }))
     .sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity)
       || Number(b.isActive) - Number(a.isActive)
@@ -251,8 +259,7 @@ export default async function DashboardHomePage({
   return (
     <div className="origin-dashboard">
       <header className="origin-dashboard__masthead flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <p className="context-kicker">Tu mes, bien organizado</p>
+        <div className="dashboard-heading-copy">
           <h1 className="font-serif text-3xl leading-tight tracking-tight text-ledger-text sm:text-4xl">Tu dinero, en contexto</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ledger-muted">
             {formatYearMonth(selectedPeriod)} · Una mirada a tus gastos y al lugar de tu dinero.
@@ -269,6 +276,7 @@ export default async function DashboardHomePage({
           </form>
           <Link href="/transacciones/nueva" className="btn btn-primary">Registrar movimiento</Link>
         </div>
+        <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="path" /></div>
       </header>
 
       <section aria-label="Resumen financiero del período" className={`origin-dashboard__summary${foreignTotals.length ? " has-currencies" : ""}`}>
@@ -378,7 +386,7 @@ export default async function DashboardHomePage({
         <div className="origin-dashboard__section-heading">
           <div>
             <h2 id="expense-charts-title">Así se movió tu mes</h2>
-            <p>Gastos confirmados en COP, organizados por día y categoría.</p>
+            <p>Ritmo diario, concentración por categoría y destino del gasto confirmado en COP.</p>
           </div>
           <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
         </div>
@@ -388,7 +396,7 @@ export default async function DashboardHomePage({
           </p>
         )}
         <div className="origin-dashboard__chart-grid">
-          <ChartCard title="Ritmo diario" description="Gastos registrados por día." data={dailyExpenses} />
+          <ChartCard title="Ritmo diario" description="Gastos confirmados por día; los días sin gasto se conservan en cero. La línea marca el promedio diario del período." data={dailyTotals.size ? dailyExpenses : []} />
           <ChartCard title="Distribución por categoría" description="Compara montos y participación en el gasto." data={categoryExpenses} variant="ranking" />
           <ChartCard
             title="Gastos por destino"

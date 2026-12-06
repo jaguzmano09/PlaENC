@@ -1,8 +1,8 @@
 'use client'
 
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type ChartPoint = { name: string; value: number }
+type ChartPoint = { name: string; value: number; isActive?: boolean; hasActivity?: boolean }
 type ChartCardProps = {
   title: string
   description: string
@@ -13,7 +13,7 @@ type ChartCardProps = {
   dataLabel?: string
 }
 
-const categoryColors = ['var(--origin-pine)', 'var(--origin-roast)', '#52776d', '#9a5847', '#59657d', '#81945d', '#9a6d7a', '#53645b']
+const chartPalette = ['#254b39', '#8a5738', '#6f8461', '#c49b60', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
 
 function formatCOP(value: number) {
   return value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
@@ -33,6 +33,10 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
   const sparseDays = !isDonut && !isRanking && data.length <= 3
   const maximum = Math.max(...data.map((item) => item.value), 0)
   const highestDay = !isDonut && !isRanking ? data.find((item) => item.value === maximum) : undefined
+  const average = data.length ? total / data.length : 0
+  const rankedData = data.map((item) => {
+    return { ...item, share: total > 0 ? item.value / total * 100 : 0 }
+  })
   const rankingRow = (item: ChartPoint, index: number) => (
     <li key={`${item.name}-${index}`} className="context-ranking__row">
       <div><span>{item.name}</span><strong>{formatCOP(item.value)}</strong></div>
@@ -41,7 +45,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
   )
 
   return (
-    <article className={`context-chart ${variant === 'ranking' ? 'context-chart--ranking' : ''} ${isHierarchy ? 'context-chart--hierarchy' : ''}`}>
+    <article className={`context-chart context-chart--${variant}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-ledger-text">{title}</h3>
@@ -50,12 +54,27 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
         {data.length > 0 && <span className="shrink-0 rounded-full bg-ledger-paper px-3 py-1 text-xs font-medium tabular-nums text-ledger-text">{data.length} {data.length === 1 ? singularLabel : pluralLabel}</span>}
       </div>
       {data.length === 0 ? (
-        <p className="context-chart__empty">No hay gastos confirmados en este período. Los gráficos aparecerán cuando registres tu primer gasto.</p>
+        <div className="context-chart__empty-state">
+          <svg viewBox="0 0 640 132" role="img" aria-label="Eje temporal sin gastos confirmados" className="context-chart__empty-plot">
+            <path d="M32 16v88h576M32 76h576M32 46h576" />
+            <path d="M52 92c54-8 72-25 124-16s73 19 124 13 76-16 126-8 81 2 130-10" className="context-chart__empty-contour context-chart__empty-contour--fine" />
+          </svg>
+          <p>{isRanking ? 'Aún no hay gastos confirmados para comparar en este período.' : 'Aún no hay gastos confirmados en este período.'}</p>
+          <small>Al registrar y confirmar un gasto, aquí verás su evolución y distribución.</small>
+        </div>
       ) : isRanking ? (
         <>
-          <ol className="context-ranking" aria-label={dataLabel ?? 'Gastos confirmados por categoría'}>{data.slice(0, 6).map(rankingRow)}</ol>
-          {data.length > 6 && <details className="context-chart__data"><summary>{dataLabel ? `Ver los ${data.length - 6} ${pluralLabel} restantes` : `Ver las ${data.length - 6} categorías restantes`}</summary><ol className="context-ranking" start={7}>{data.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
-          <p className="context-helper mt-4">Total en {dataLabel ? 'estos destinos' : 'estas categorías'}: <strong>{formatCOP(total)}</strong></p>
+          <div className="context-chart__distribution" role="img" aria-label={`${dataLabel ?? 'Distribución de gastos'}: ${data.length} ${pluralLabel}, total ${formatCOP(total)}`}>
+            {rankedData.map((item, index) => <span key={`${item.name}-${index}`} title={`${item.name}: ${formatCOP(item.value)} (${item.share.toFixed(1)}%)`} style={{ width: `${item.share}%`, background: chartPalette[index % chartPalette.length] }} />)}
+          </div>
+          <ol className="context-ranking" aria-label={dataLabel ?? 'Gastos confirmados por categoría'}>{rankedData.slice(0, 6).map((item, index) => (
+            <li key={`${item.name}-${index}`} className="context-ranking__row">
+              <div><span className="context-ranking__name"><i style={{ background: chartPalette[index % chartPalette.length] }} />{item.name}{isHierarchy && item.isActive && item.hasActivity && <em>Activo este mes</em>}</span><strong>{formatCOP(item.value)}</strong></div>
+              <div><span className="context-ranking__track" aria-hidden="true"><span style={{ width: `${item.share}%`, background: chartPalette[index % chartPalette.length] }} /></span><small>{item.share.toFixed(0)}%</small></div>
+            </li>
+          ))}</ol>
+          {rankedData.length > 6 && <details className="context-chart__data"><summary>Ver los {rankedData.length - 6} {pluralLabel} restantes</summary><ol className="context-ranking" start={7}>{rankedData.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
+          <div className="context-chart__statline"><span>Total confirmado<strong>{formatCOP(total)}</strong></span><span>{pluralLabel} con gasto<strong>{data.length}</strong></span><span>Las tres primeras reúnen<strong>{Math.round(rankedData.slice(0, 3).reduce((sum, item) => sum + item.share, 0))}%</strong></span></div>
         </>
       ) : isDonut ? (
         <>
@@ -63,7 +82,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} stroke="#fff" strokeWidth={3} isAnimationActive={false}>
-                  {data.map((item, index) => <Cell key={`${item.name}-${index}`} fill={categoryColors[index % categoryColors.length]} />)}
+                  {data.map((item, index) => <Cell key={`${item.name}-${index}`} fill={chartPalette[index % chartPalette.length]} />)}
                 </Pie>
                 <Tooltip formatter={(value) => formatCOP(Number(value))} />
               </PieChart>
@@ -76,7 +95,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
           <ul className="mt-3 space-y-2" aria-label="Gastos por categoría">
             {data.map((item, index) => (
               <li key={`${item.name}-${index}`} className="flex items-center gap-3 text-sm">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColors[index % categoryColors.length] }} aria-hidden="true" />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chartPalette[index % chartPalette.length] }} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-ledger-text">{item.name}</span>
                 <span className="shrink-0 tabular-nums text-ledger-muted">{total > 0 ? `${(item.value / total * 100).toFixed(0)}%` : '0%'}</span>
                 <span className="shrink-0 tabular-nums font-medium text-ledger-text">{formatCOP(item.value)}</span>
@@ -95,8 +114,9 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
           <div className="context-chart__daily-summary">
             <div><span>Total gastado</span><strong>{formatCOP(total)}</strong></div>
             {highestDay && <div><span>Mayor gasto diario</span><strong>{formatCOP(highestDay.value)}</strong><small>Día {highestDay.name}{data.filter((item) => item.value === maximum).length > 1 ? ' (uno de varios)' : ''}</small></div>}
+            {data.length > 3 && <div><span>Promedio por día</span><strong>{formatCOP(average)}</strong></div>}
           </div>
-          <p className="context-chart__axis-note">Se muestran solo los días con gastos confirmados.</p>
+          <p className="context-chart__axis-note">Cada columna muestra el gasto del día; la línea punteada indica el promedio del período.</p>
           {sparseDays ? (
             <div className="mt-5">
               <p className="text-sm text-ledger-muted">
@@ -114,15 +134,18 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
               </dl>
             </div>
           ) : (
-            <div className="mt-5 h-64" aria-hidden="true">
+            <div className="context-chart__plot" aria-label="Gastos confirmados por día del período">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="3 3" />
+                <ComposedChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 6 }}>
+                  <defs><linearGradient id="dailyExpenseFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#78906b" stopOpacity={0.28} /><stop offset="100%" stopColor="#78906b" stopOpacity={0.02} /></linearGradient></defs>
+                  <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="2 5" />
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />
                   <YAxis width={52} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatCompact} />
-                  <Tooltip formatter={(value) => formatCOP(Number(value))} labelFormatter={(label) => `Día ${String(label)}`} />
-                  <Bar dataKey="value" name="Gastos" fill="var(--origin-pine)" radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
-                </BarChart>
+                  <Tooltip formatter={(value) => formatCOP(Number(value))} labelFormatter={(label) => `Día ${String(label)}`} contentStyle={{ borderColor: '#d8d0c2', borderRadius: 10, fontSize: 12 }} />
+                  <Area type="monotone" dataKey="value" name="Gasto diario" stroke="#71845c" strokeWidth={2} fill="url(#dailyExpenseFill)" isAnimationActive={false} />
+                  <Bar dataKey="value" name="Gasto confirmado" fill="#254b39" fillOpacity={0.48} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="average" name="Promedio diario del período" stroke="#8a5738" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}

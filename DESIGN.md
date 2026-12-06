@@ -1,12 +1,12 @@
 # PlaENC interface design
 
-Status: coffee-growing visual family expanded on 2026-12-06. The dashboard keeps its finance-specific composition; this document records shared interface rules, not a final brand or launch approval.
+Status: owner-approved colored-pencil coffee illustrations integrated on 2026-12-06. The dashboard keeps its finance-specific composition; this document records shared interface rules, not a final brand or launch approval.
 
 ## Identity
 
 - Keep the product recognizable as personal-finance software. Use literal financial terms and keep Spanish product copy.
 - Use the owner-approved coffee-growing direction as visual language: cultivated slopes, connected paths, crop contours, and drying-rack geometry. Do not turn the owner's private origin story into public product copy.
-- Place the cultivated-slope scene in the first viewport of the public homepage and access page. The scene combines paths, crop contours, shade trees, and drying-rack geometry. Inside the workspace, use only the small contour-and-drying-rack mark in page headings. Never put scenery or texture behind numbers, forms, or transaction controls.
+- Place the cultivated-slope scene in the first viewport of the public homepage and access page. The scene combines paths, crop contours, shade trees, and drying-rack geometry. Inside the workspace, use a compact finca illustration in shared page headings and a path illustration beside the dashboard heading. The owner approved all three compositions, refined with visible directional colored-pencil strokes and varied pressure. Never put scenery or texture behind numbers, forms, or transaction controls.
 - On narrow access screens, show the compact scene and login form before the longer product explanation so access stays immediately available.
 - Preserve the connected-allocations PlaENC mark. These decorative motifs do not imply bank connections, transfers, investment returns, or financial guarantees.
 
@@ -34,4 +34,4 @@ Status: coffee-growing visual family expanded on 2026-12-06. The dashboard keeps
 
 ## Verification boundary
 
-This pass must still be checked in a browser at desktop and mobile widths, including contrast, keyboard focus, and text overflow. It does not certify accessibility, user recognition, a final logo, or release readiness.
+Public entry was inspected locally at desktop width and 390px mobile width, including the mobile login form. Authenticated dashboard and internal screens still require browser review, including keyboard focus and text overflow. It does not certify accessibility, user recognition, a final logo, or release readiness.
