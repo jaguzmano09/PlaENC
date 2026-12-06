@@ -8,7 +8,7 @@
 
 **STORY:** On arrival, the member understands the selected month, COP available across destinations, each foreign currency and its dated COP reference, category budget capacity, confirmed spending, and any category needing attention. The member can trace those values to visible accounts and pockets and move directly to a useful action.
 
-**FIRST VIEWPORT:** Keep the established authenticated shell and familiar navigation. Use one clear page heading and period selector; an integrated summary row for COP available, foreign-currency totals, assigned budget, confirmed spending, and priority alert; then a visible account/pocket-to-category relationship list. Keep movement creation prominent. Charts and deeper account detail follow below the fold without hiding the first useful account summaries.
+**FIRST VIEWPORT:** Keep the authenticated shell, one clear heading, month selector and movement creation action. Show a compact COP summary, optional foreign-currency reference and concise alerts. Give expense charts prominence before the grouped accounts and category budgets. Both collections show meaningful month-specific figures in collapsed summaries, with detail available on demand.
 
 **FORM:** The selected surface composition is “Dinero conectado,” assigned as candidate 4 in the ordered structural list. Seed reference: `seed:8a30204d62f988d4`. This is a code-led build. The approved first-viewport sketch is `.impeccable/mocks/decision/dashboard-money-context-map.html`.
 
@@ -21,7 +21,8 @@ FINISH: code-led surfaces end with a finish review and verdict; write DESIGN.md 
 - Derive every displayed figure from current server data. The concept sketch's sample figures and exchange rate are illustrative and must not enter the application.
 - Make available amounts, budget allocations, confirmed spending, rollover, estimated daily yield, and FX reference visibly distinguishable. Do not label calculated estimates as verified cash balances.
 - Render foreign-currency totals in their original currencies and show their COP reference separately, with the reference date/rate made clear where available. Never add unlike currencies without labeling the COP conversion.
-- Keep at least the available accounts/pockets and category relationships visible without requiring a disclosure. Handle large counts through clear grouping and a deliberate “view all” path.
+- Prioritize accounts with selected-month movement or a budget; group pockets under their account and place quiet accounts in a secondary disclosure. The compact account and category summaries expose relevant labels and amounts without requiring expansion. Keep all detail accessible through native disclosures.
+- Use restrained coffee-region references: warm paper, pine, clay and contour/branch lines; reserve clear, untextured surfaces for figures and controls.
 - Cover loading, query error, empty workspace, missing category/budget, no activity, pending review, overspent category, negative available, missing FX reference, and many-account states.
 - Product copy remains Spanish, precise, calm, empathetic, and nonjudgmental. Do not present synthetic figures in production.
 - Visually review the authenticated dashboard at desktop, tablet, mobile, 320px reflow, and 200% zoom. Verify keyboard focus and screen-reader names; avoid capturing real financial data in committed screenshots.

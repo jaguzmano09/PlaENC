@@ -1,0 +1,29 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { groupDashboardAccounts, type DashboardDestination } from './group-accounts.ts'
+
+const account = (id: string, is_active = true) => ({ id, name: id, is_active, has_wallets: true })
+const destination = (accountId: string, available: number | null, extra: Partial<DashboardDestination> = {}): DashboardDestination => ({
+  id: accountId, accountId, name: 'Pocket', accountName: accountId, categoryId: null, categoryName: null, available, assigned: 0, rollover: 0, spent: 0, yieldAmount: 0, hasBudget: false, hasActivity: false, isPocket: true, isActive: true, ...extra,
+})
+
+test('funded quiet accounts and inactive historical accounts precede unused accounts', () => {
+  const grouped = groupDashboardAccounts([account('unused'), account('history', false), account('funded')], [destination('history', -50, { hasActivity: true }), destination('funded', 100, { hasBudget: true })])
+  assert.deepEqual(grouped.map((group) => group.id), ['funded', 'history', 'unused'])
+  assert.equal(grouped[1].available, -50)
+})
+
+test('pocket totals are grouped by identity, retain negative values and never add parent balances', () => {
+  const grouped = groupDashboardAccounts([account('a'), account('b')], [destination('a', 120), destination('a', -20), destination('b', 1000)])
+  assert.equal(grouped[0].available, 100)
+  assert.equal(grouped[0].destinations.length, 2)
+  assert.equal(grouped[1].available, 1000)
+})
+
+test('missing allocation stays distinct from zero and mixed allocations are disclosed', () => {
+  const grouped = groupDashboardAccounts([account('a'), account('b')], [destination('a', 0, { hasBudget: true }), destination('a', null), destination('b', null)])
+  assert.equal(grouped[0].available, 0)
+  assert.equal(grouped[0].partial, true)
+  assert.equal(grouped[0].relevant, true)
+  assert.equal(grouped[1].available, null)
+})

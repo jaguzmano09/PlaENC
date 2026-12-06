@@ -67,3 +67,29 @@ resolved and verified.
 
 No production data, credentials, service-role configuration or privacy policy
 was changed during this remediation.
+
+## Dashboard implementation — 2026-12-06
+
+The owner approved a revised dashboard composition after the historical audit.
+The selected month and movement action lead; compact financial context and alerts
+follow. Daily spending and a category amount ranking precede the account and
+budget collections. The account collection groups pockets beneath their parent,
+orders selected-month activity and budgets before quiet accounts, and keeps
+details in native disclosures. Category budgets expose consumption, remaining
+amount and threshold state in each collapsed summary; expanding shows funding,
+rollover, transfer, estimated yield and assigned destinations.
+
+The design introduces restrained coffee-region cues through warm paper, pine,
+clay, serif headings and small contour/branch strokes. Decorations stay away
+from figures. The monthly calculations, query scope, authentication, RLS,
+currency references and existing routes were not changed. Grouped account
+figures sum only the funded child destinations and disclose partial funding;
+they are presentation summaries, not verified bank balances or new funds.
+
+Validation on source commit `7c3a49b62f64ed43a5aa7d4b6ddde4407956e2ce`:
+`npm run typecheck`, `npm run lint`, `npm run build` and 56 unit tests passed, including
+three account-grouping cases for month priority, cross-account isolation,
+negative available values and missing versus zero budgets. The live
+responsive/keyboard review must be recorded separately once completed.
+This implementation does not certify WCAG 2.2 AA or the broader
+two-user data-isolation audit.

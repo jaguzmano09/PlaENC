@@ -7,7 +7,7 @@ type ChartCardProps = {
   title: string
   description: string
   data: ChartPoint[]
-  variant?: 'bars' | 'donut'
+  variant?: 'bars' | 'donut' | 'ranking'
 }
 
 const categoryColors = ['#286344', '#a6682e', '#52776d', '#9a5847', '#59657d', '#81945d', '#9a6d7a', '#53645b']
@@ -23,19 +23,33 @@ function formatCompact(value: number) {
 export default function ChartCard({ title, description, data, variant = 'bars' }: ChartCardProps) {
   const total = data.reduce((sum, item) => sum + item.value, 0)
   const isDonut = variant === 'donut'
-  const sparseDays = !isDonut && data.length <= 3
+  const isRanking = variant === 'ranking'
+  const sparseDays = !isDonut && !isRanking && data.length <= 3
+  const maximum = Math.max(...data.map((item) => item.value), 0)
+  const rankingRow = (item: ChartPoint, index: number) => (
+    <li key={`${item.name}-${index}`} className="context-ranking__row">
+      <div><span>{item.name}</span><strong>{formatCOP(item.value)}</strong></div>
+      <div><span className="context-ranking__track" aria-hidden="true"><span style={{ width: `${total > 0 ? Math.max(0, item.value / total * 100) : 0}%` }} /></span><small>{total > 0 ? (item.value / total * 100).toFixed(0) : 0}%</small></div>
+    </li>
+  )
 
   return (
-    <article className={`min-w-0 bg-transparent ${isDonut ? 'lg:border-l lg:border-ledger-line lg:pl-7' : 'lg:pr-7'}`}>
+    <article className={`context-chart ${isRanking ? 'context-chart--ranking' : ''}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-ledger-text">{title}</h3>
           <p className="mt-1 text-sm text-ledger-muted">{description}</p>
         </div>
-        {data.length > 0 && <span className="shrink-0 rounded-full bg-ledger-paper px-3 py-1 text-xs font-medium tabular-nums text-ledger-text">{data.length} {isDonut ? (data.length === 1 ? 'categoría' : 'categorías') : (data.length === 1 ? 'día' : 'días')}</span>}
+        {data.length > 0 && <span className="shrink-0 rounded-full bg-ledger-paper px-3 py-1 text-xs font-medium tabular-nums text-ledger-text">{data.length} {isDonut || isRanking ? (data.length === 1 ? 'categoría' : 'categorías') : (data.length === 1 ? 'día' : 'días')}</span>}
       </div>
       {data.length === 0 ? (
-        <p className="flex min-h-64 items-center justify-center text-center text-sm text-ledger-muted">No hay gastos confirmados en este periodo.</p>
+        <p className="context-chart__empty">No hay gastos confirmados en este período. Los gráficos aparecerán cuando registres tu primer gasto.</p>
+      ) : isRanking ? (
+        <>
+          <ol className="context-ranking" aria-label="Gastos confirmados por categoría">{data.slice(0, 6).map(rankingRow)}</ol>
+          {data.length > 6 && <details className="context-chart__data"><summary>Ver las {data.length - 6} categorías restantes</summary><ol className="context-ranking" start={7}>{data.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
+          <p className="context-helper mt-4">Total en estas categorías: <strong>{formatCOP(total)}</strong></p>
+        </>
       ) : isDonut ? (
         <>
           <div className="relative mx-auto mt-4 h-56 max-w-sm" aria-hidden="true">
@@ -81,7 +95,7 @@ export default function ChartCard({ title, description, data, variant = 'bars' }
               <dl className="mt-3 divide-y divide-ledger-line border-y border-ledger-line">
                 {data.map((item, index) => (
                   <div key={`${item.name}-${index}`} className="flex items-center justify-between gap-4 py-3 text-sm">
-                    <dt className="text-ledger-text">Día {item.name}</dt>
+                    <dt className="context-day"><span>Día {item.name}</span><span className="context-day__track" aria-hidden="true"><span style={{ width: `${maximum > 0 ? item.value / maximum * 100 : 0}%` }} /></span></dt>
                     <dd className="shrink-0 tabular-nums font-medium text-ledger-text">{formatCOP(item.value)}</dd>
                   </div>
                 ))}

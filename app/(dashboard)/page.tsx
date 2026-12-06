@@ -9,6 +9,7 @@ import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
+import AccountLedger from '@/components/dashboard/account-ledger'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -109,7 +110,6 @@ export default async function DashboardHomePage({
     (totals, budget) => ({ total: totals.total + budget.budget, spent: totals.spent + budget.spent, available: totals.available + budget.available }),
     { total: 0, spent: 0, available: 0 },
   )
-  const budgetedDestinations = Array.from(locationBudgetsByCategory.values()).reduce((count, budget) => count + budget.locations, 0)
   const categoryBudgetsWithActivity = Array.from(locationBudgetsByCategory.entries())
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)
     .map(([category_id, values]) => ({ category_id, ...values, alert_threshold_percent: categoryBudgetById.get(category_id)?.alert_threshold_percent ?? null }))
@@ -149,7 +149,7 @@ export default async function DashboardHomePage({
     })[0]
   const quickActions = [
     { href: `/transacciones?period=${selectedPeriod}`, label: 'Movimientos' },
-    { href: `/presupuestos/categorias?month=${selectedPeriod}`, label: `Presupuestos · ${budgetedDestinations}` },
+    { href: `/presupuestos/categorias?month=${selectedPeriod}`, label: `Presupuestos · ${categoryBudgetsWithActivity.length}` },
     { href: '/transacciones/ocr', label: 'Registrar factura' },
     { href: '/revision', label: pendingCount > 0 ? `Revisión · ${pendingCount} por revisar` : 'Revisión' },
   ]
@@ -168,6 +168,8 @@ export default async function DashboardHomePage({
       })
       return {
         id: `account-${account.id}`,
+        accountId: account.id,
+        categoryId: account.category_id,
         name: account.name,
         accountName: account.name,
         categoryName: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : null,
@@ -201,6 +203,8 @@ export default async function DashboardHomePage({
       })
       return {
         id: `wallet-${wallet.id}`,
+        accountId: wallet.account_id,
+        categoryId: wallet.category_id,
         name: wallet.name,
         accountName: wallet.accounts?.name ?? 'Cuenta',
         categoryName: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : null,
@@ -223,12 +227,13 @@ export default async function DashboardHomePage({
   }))
 
   return (
-    <main className="origin-dashboard space-y-8 pb-12">
+    <div className="origin-dashboard">
       <header className="origin-dashboard__masthead flex flex-wrap items-end justify-between gap-6">
         <div>
+          <p className="context-kicker">Tu mes, bien organizado</p>
           <h1 className="font-serif text-3xl leading-tight tracking-tight text-ledger-text sm:text-4xl">Tu dinero, en contexto</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ledger-muted">
-            {formatYearMonth(selectedPeriod)} · Conecta lo disponible con las cuentas, bolsillos y categorías del período.
+            {formatYearMonth(selectedPeriod)} · Una mirada a tus gastos y al lugar de tu dinero.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -244,21 +249,22 @@ export default async function DashboardHomePage({
         </div>
       </header>
 
-      <section aria-label="Resumen financiero del período" className="origin-dashboard__summary">
+      <section aria-label="Resumen financiero del período" className={`origin-dashboard__summary${foreignTotals.length ? " has-currencies" : ""}`}>
         <div className="origin-dashboard__available">
+          <svg className="context-contours" viewBox="0 0 150 45" fill="none" aria-hidden="true"><path d="M1 40c23 0 25-32 49-32s26 32 50 32 26-32 49-32M1 32c23 0 25-24 49-24s26 24 50 24 26-24 49-24M1 24c23 0 25-16 49-16s26 16 50 16 26-16 49-16" stroke="currentColor" strokeWidth="1" /></svg>
           <div>
             <p className="text-sm font-semibold text-white/85">Disponible por presupuesto · COP</p>
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
           </div>
           <p className="max-w-sm text-sm leading-6 text-white/80">
-            Suma del disponible presupuestal de destinos COP con categoría asignada, incluidas ubicaciones inactivas con histórico del período. Incluye rendimiento estimado cuando aplica; no representa saldo bancario verificado.
+            Incluye rendimientos estimados cuando aplica. No es un saldo bancario verificado.
           </p>
         </div>
         <dl className="origin-dashboard__period-ledger">
           <div><dt>Presupuesto por categoría</dt><dd>{formatCOP(categoryBudgetStats.total)}</dd></div>
           <div><dt>Gastos confirmados</dt><dd>{formatCOP(categoryBudgetStats.spent)}</dd></div>
-          <div><dt>Resultado calculado del período</dt><dd>{formatCOP(summary.balance)}</dd></div>
-          <div className="origin-dashboard__period-note"><dt>Cómo leerlo</dt><dd>El resultado incluye sobrantes y rendimiento estimado; su cálculo no es igual al disponible presupuestal por categoría.</dd></div>
+          <div><dt>Ingresos confirmados · COP</dt><dd>{formatCOP(summary.totals.ingreso)}</dd></div>
+          <div className="origin-dashboard__period-note"><dt>Tu mes, sin perder el contexto</dt><dd>Presupuesto, ingresos y disponible son lecturas distintas. <a href="#dashboard-calculation">Consulta cómo se calcula ↓</a></dd></div>
         </dl>
         {foreignTotals.length > 0 && (
           <div className="origin-dashboard__currencies">
@@ -288,17 +294,11 @@ export default async function DashboardHomePage({
         )}
       </section>
 
-      <nav aria-label="Accesos principales" className="origin-dashboard__actions">
-        {quickActions.map((action) => (
-          <Link key={action.href} href={action.href}>{action.label}</Link>
-        ))}
-      </nav>
-
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
           <div>
             <h2 id="attention-title">Lo que requiere atención</h2>
-            <p>Alertas presupuestales y movimientos pendientes para que decidas qué hacer.</p>
+
           </div>
           <Link href="/revision" className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ir a revisión</Link>
         </div>
@@ -331,74 +331,43 @@ export default async function DashboardHomePage({
         </div>
       </section>
 
-      <section aria-labelledby="destinations-title" className="origin-dashboard__destinations">
+      <section aria-labelledby="expense-charts-title" className="origin-dashboard__charts">
         <div className="origin-dashboard__section-heading">
           <div>
-            <h2 id="destinations-title">Cuentas y bolsillos</h2>
-            <p>Consulta cada destino, su categoría y el disponible presupuestal del período. Las categorías se asignan desde una transacción.</p>
+            <h2 id="expense-charts-title">Así se movió tu mes</h2>
+            <p>Gastos confirmados en COP, organizados por día y categoría.</p>
           </div>
-          <Link href={'/cuentas?month=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Administrar cuentas</Link>
+          <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
         </div>
-
-        {dashboardDestinations.length > 0 ? (
-          <ol className="origin-dashboard__connection-list">
-            {dashboardDestinations.map((destination) => {
-              const state = !destination.isActive
-                ? 'Destino inactivo'
-                : !destination.categoryName
-                ? 'Sin categoría asignada'
-                : !destination.hasBudget
-                  ? 'Sin presupuesto del período'
-                  : destination.hasActivity
-                    ? 'Con movimientos'
-                    : 'Sin movimientos'
-              return (
-                <li key={destination.id} className="origin-dashboard__connection-row">
-                  <div className="origin-dashboard__place">
-                    <span>{destination.isPocket ? 'Bolsillo' : 'Cuenta'}</span>
-                    <strong>{destination.name}</strong>
-                    {destination.isPocket && <small>{destination.accountName}</small>}
-                  </div>
-                  <span className="origin-dashboard__connector" aria-hidden="true">
-                    <svg viewBox="0 0 48 12" fill="none"><path d="M1 6h42m0 0-5-5m5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  </span>
-                  <div className="origin-dashboard__assigned-category">
-                    <span>Categoría</span>
-                    <strong>{destination.categoryName ?? 'Sin categoría asignada'}</strong>
-                    {!destination.categoryName && <small>Se asigna al registrar un ingreso.</small>}
-                  </div>
-                  <div className="origin-dashboard__destination-available">
-                    <span>{destination.hasBudget ? 'Disponible presupuestal' : 'Estado del presupuesto'}</span>
-                    <strong className={destination.available !== null && destination.available < 0 ? 'is-negative' : ''}>
-                      {destination.available !== null ? formatCOP(destination.available) : 'Sin presupuesto'}
-                    </strong>
-                    {destination.yieldAmount !== 0 && <small>Incluye rendimiento diario estimado del período: {formatCOP(destination.yieldAmount)}</small>}
-                  </div>
-                  <div className="origin-dashboard__destination-state">
-                    <span>{state}</span>
-                    {!destination.categoryName && <Link href="/transacciones/nueva">Registrar ingreso</Link>}
-                    {destination.categoryName && !destination.hasBudget && <Link href={'/presupuestos/categorias?month=' + selectedPeriod}>Asignar presupuesto</Link>}
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        ) : (
-          <div className="origin-dashboard__empty">
-            <h3>Aún no tienes cuentas ni bolsillos registrados</h3>
-            <p>Crea una cuenta para empezar a organizar tus movimientos y presupuestos.</p>
-            <Link href={'/cuentas?month=' + selectedPeriod} className="btn btn-primary btn-sm mt-4">Crear cuenta</Link>
-          </div>
+        {leadingExpense && (
+          <p className="origin-dashboard__leading-expense">
+            <strong>{leadingExpense.name}</strong> concentra {confirmedExpenseTotal > 0 ? Math.round(leadingExpense.value / confirmedExpenseTotal * 100) : 0}% de los gastos confirmados en categorías ({formatCOP(leadingExpense.value)}).
+          </p>
         )}
+        <div className="origin-dashboard__chart-grid">
+          <ChartCard title="Ritmo diario" description="Gastos registrados por día." data={dailyExpenses} />
+          <ChartCard title="Distribución por categoría" description="Compara montos y participación en el gasto." data={categoryExpenses} variant="ranking" />
+        </div>
+      </section>
 
+      <nav aria-label="Accesos principales" className="origin-dashboard__actions">
+        {quickActions.map((action) => (
+          <Link key={action.href} href={action.href}>{action.label}</Link>
+        ))}
+      </nav>
+
+      <div className="context-collections">
+      <section aria-labelledby="destinations-title" className="origin-dashboard__destinations">
+        <div className="origin-dashboard__section-heading">
+          <div><p className="context-kicker">01 / Dónde está asignado</p><h2 id="destinations-title">Cuentas y bolsillos</h2><p>Abre una cuenta para seguir el recorrido de tu dinero.</p></div>
+          <Link href={'/cuentas?month=' + selectedPeriod} className="context-text-link">Administrar →</Link>
+        </div>
+        {allCopAccounts.length ? <AccountLedger accounts={allCopAccounts} destinations={dashboardDestinations} period={selectedPeriod} /> : (
+          <div className="origin-dashboard__empty"><h3>Aún no hay cuentas en COP</h3><p>Crea una cuenta en pesos y, si lo necesitas, separa su dinero en bolsillos.</p><Link href={'/cuentas?month=' + selectedPeriod} className="btn btn-primary btn-sm mt-4">Crear cuenta</Link></div>
+        )}
         {foreignAccountRows.length > 0 && (
-          <div className="origin-dashboard__foreign-accounts">
-            <div className="origin-dashboard__section-heading">
-              <div>
-                <h3>Cuentas en otras monedas</h3>
-                <p>Resultado calculado del período en la moneda de cada cuenta y su equivalente COP de referencia.</p>
-              </div>
-            </div>
+          <details className="context-secondary-disclosure origin-dashboard__foreign-accounts"><summary>Cuentas en otras monedas · {foreignAccountRows.length}<span className="context-chevron" aria-hidden="true" /></summary>
+            <p className="context-helper py-3">Resultado calculado del período en su moneda original. El equivalente COP es una referencia diaria.</p>
             <ul className="origin-dashboard__foreign-list">
               {foreignAccountRows.map(({ account, balance, rate }) => (
                 <li key={account.id} className="origin-dashboard__foreign-row">
@@ -408,27 +377,26 @@ export default async function DashboardHomePage({
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
       </section>
 
       <section aria-labelledby="category-budget-title" className="origin-dashboard__budget-section">
         <div className="origin-dashboard__section-heading">
           <div>
-            <h2 id="category-budget-title">Presupuesto por categoría</h2>
-            <p>El disponible de cada categoría suma las cuentas o bolsillos que tiene asignados.</p>
+            <p className="context-kicker">02 / Cómo va lo planeado</p>
+            <h2 id="category-budget-title">Presupuestos por categoría</h2>
+            <p>Consumo a la vista. Su composición, al desplegar.</p>
           </div>
-          <Link href={'/presupuestos/categorias?month=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Administrar presupuestos</Link>
+          <Link href={'/presupuestos/categorias?month=' + selectedPeriod} className="context-text-link">Administrar →</Link>
         </div>
-        <dl className="origin-dashboard__budget-totals">
-          <div className="min-w-0"><dt className="text-xs text-ledger-muted">Categorías con actividad o presupuesto</dt><dd className="mt-1 text-base font-semibold tabular-nums text-ledger-text">{categoryBudgetsWithActivity.length}</dd></div>
-          <SummaryStat label="Presupuesto total" value={categoryBudgetStats.total} />
-          <SummaryStat label="Gastos en categoría" value={categoryBudgetStats.spent} />
-          <SummaryStat label="Disponible agregado" value={categoryBudgetStats.available} />
-        </dl>
+        <p className="context-collection-caption"><span>{categoryBudgetsWithActivity.length} categorías con actividad o presupuesto</span><span>COP · Mes seleccionado</span></p>
         {categoryBudgetsWithActivity.length > 0 ? (
           <div className="origin-dashboard__budget-list">
-            {categoryBudgetsWithActivity.map((budget) => (
+            {[...categoryBudgetsWithActivity].sort((a, b) => {
+              const priority = (item: typeof a) => item.available < 0 ? 0 : item.budget > 0 && item.spent / item.budget * 100 >= Number(item.alert_threshold_percent ?? 80) ? 1 : 2
+              return priority(a) - priority(b) || (categoryNameById.get(a.category_id) ?? '').localeCompare(categoryNameById.get(b.category_id) ?? '', 'es-CO')
+            }).map((budget) => (
               <BudgetCard
                 key={budget.category_id}
                 label={categoryNameById.get(budget.category_id) ?? 'Categoría'}
@@ -441,6 +409,7 @@ export default async function DashboardHomePage({
                 <BudgetMetric label={budget.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'} value={budget.rollover} />
                 <BudgetMetric label="Transferencias netas" value={budget.transferMovement} />
                 <BudgetMetric label="Rendimiento estimado" value={budget.yieldAmount} positive />
+                <div className="context-category-sources"><dt>Destinos de esta categoría</dt><dd><ul>{dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).map((destination) => <li key={destination.id}><span>{destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name}{!destination.isActive && ' · Inactivo'}</span><span>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</span></li>)}</ul></dd></div>
               </BudgetCard>
             ))}
           </div>
@@ -453,27 +422,11 @@ export default async function DashboardHomePage({
         )}
       </section>
 
-      <section aria-labelledby="expense-charts-title" className="origin-dashboard__charts">
-        <div className="origin-dashboard__section-heading">
-          <div>
-            <h2 id="expense-charts-title">Así se movió el período</h2>
-            <p>Gastos confirmados en COP, organizados por día y categoría.</p>
-          </div>
-          <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
-        </div>
-        {leadingExpense && (
-          <p className="origin-dashboard__leading-expense">
-            <strong>{leadingExpense.name}</strong> concentra {confirmedExpenseTotal > 0 ? Math.round(leadingExpense.value / confirmedExpenseTotal * 100) : 0}% de los gastos confirmados en categorías ({formatCOP(leadingExpense.value)}).
-          </p>
-        )}
-        <div className="origin-dashboard__chart-grid">
-          <ChartCard title="Ritmo diario" description="Gastos registrados por día." data={dailyExpenses} />
-          <ChartCard title="Distribución por categoría" description="Participación de cada categoría en el gasto." data={categoryExpenses} variant="donut" />
-        </div>
-      </section>
+      </div>
 
-      <details className="origin-dashboard__calculation">
+      <details id="dashboard-calculation" className="origin-dashboard__calculation">
         <summary>Cómo se calcula el resultado del período</summary>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-ledger-muted">El disponible presupuestal suma los destinos COP con categoría asignada, incluidos los inactivos con histórico del período. Las categorías agrupan esos mismos destinos: no son dinero adicional.</p>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-ledger-muted">
           El resultado es un cálculo del período que incluye movimientos confirmados, sobrantes anteriores, transferencias y rendimiento estimado. No es una conciliación bancaria ni reemplaza el disponible presupuestal de cada cuenta o bolsillo.
         </p>
@@ -488,7 +441,7 @@ export default async function DashboardHomePage({
           <SummaryStat label="Transferencias registradas" value={summary.totals.transferencia} />
         </dl>
       </details>
-    </main>
+    </div>
   )
 }
 
@@ -511,31 +464,18 @@ function BudgetCard({ label, sublabel, spent, total, available, alertThreshold, 
   const tone = isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-600' : 'bg-ledger-green'
 
   return (
-    <article className="origin-dashboard__location-tile p-4 sm:p-5">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.9fr)_auto] sm:items-center sm:gap-6">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
-            <p className="min-w-0 break-words text-sm font-semibold leading-5 text-ledger-text">{label}</p>
-          </div>
-          {sublabel && <p className="mt-1 pl-4 text-xs text-ledger-muted">Cuenta: {sublabel}</p>}
-          <p className="mt-1 pl-4 text-xs text-ledger-muted">{rawPercent.toFixed(0)}% usado</p>
-        </div>
-        <div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-ledger-line" role="progressbar" aria-label={`Presupuesto usado: ${label}`} aria-valuenow={Math.min(Math.max(rawPercent, 0), 100)} aria-valuemin={0} aria-valuemax={100}>
-            <div className={`h-full ${tone}`} style={{ width: `${percent}%` }} />
-          </div>
-          <p className="mt-1.5 text-xs text-ledger-muted">{formatCOP(spent)} de {formatCOP(total)}</p>
-        </div>
-        <div className="sm:min-w-36 sm:text-right">
-          <p className="text-[11px] text-ledger-muted">Disponible del presupuesto</p>
-          <p className={`mt-0.5 text-base font-semibold tabular-nums ${isOverBudget ? 'text-red-700' : 'text-ledger-green'}`}>{formatCOP(available)}</p>
-        </div>
+    <details className={`context-budget${isOverBudget ? ' is-over-budget' : isOverThreshold ? ' is-near-limit' : ''}`}>
+      <summary>
+        <span className="context-budget__identity"><strong>{label}</strong><span>{isOverBudget ? 'Presupuesto superado' : isOverThreshold ? `Umbral del ${alertThreshold}% alcanzado` : `${rawPercent.toFixed(0)}% utilizado`}</span></span>
+        <span className="context-budget__meter"><span className="context-meter" aria-hidden="true"><span className={tone} style={{ width: `${percent}%` }} /></span><small>{formatCOP(spent)} de {formatCOP(total)}</small></span>
+        <span className={`context-budget__amount${isOverBudget ? ' is-negative' : ''}`}><small>Disponible</small><strong>{formatCOP(available)}</strong></span>
+        <span className="context-chevron" aria-hidden="true" />
+      </summary>
+      <div className="context-budget__body">
+        <p className="context-helper">{rawPercent.toFixed(0)}% utilizado · {formatCOP(spent)} de {formatCOP(total)}{sublabel ? ` · Cuenta: ${sublabel}` : ''}</p>
+        <dl className="context-facts">{children}</dl>
       </div>
-      {children && <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-ledger-line pt-3 sm:grid-cols-4">{children}</dl>}
-      {isOverBudget && <p className="mt-3 text-xs font-medium text-red-700">Presupuesto superado.</p>}
-      {isOverThreshold && !isOverBudget && <p className="mt-3 text-xs font-medium text-amber-800">Alcanzaste el umbral del {alertThreshold}%.</p>}
-    </article>
+    </details>
   )
 }
 
