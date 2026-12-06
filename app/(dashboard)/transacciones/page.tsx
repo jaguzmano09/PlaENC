@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import type { Database } from '@/src/types/database.types'
 import { formatMoney } from '@/lib/finance/currency'
@@ -49,6 +50,9 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 const TYPES = ['Gasto', 'Ingreso', 'Transferencia', 'Ahorro', 'Inversion']
+const PAGE_SIZE = 50
+const FILTER_KEYS = ['period', 'year', 'month', 'category_id', 'account_id', 'type', 'status'] as const
+type TransactionFilters = { period?: string; year?: string; month?: string; category_id?: string; account_id?: string; type?: string; status?: string; page?: string }
 
 const selectClass = 'input mt-1'
 
@@ -71,18 +75,21 @@ function getMonthRange(period: string) {
   }
 }
 
+function transactionPageHref(page: number, filters: TransactionFilters) {
+  const params = new URLSearchParams()
+  for (const key of FILTER_KEYS) {
+    const value = filters[key]
+    if (value) params.set(key, value)
+  }
+  if (page > 1) params.set('page', String(page))
+  const query = params.toString()
+  return query ? `/transacciones?${query}` : '/transacciones'
+}
+
 export default async function TransaccionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    period?: string
-    year?: string
-    month?: string
-    category_id?: string
-    account_id?: string
-    type?: string
-    status?: string
-  }>
+  searchParams: Promise<TransactionFilters>
 }) {
   const filters = await searchParams
   const supabase = await createClient()
@@ -113,14 +120,17 @@ export default async function TransaccionesPage({
       : filters.year && filters.month
         ? `${filters.year}-${filters.month}`
         : ''
+  const pageNumber = /^\d+$/.test(filters.page ?? '') ? Math.max(1, Number(filters.page)) : 1
+  const safePageNumber = Math.min(pageNumber, 100000)
 
   let query = supabase
     .from('transactions')
     .select(
-      'id, occurred_at, type, description, amount, destination_amount, account_id, status, destination_account_id, destination_wallet_id, destination_category_id, categories:categories!transactions_category_id_fkey(name), accounts:accounts!transactions_account_id_fkey(name), wallets:wallets!transactions_wallet_id_fkey(name)'
+      'id, occurred_at, type, description, amount, destination_amount, account_id, status, destination_account_id, destination_wallet_id, destination_category_id, categories:categories!transactions_category_id_fkey(name), accounts:accounts!transactions_account_id_fkey(name), wallets:wallets!transactions_wallet_id_fkey(name)',
+      { count: 'exact' },
     )
     .order('occurred_at', { ascending: false })
-    .limit(300)
+    .order('id', { ascending: false })
 
   if (selectedPeriod) {
     const { start, end } = getMonthRange(selectedPeriod)
@@ -153,9 +163,14 @@ export default async function TransaccionesPage({
     query = query.eq('status', filters.status as TransactionStatus)
   }
 
-  const { data: rawTransactions, error: transactionsError } = await query
+  const { data: rawTransactions, error: transactionsError, count } = await query.range((safePageNumber - 1) * PAGE_SIZE, safePageNumber * PAGE_SIZE - 1)
 
   const transactions = (rawTransactions ?? []) as unknown as Transaction[]
+  const transactionCount = count ?? transactions.length
+  const pageCount = Math.max(1, Math.ceil(transactionCount / PAGE_SIZE))
+  if (!transactionsError && safePageNumber > pageCount) redirect(transactionPageHref(pageCount, filters))
+  const firstVisibleRow = transactionCount === 0 ? 0 : (safePageNumber - 1) * PAGE_SIZE + 1
+  const lastVisibleRow = Math.min(safePageNumber * PAGE_SIZE, transactionCount)
   const accountNameById = new Map(accounts.map((account) => [account.id, account.name]))
   const currencyByAccountId = new Map(accounts.map((account) => [account.id, account.currency_code]))
   const walletNameById = new Map((rawWallets ?? []).map((wallet) => [wallet.id, wallet.name]))
@@ -167,30 +182,32 @@ export default async function TransaccionesPage({
 
       <form
         method="get"
-        className="panel mt-6 flex flex-wrap items-end gap-4 p-5"
+        className="panel mt-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-7"
       >
         <div>
-          <label className="block text-xs text-ledger-muted">
+          <label htmlFor="transaction-filter-period" className="block text-xs font-medium text-ledger-muted">
             Mes y año
           </label>
 
           <input
+            id="transaction-filter-period"
             type="month"
             name="period"
             defaultValue={selectedPeriod}
-            className={selectClass}
+            className={`${selectClass} w-full`}
           />
         </div>
 
         <div>
-          <label className="block text-xs text-ledger-muted">
+          <label htmlFor="transaction-filter-category" className="block text-xs font-medium text-ledger-muted">
             Categoría
           </label>
 
           <select
+            id="transaction-filter-category"
             name="category_id"
             defaultValue={filters.category_id ?? ''}
-            className={selectClass}
+            className={`${selectClass} w-full`}
           >
             <option value="">Todas</option>
 
@@ -206,14 +223,15 @@ export default async function TransaccionesPage({
         </div>
 
         <div>
-          <label className="block text-xs text-ledger-muted">
+          <label htmlFor="transaction-filter-account" className="block text-xs font-medium text-ledger-muted">
             Cuenta
           </label>
 
           <select
+            id="transaction-filter-account"
             name="account_id"
             defaultValue={filters.account_id ?? ''}
-            className={selectClass}
+            className={`${selectClass} w-full`}
           >
             <option value="">Todas</option>
 
@@ -222,21 +240,22 @@ export default async function TransaccionesPage({
                 key={a.id}
                 value={a.id}
               >
-                {a.name}
+                {a.name} · {a.currency_code}
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label className="block text-xs text-ledger-muted">
+          <label htmlFor="transaction-filter-type" className="block text-xs font-medium text-ledger-muted">
             Tipo
           </label>
 
           <select
+            id="transaction-filter-type"
             name="type"
             defaultValue={filters.type ?? ''}
-            className={selectClass}
+            className={`${selectClass} w-full`}
           >
             <option value="">Todos</option>
 
@@ -252,14 +271,15 @@ export default async function TransaccionesPage({
         </div>
 
         <div>
-          <label className="block text-xs text-ledger-muted">
+          <label htmlFor="transaction-filter-status" className="block text-xs font-medium text-ledger-muted">
             Estado
           </label>
 
           <select
+            id="transaction-filter-status"
             name="status"
             defaultValue={filters.status ?? ''}
-            className={selectClass}
+            className={`${selectClass} w-full`}
           >
             <option value="">Todos</option>
 
@@ -276,19 +296,10 @@ export default async function TransaccionesPage({
           </select>
         </div>
 
-        <button
-          type="submit"
-          className="btn btn-primary"
-        >
-          Filtrar
-        </button>
-
-        <Link
-          href="/transacciones"
-          className="btn btn-secondary"
-        >
-          Limpiar
-        </Link>
+        <div className="col-span-full grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-2">
+          <button type="submit" className="btn btn-primary w-full">Filtrar</button>
+          <Link href="/transacciones" className="btn btn-secondary w-full">Limpiar</Link>
+        </div>
       </form>
 
       {transactionsError && <p role="alert" className="feedback feedback-error mt-4">
@@ -298,10 +309,9 @@ export default async function TransaccionesPage({
       <div className="panel mt-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ledger-line/70 px-5 py-4">
           <div>
-            <p className="section-label">Actividad registrada</p>
-            <p className="mt-1 text-sm text-ledger-muted">{transactionsError ? 'No se pudo consultar la actividad' : `${transactions.length} movimientos encontrados`}</p>
+            <h2 className="font-serif text-xl text-ledger-text">Movimientos</h2>
+            <p className="mt-1 text-sm text-ledger-muted">{transactionsError ? 'No se pudo consultar la actividad' : transactionCount > 0 ? `Mostrando ${firstVisibleRow}–${lastVisibleRow} de ${transactionCount} movimientos` : '0 movimientos encontrados'}</p>
           </div>
-          <span className="rounded-full bg-ledger-green/10 px-3 py-1 text-xs font-semibold text-ledger-green">Vista detallada</span>
         </div>
         <div className="overflow-x-auto">
         <table className="data-table">
@@ -391,19 +401,22 @@ export default async function TransaccionesPage({
               </tr>
             ))}
 
-            {transactions.length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="py-6 text-center text-ledger-muted"
-                >
-                  No hay transacciones con esos filtros.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
         </div>
+        {!transactionsError && pageCount > 1 && (
+          <nav aria-label="Paginación de movimientos" className="flex flex-col gap-3 border-t border-ledger-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-ledger-muted" aria-live="polite">Página {safePageNumber} de {pageCount}</p>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              {safePageNumber > 1
+                ? <Link href={transactionPageHref(safePageNumber - 1, filters)} className="btn btn-secondary btn-sm">Anterior</Link>
+                : <span aria-disabled="true" className="btn btn-secondary btn-sm cursor-not-allowed opacity-50">Anterior</span>}
+              {safePageNumber < pageCount
+                ? <Link href={transactionPageHref(safePageNumber + 1, filters)} className="btn btn-secondary btn-sm">Siguiente</Link>
+                : <span aria-disabled="true" className="btn btn-secondary btn-sm cursor-not-allowed opacity-50">Siguiente</span>}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   )

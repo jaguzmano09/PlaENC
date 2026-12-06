@@ -228,6 +228,8 @@ Privacy and legal reading pass — 2026-12-06: aligned configuration, consent, p
 
 Operations surfaces pass — 2026-12-06: Gmail connection, authorized senders, categorization rules, and aggregate admin metrics now expose their status or matching semantics more clearly, handle narrow layouts, and use associated form labels. Admin section hierarchy no longer repeats eyebrow text; aggregated analytics and voluntary support access boundaries remain unchanged. P5.7 remains open pending authenticated visual review.
 
+Transaction history scope — 2026-12-06: replaced the silent 300-row cap with 50-row server pagination, stable ordering, exact filtered count/range, preserved filters, and out-of-range page recovery. Removed the duplicate empty-state row and associated each filter label with its control. The owner-scoped query and financial values remain unchanged. P5.5 remains open for authenticated route and long-history verification.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
