@@ -214,6 +214,8 @@ Account-creation discoverability — 2026-12-06: added a primary action to the s
 
 Category-budget reading pass — 2026-12-06: category usage text now reports the actual percentage even when above 100%; only the visual progress fill is capped, and it exposes a progressbar role/name/value. Replaced nested metric tiles with a compact breakdown, renamed the headline result to the owner's chosen “disponible” term, clarified the adjustment total, and changed the neutral category-creation area from warning amber to the shared surface. Financial totals and formulas remain unchanged. P5.3 remains open for authenticated rendering and broader user review.
 
+Transaction editing hierarchy — 2026-12-06: aligned editing with the manual-entry sections for movement, source/category, conditional transfer destination, and amount/details. Reworked the account/pocket budget summary onto the shared surface and gave deletion a separated irreversible-action heading. Form fields, hidden values, confirmation prompt, validations, and server actions are unchanged. P5.2 remains open pending authenticated route review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

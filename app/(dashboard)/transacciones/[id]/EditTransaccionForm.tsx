@@ -187,19 +187,22 @@ export function EditTransaccionForm({
         <input type="hidden" name="destination_cop_rate_date" value={type !== 'Transferencia' ? '' : destinationCurrency === 'COP' ? occurredAt : destinationCopRate?.date ?? ''} />
         <input type="hidden" name="destination_cop_rate_source" value={type !== 'Transferencia' ? '' : destinationCurrency === 'COP' ? 'cop' : destinationCopRate?.source ?? ''} />
 
-        <div>
-          <label htmlFor="edit-transaction-date" className="block text-sm text-ledger-text">Fecha</label>
-          <input id="edit-transaction-date" type="date" lang="es-CO" name="occurred_at" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required aria-describedby="edit-transaction-date-help" className={inputClass} />
-          <p id="edit-transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El movimiento se registra en el mes de esta fecha.</p>
-        </div>
-
-        <div>
-          <label htmlFor="edit-transaction-type" className="block text-sm text-ledger-text">Tipo</label>
-          <select id="edit-transaction-type" name="type" value={type} onChange={(e) => setType(e.target.value)} required className={inputClass}>
-            {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            {transaction.type === 'Ahorro' && <option value="Ahorro">Ahorro (histórico)</option>}
-          </select>
-        </div>
+        <fieldset className="workspace-form-section">
+          <legend className="workspace-form-section__title">Movimiento</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="edit-transaction-type" className="block text-sm text-ledger-text">Tipo</label>
+              <select id="edit-transaction-type" name="type" value={type} onChange={(e) => setType(e.target.value)} required className={inputClass}>
+                {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {transaction.type === 'Ahorro' && <option value="Ahorro">Ahorro (histórico)</option>}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit-transaction-date" className="block text-sm text-ledger-text">Fecha</label>
+              <input id="edit-transaction-date" type="date" lang="es-CO" name="occurred_at" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required aria-describedby="edit-transaction-date-help" className={inputClass} />
+              <p id="edit-transaction-date-help" className="mt-1.5 text-xs leading-5 text-ledger-muted">El movimiento se registra en el mes de esta fecha.</p>
+            </div>
+          </div>
 
         {type === 'Ahorro' && (
           <div>
@@ -210,7 +213,11 @@ export function EditTransaccionForm({
             </select>
           </div>
         )}
+        </fieldset>
 
+        <fieldset className="workspace-form-section">
+          <legend className="workspace-form-section__title">Origen y categoría</legend>
+          <p className="workspace-form-section__description">Elige dónde está el dinero y revisa la categoría que determina el presupuesto.</p>
         <div>
           <label htmlFor="edit-transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
           <select id="edit-transaction-account" name="account_id" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
@@ -248,8 +255,11 @@ export function EditTransaccionForm({
           <p>{expenseBlockReason}</p>
           {statusLoadFailed && <button type="button" onClick={retryLocationStatuses} className="mt-2 font-medium underline underline-offset-2">Reintentar consulta</button>}
         </div>}
+        </fieldset>
 
-        {type === 'Transferencia' && <>
+        {type === 'Transferencia' && <fieldset className="workspace-form-section">
+          <legend className="workspace-form-section__title">Destino</legend>
+          <p className="workspace-form-section__description">El dinero y la asignación de presupuesto se actualizan en este destino.</p>
           <div>
             <label htmlFor="edit-transaction-destination-account" className="block text-sm text-ledger-text">Cuenta de destino</label>
             <select id="edit-transaction-destination-account" name="destination_account_id" value={destinationAccountId} onChange={(event) => { setDestinationAccountId(event.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
@@ -274,8 +284,10 @@ export function EditTransaccionForm({
           {!sourceCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al origen al guardar.</p>}
           {!destinationCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al destino al guardar.</p>}
           {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
-        </>}
+        </fieldset>}
 
+        <fieldset className="workspace-form-section">
+          <legend className="workspace-form-section__title">Importe y detalles</legend>
         <div>
           <label htmlFor="edit-transaction-description" className="block text-sm text-ledger-text">Descripción</label>
           <input id="edit-transaction-description" type="text" name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
@@ -307,6 +319,7 @@ export function EditTransaccionForm({
             <option value="false">No</option>
           </select>
         </div>
+        </fieldset>
 
         {error && <p role="alert" className="feedback feedback-error">{decodeURIComponent(error)}</p>}
 
@@ -324,9 +337,11 @@ export function EditTransaccionForm({
         }}
       >
         <input type="hidden" name="id" value={transaction.id} />
-        <button type="submit" className="btn btn-danger btn-full">
-          Eliminar transacción
-        </button>
+        <fieldset className="workspace-form-section border-t border-red-200 pt-5">
+          <legend className="text-sm font-semibold text-red-800">Acción irreversible</legend>
+          <p className="text-sm leading-6 text-ledger-muted">Eliminar esta transacción no se puede deshacer.</p>
+          <button type="submit" className="btn btn-danger btn-full">Eliminar transacción</button>
+        </fieldset>
       </form>
     </div>
   )
@@ -337,7 +352,7 @@ function LocationStatusSummary({ status, occurredAt, currencyCode }: { status: E
   const assigned = status.assigned_amount + status.rollover_amount
   const budgetLabel = assigned !== 0 ? formatMoney(assigned, currencyCode) : status.transfer_in > 0 ? `Financiado por transferencias (${formatMoney(status.transfer_in, currencyCode)})` : formatMoney(assigned, currencyCode)
   return (
-    <dl className="grid gap-1 rounded-sm border border-black/10 bg-white px-3 py-2 text-xs sm:grid-cols-2">
+    <dl className="surface-card grid gap-1 p-3 text-xs sm:grid-cols-2">
       <div><dt className="inline text-ledger-muted">Ubicación: </dt><dd className="inline font-medium text-ledger-text">{status.location_name}</dd></div>
       <div><dt className="inline text-ledger-muted">Categoría asignada: </dt><dd className="inline font-medium text-ledger-text">{status.category_name ?? 'Sin asignar'}</dd></div>
       <div><dt className="inline text-ledger-muted">Presupuesto {periodLabel}: </dt><dd className="inline font-medium text-ledger-text">{budgetLabel}</dd></div>
