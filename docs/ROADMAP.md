@@ -226,6 +226,8 @@ Authentication and public-shell pass — 2026-12-06: aligned the access form wit
 
 Privacy and legal reading pass — 2026-12-06: aligned configuration, consent, privacy, security, terms, password recovery, and account-closure pages to direct headings and consistent document sections. External consent links use explicit safe new-tab relations and drawn icons. Legal content, document versions, acceptance behavior, export, and deletion flows are unchanged. P5.7 remains open pending review of authenticated and mobile states.
 
+Operations surfaces pass — 2026-12-06: Gmail connection, authorized senders, categorization rules, and aggregate admin metrics now expose their status or matching semantics more clearly, handle narrow layouts, and use associated form labels. Admin section hierarchy no longer repeats eyebrow text; aggregated analytics and voluntary support access boundaries remain unchanged. P5.7 remains open pending authenticated visual review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
