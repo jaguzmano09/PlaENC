@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import Link from 'next/link'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import {
   createWallet,
@@ -48,7 +49,7 @@ type MonthlyBudget = {
 export default async function CuentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string }>
+  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string }>
 }) {
   const params = await searchParams
   const yearMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : currentYearMonth()
@@ -105,6 +106,7 @@ export default async function CuentasPage({
         title="Cuentas y bolsillos"
         description="Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar. Disponible incluye movimientos del mes y rendimiento estimado."
         context={<><span>{(accounts ?? []).length} cuentas registradas</span><MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" /></>}
+        actions={<Link href={`/cuentas?create=1&month=${yearMonth}#crear-cuenta`} className="btn btn-primary">Crear cuenta</Link>}
       />
 
       {params.error && <p role="alert" className="feedback feedback-error mt-5">{decodeURIComponent(params.error)}</p>}
@@ -215,7 +217,7 @@ export default async function CuentasPage({
         ))}
       </div>
 
-      <details open={(accounts ?? []).length === 0} className="panel mt-8 overflow-hidden">
+      <details id="crear-cuenta" open={(accounts ?? []).length === 0 || params.create === '1'} className="panel mt-8 overflow-hidden">
         <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-ledger-green sm:px-6">
           {(accounts ?? []).length === 0 ? 'Crear tu primera cuenta' : 'Crear otra cuenta'}
         </summary>

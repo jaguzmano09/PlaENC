@@ -210,6 +210,8 @@ Manual transaction form hierarchy — 2026-12-06: grouped type/date, source/cate
 
 Workspace navigation visual pass — 2026-12-06: removed decorative blur, shadow, and a green dot that could imply live connection status from the persistent header. Preserved the responsive menu, active-route state, keyboard dismissal, focus trap, focus restoration, and sign-out flow. The mobile drawer retains elevation because it overlays page content. Authenticated visual review is pending.
 
+Account-creation discoverability — 2026-12-06: added a primary action to the shared account-page heading that opens the existing account form and preserves the selected month. This reduces the need to discover a collapsed form at the bottom of the account list. Account creation fields and server behavior remain unchanged.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
