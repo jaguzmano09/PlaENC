@@ -220,6 +220,8 @@ Review queue hierarchy — 2026-12-06: pending movement summaries now show the o
 
 Shopping-list hierarchy — 2026-12-06: list rows now expose the live cart total and marked-item progress before expansion, while the detailed total remains visible during shopping. Replaced nested metric tiles with a flat price breakdown and removed decorative elevation from the sticky total. Price memory, purchase drafts, completion rules, and calculations remain unchanged. P5.7 remains open pending authenticated responsive review.
 
+Public homepage first-impression pass — 2026-12-06: removed a redundant eyebrow and a decorative green dot that could be read as a real status. Simplified the illustrative account/pocket/category example to one deliberate elevated surface. Product copy, synthetic values, and navigation are unchanged. P5.8 remains open for public mobile, accessibility, and full first-use review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

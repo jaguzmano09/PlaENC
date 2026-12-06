@@ -14,6 +14,7 @@ Status: first visual-system pass implemented on 2026-12-06. The dashboard keeps 
 - Newsreader is the editorial heading face; self-hosted Manrope is the interface face. Both are loaded locally through `next/font/local`.
 - CSS variables in `app/globals.css` define paper, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
 - Use `WorkspacePageHeader` for workspace page titles, descriptions, controls, and optional context. Keep the dashboard's financial masthead specialized. Consent and irreversible-action screens may keep their distinct structure while using the same type and surface tokens.
+- Public entry pages lead with a direct product promise and primary action, without a decorative eyebrow or false status indicator. Mark illustrative financial content clearly and use one deliberate elevation layer around its example.
 - Keep static information panels visually still; reserve hover changes for actual controls. Primary actions use a clear solid fill without decorative elevation.
 - Do not use status dots or badges unless the interface has a real, current status to report.
 - Use flat white panels with a single warm-gray border and a 16px radius for shared workspace surfaces. Use muted paper only for secondary grouping, and reserve tinted surfaces for meaningful states.

@@ -24,10 +24,6 @@ export default function HomePage() {
       <section className="relative overflow-hidden border-b border-ledger-line bg-ledger-paper">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_.9fr] lg:gap-16 lg:px-8 lg:py-28">
           <div>
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-ledger-green/20 bg-white px-3 py-1.5 text-sm font-medium text-ledger-green">
-              <span className="size-2 rounded-full bg-ledger-green" aria-hidden="true" />
-              Tu plata, en su lugar
-            </p>
             <h1 className="max-w-2xl font-serif text-5xl leading-[1.02] tracking-tight text-ledger-text sm:text-6xl lg:text-[4.4rem]">
               Cada movimiento tiene un lugar. Ahora también tiene contexto.
             </h1>
@@ -45,8 +41,7 @@ export default function HomePage() {
           </div>
 
           <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
-            <div className="absolute -inset-5 rounded-[2rem] border border-ledger-green/10" aria-hidden="true" />
-            <div className="relative overflow-hidden rounded-[1.6rem] border border-ledger-line bg-white p-5 shadow-[0_24px_65px_rgba(20,37,29,0.12)] sm:p-7">
+            <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-[0_16px_48px_rgba(20,37,29,0.12)] sm:p-7">
               <div className="flex items-center justify-between border-b border-ledger-line pb-5">
                 <div><p className="text-sm font-semibold text-ledger-text">Un ejemplo de tu mes</p><p className="mt-1 text-xs text-ledger-muted">Datos ilustrativos · COP</p></div>
                 <span className="rounded-full bg-ledger-green/10 px-3 py-1 text-xs font-semibold text-ledger-green">Noviembre</span>
