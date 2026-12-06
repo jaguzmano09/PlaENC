@@ -292,6 +292,7 @@ a { color: inherit; text-decoration: none; }
 .context-chart { padding: 1.2rem; border: 1px solid var(--origin-line); border-radius: .4rem; background: var(--origin-canvas); }
 .context-chart h3 { color: var(--origin-pine); }
 .context-chart--ranking { border-top: 3px solid var(--origin-roast); }
+.context-chart--hierarchy { border-top: 3px solid var(--origin-pine); }
 .context-chart__empty { padding-block: 2rem; font-size: .85rem; line-height: 1.6; color: var(--origin-muted); }
 .context-ranking { display: grid; gap: .85rem; margin-top: 1.1rem; }
 .context-ranking__row > div { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
@@ -382,6 +383,7 @@ a { color: inherit; text-decoration: none; }
   .origin-dashboard__currencies { grid-column: 1 / -1; }
   .origin-dashboard__available { padding: 1.6rem 1.8rem; }
   .origin-dashboard__chart-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .origin-dashboard__chart-grid > :nth-child(3) { grid-column: 1 / -1; }
   .origin-dashboard__actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .origin-dashboard__calculation-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

@@ -232,6 +232,8 @@ Transaction history scope — 2026-12-06: replaced the silent 300-row cap with 5
 
 Category budget hierarchy — 2026-12-06: aligned each category's first read around the available amount, monthly assignment, rollover, and confirmed spending. Savings, net transfers, and estimated yield remain accessible under a labeled disclosure with explanatory context. No calculation or data access changed. P5.5 remains open for authenticated responsive review.
 
+Dashboard destination hierarchy — 2026-12-06: added confirmed expense ranking by account or pocket with its assigned category, using PlaENC pine/roast chart accents and responsive full-width placement. Active destinations with selected-period activity rank first; inactive historical destinations remain identified and available. Pocket status now also respects the parent account's active state. No amounts are added twice; the existing grouped ledger remains the source for available totals. P5.5 remains open for authenticated visual review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

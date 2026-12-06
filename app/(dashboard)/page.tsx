@@ -81,6 +81,7 @@ export default async function DashboardHomePage({
   const foreignTotalCop = foreignTotals.reduce((total, item) => total + (item.rate ? item.amount * item.rate.rateToCop : 0), 0)
   const missingForeignRates = foreignTotals.filter((item) => !item.rate).length
   const copAccountIds = new Set(allCopAccounts.map((account) => account.id))
+  const accountActiveById = new Map(allCopAccounts.map((account) => [account.id, account.is_active]))
   const wallets = ((walletsData ?? []) as DashboardWallet[]).filter((wallet) => copAccountIds.has(wallet.account_id))
   const categoryBudgets = categoryBudgetsData as CategoryBudget[] | null
   const walletBudgets = walletBudgetsData as WalletBudget[] | null
@@ -216,10 +217,26 @@ export default async function DashboardHomePage({
         hasBudget,
         hasActivity: summary.walletIdsWithMovement.has(wallet.id),
         isPocket: true,
-        isActive: wallet.is_active,
+        isActive: Boolean(accountActiveById.get(wallet.account_id) && wallet.is_active),
       }
     }),
   ]
+  const destinationExpenses = dashboardDestinations
+    .filter((destination) => destination.spent > 0)
+    .map((destination) => ({
+      name: [
+        destination.accountName,
+        destination.isPocket ? destination.name : null,
+        destination.categoryName ? `· ${destination.categoryName}` : '· Sin categoría',
+        !destination.isActive ? '· Inactiva' : null,
+      ].filter(Boolean).join(' / '),
+      value: destination.spent,
+      isActive: destination.isActive,
+      hasActivity: destination.hasActivity,
+    }))
+    .sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity)
+      || Number(b.isActive) - Number(a.isActive)
+      || b.value - a.value)
   const foreignAccountRows = foreignAccounts.map((account) => ({
     account,
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
@@ -347,6 +364,15 @@ export default async function DashboardHomePage({
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos registrados por día." data={dailyExpenses} />
           <ChartCard title="Distribución por categoría" description="Compara montos y participación en el gasto." data={categoryExpenses} variant="ranking" />
+          <ChartCard
+            title="Gastos por destino"
+            description="Sigue el recorrido: cuenta o bolsillo y su categoría. Cada gasto aparece una sola vez."
+            data={destinationExpenses}
+            variant="hierarchy"
+            itemLabel="destino"
+            itemLabelPlural="destinos"
+            dataLabel="Gastos confirmados por cuenta, bolsillo y categoría"
+          />
         </div>
       </section>
 
@@ -409,7 +435,7 @@ export default async function DashboardHomePage({
                 <BudgetMetric label={budget.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'} value={budget.rollover} />
                 <BudgetMetric label="Transferencias netas" value={budget.transferMovement} />
                 <BudgetMetric label="Rendimiento estimado" value={budget.yieldAmount} positive />
-                <div className="context-category-sources"><dt>Destinos de esta categoría</dt><dd><ul>{dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).map((destination) => <li key={destination.id}><span>{destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name}{!destination.isActive && ' · Inactivo'}</span><span>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</span></li>)}</ul></dd></div>
+                <div className="context-category-sources"><dt>Destinos de esta categoría</dt><dd><ul>{dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity) || Number(b.isActive && b.hasBudget) - Number(a.isActive && a.hasBudget) || Number(b.hasActivity) - Number(a.hasActivity)).map((destination) => <li key={destination.id}><span>{destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name}{!destination.isActive && ' · Inactivo'}</span><span>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</span></li>)}</ul></dd></div>
               </BudgetCard>
             ))}
           </div>

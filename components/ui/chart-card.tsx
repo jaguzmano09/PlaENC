@@ -7,10 +7,13 @@ type ChartCardProps = {
   title: string
   description: string
   data: ChartPoint[]
-  variant?: 'bars' | 'donut' | 'ranking'
+  variant?: 'bars' | 'donut' | 'ranking' | 'hierarchy'
+  itemLabel?: string
+  itemLabelPlural?: string
+  dataLabel?: string
 }
 
-const categoryColors = ['#286344', '#a6682e', '#52776d', '#9a5847', '#59657d', '#81945d', '#9a6d7a', '#53645b']
+const categoryColors = ['var(--origin-pine)', 'var(--origin-roast)', '#52776d', '#9a5847', '#59657d', '#81945d', '#9a6d7a', '#53645b']
 
 function formatCOP(value: number) {
   return value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
@@ -20,10 +23,13 @@ function formatCompact(value: number) {
   return new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 }
 
-export default function ChartCard({ title, description, data, variant = 'bars' }: ChartCardProps) {
+export default function ChartCard({ title, description, data, variant = 'bars', itemLabel, itemLabelPlural, dataLabel }: ChartCardProps) {
   const total = data.reduce((sum, item) => sum + item.value, 0)
   const isDonut = variant === 'donut'
-  const isRanking = variant === 'ranking'
+  const isHierarchy = variant === 'hierarchy'
+  const isRanking = variant === 'ranking' || isHierarchy
+  const singularLabel = itemLabel ?? (isDonut || isRanking ? 'categoría' : 'día')
+  const pluralLabel = itemLabelPlural ?? (isDonut || isRanking ? 'categorías' : 'días')
   const sparseDays = !isDonut && !isRanking && data.length <= 3
   const maximum = Math.max(...data.map((item) => item.value), 0)
   const rankingRow = (item: ChartPoint, index: number) => (
@@ -34,21 +40,21 @@ export default function ChartCard({ title, description, data, variant = 'bars' }
   )
 
   return (
-    <article className={`context-chart ${isRanking ? 'context-chart--ranking' : ''}`}>
+    <article className={`context-chart ${variant === 'ranking' ? 'context-chart--ranking' : ''} ${isHierarchy ? 'context-chart--hierarchy' : ''}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-ledger-text">{title}</h3>
           <p className="mt-1 text-sm text-ledger-muted">{description}</p>
         </div>
-        {data.length > 0 && <span className="shrink-0 rounded-full bg-ledger-paper px-3 py-1 text-xs font-medium tabular-nums text-ledger-text">{data.length} {isDonut || isRanking ? (data.length === 1 ? 'categoría' : 'categorías') : (data.length === 1 ? 'día' : 'días')}</span>}
+        {data.length > 0 && <span className="shrink-0 rounded-full bg-ledger-paper px-3 py-1 text-xs font-medium tabular-nums text-ledger-text">{data.length} {data.length === 1 ? singularLabel : pluralLabel}</span>}
       </div>
       {data.length === 0 ? (
         <p className="context-chart__empty">No hay gastos confirmados en este período. Los gráficos aparecerán cuando registres tu primer gasto.</p>
       ) : isRanking ? (
         <>
-          <ol className="context-ranking" aria-label="Gastos confirmados por categoría">{data.slice(0, 6).map(rankingRow)}</ol>
-          {data.length > 6 && <details className="context-chart__data"><summary>Ver las {data.length - 6} categorías restantes</summary><ol className="context-ranking" start={7}>{data.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
-          <p className="context-helper mt-4">Total en estas categorías: <strong>{formatCOP(total)}</strong></p>
+          <ol className="context-ranking" aria-label={dataLabel ?? 'Gastos confirmados por categoría'}>{data.slice(0, 6).map(rankingRow)}</ol>
+          {data.length > 6 && <details className="context-chart__data"><summary>{dataLabel ? `Ver los ${data.length - 6} ${pluralLabel} restantes` : `Ver las ${data.length - 6} categorías restantes`}</summary><ol className="context-ranking" start={7}>{data.slice(6).map((item, index) => rankingRow(item, index + 6))}</ol></details>}
+          <p className="context-helper mt-4">Total en {dataLabel ? 'estos destinos' : 'estas categorías'}: <strong>{formatCOP(total)}</strong></p>
         </>
       ) : isDonut ? (
         <>
