@@ -21,6 +21,7 @@ Status: first visual-system pass implemented on 2026-12-06. The dashboard keeps 
 - Keep figures and forms on plain, high-contrast surfaces. Roast/harvest accents are decorative; status colors retain their existing meaning.
 - Make user-triggered motion explain a state change: reflect reversible checklist changes immediately, announce calculated totals, expose pending state for server actions, and show recovery text when a save fails. Keep transitions brief and respect reduced-motion preferences.
 - In review queues, show the original transaction amount and account currency before expansion; group location selection before its dependent category control, and translate internal source codes into user-facing Spanish.
+- In shopping lists, expose each list's live cart total and marked-item count before expansion; keep the detailed total available while shopping, and express supporting price breakdowns as a single ledger row rather than nested metric cards.
 - At narrow widths, stack actions and context, preserve readable long amounts/names, and avoid horizontal overflow. Keep financial formulas, labels, routes, and actions unchanged during visual work unless separately approved.
 
 ## Verification boundary

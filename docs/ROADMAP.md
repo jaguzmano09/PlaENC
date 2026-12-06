@@ -218,6 +218,8 @@ Transaction editing hierarchy — 2026-12-06: aligned editing with the manual-en
 
 Review queue hierarchy — 2026-12-06: pending movement summaries now show the original amount in the source account currency, translate internal source codes into Spanish, and order account/pocket selection before the dependent category control. Financial review rules and server actions are unchanged. Authenticated visual review remains pending; P5.4 stays open for duplicate-decision impact and end-to-end review.
 
+Shopping-list hierarchy — 2026-12-06: list rows now expose the live cart total and marked-item progress before expansion, while the detailed total remains visible during shopping. Replaced nested metric tiles with a flat price breakdown and removed decorative elevation from the sticky total. Price memory, purchase drafts, completion rules, and calculations remain unchanged. P5.7 remains open pending authenticated responsive review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

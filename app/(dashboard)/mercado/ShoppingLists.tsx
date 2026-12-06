@@ -185,18 +185,31 @@ export function ShoppingLists({
 
         return (
           <section key={list.id} className="surface-card overflow-hidden">
-            <div className="flex items-center gap-2 p-4">
+            <div className="flex items-center gap-3 p-4 sm:p-5">
               <input type="checkbox" checked={selectedForPurchase.has(list.id)} onChange={() => setSelectedForPurchase((current) => { const next = new Set(current); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next })} aria-label={`Incluir ${list.name} en compra consolidada`} />
-              <button type="button" onClick={() => setOpen(isOpen ? null : list.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center justify-between text-left">
-                <span><span className="font-serif text-xl">{list.name}</span><span className="ml-3 text-xs text-ledger-muted">{store ?? 'Sin tienda'} · {list.status}</span></span>
-                <span className="text-ledger-muted" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+              <button type="button" onClick={() => setOpen(isOpen ? null : list.id)} aria-expanded={isOpen} className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/40">
+                <span className="min-w-0">
+                  <span className="block truncate font-serif text-xl text-ledger-text">{list.name}</span>
+                  <span className="mt-1 block text-xs text-ledger-muted">{store ?? 'Sin tienda'} · {list.status === 'activa' ? 'Activa' : 'Completada'}</span>
+                </span>
+                <span className="row-span-2 text-right">
+                  <span className="block font-semibold tabular-nums text-ledger-text">{money(realTotal + estimateForUnpriced)}</span>
+                  <span className="mt-1 block text-xs text-ledger-muted">{checked.length} de {list.shopping_list_items.length} en carrito</span>
+                </span>
+                <span className="col-span-full h-1 overflow-hidden rounded-full bg-ledger-line" role="progressbar" aria-label={`Artículos marcados en ${list.name}`} aria-valuemin={0} aria-valuemax={Math.max(list.shopping_list_items.length, 1)} aria-valuenow={checked.length}>
+                  <span className="block h-full rounded-full bg-ledger-green" style={{ width: `${list.shopping_list_items.length ? (checked.length / list.shopping_list_items.length) * 100 : 0}%` }} />
+                </span>
               </button>
+              <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-ledger-muted" viewBox="0 0 16 16" fill="none">
+                <path d="M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                {!isOpen && <path d="M8 3v10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />}
+              </svg>
             </div>
             {isOpen && (
               <div className="space-y-6 border-t border-black/10 bg-white/40 p-4 sm:p-6">
-                <div className="sticky top-2 z-10 rounded-xl border border-ledger-green/20 bg-white px-4 py-3 shadow-sm" aria-live="polite">
+                <div className="sticky top-2 z-10 -mx-4 -mt-4 border-b border-ledger-line bg-ledger-paper px-4 py-3 sm:-mx-6 sm:-mt-6 sm:px-6" aria-live="polite">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><p className="text-xs font-medium text-ledger-muted">En el carrito · {checked.length} de {list.shopping_list_items.length} artículos</p><p className="text-2xl font-semibold tabular-nums text-ledger-green">{money(realTotal + estimateForUnpriced)}</p></div>
+                    <div><p className="text-xs font-medium text-ledger-muted">Total en el carrito · {checked.length} de {list.shopping_list_items.length} artículos</p><p className="text-2xl font-semibold tabular-nums text-ledger-green">{money(realTotal + estimateForUnpriced)}</p></div>
                     <div className="text-sm text-ledger-muted">Falta por marcar: <strong className="font-semibold text-ledger-text">{money(remainingEstimate)}</strong>{unpricedRemaining > 0 && <span className="block text-xs">{unpricedRemaining} {unpricedRemaining === 1 ? 'artículo sin estimación' : 'artículos sin estimación'}</span>}</div>
                   </div>
                   {(estimateForUnpriced > 0 || unpricedChecked > 0 || Object.keys(priceOverrides).length > 0 || Object.keys(estimateOverrides).length > 0) && <p className="mt-1 text-xs text-ledger-muted">Incluye precios estimados cuando falta el real. Los precios editados aquí se reflejan al instante; guarda el artículo para conservarlos.{unpricedChecked > 0 ? ` ${unpricedChecked} artículos marcados aún no tienen precio.` : ''}</p>}
@@ -222,19 +235,10 @@ export function ShoppingLists({
                     <PendingSubmitButton pendingLabel="Eliminando..." className="btn-link btn-sm text-red-700">Eliminar lista</PendingSubmitButton>
                   </form>
                 </div> : <p className="rounded-xl border border-black/5 bg-ledger-paper/60 p-4 text-sm text-ledger-muted">Esta lista está completada y su historial está protegido. Para cambiarla, primero debes reabrirla.</p>}
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-black/5 bg-ledger-paper/60 p-3 text-center">
-                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Estimado</p>
-                    <strong className="mt-1 block text-lg">{money(estimated)}</strong>
-                  </div>
-                  <div className="rounded-xl border border-ledger-green/10 bg-ledger-green/5 p-3 text-center">
-                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Precio real marcado</p>
-                    <strong className="mt-1 block text-lg">{money(realTotal)}</strong>
-                  </div>
-                  <div className="rounded-xl border border-black/5 bg-ledger-paper/60 p-3 text-center">
-                    <p className="text-xs uppercase tracking-wide text-ledger-muted">Estimado marcado</p>
-                    <strong className="mt-1 block text-lg">{money(estimateForUnpriced)}</strong>
-                  </div>
+                <div className="grid grid-cols-3 divide-x divide-ledger-line border-y border-ledger-line py-3 text-center">
+                  <div className="px-2"><p className="text-xs text-ledger-muted">Estimado total</p><strong className="mt-1 block text-sm tabular-nums text-ledger-text sm:text-base">{money(estimated)}</strong></div>
+                  <div className="px-2"><p className="text-xs text-ledger-muted">Precio real marcado</p><strong className="mt-1 block text-sm tabular-nums text-ledger-text sm:text-base">{money(realTotal)}</strong></div>
+                  <div className="px-2"><p className="text-xs text-ledger-muted">Estimado marcado</p><strong className="mt-1 block text-sm tabular-nums text-ledger-text sm:text-base">{money(estimateForUnpriced)}</strong></div>
                 </div>
                 <div className="space-y-2">
                   {[...list.shopping_list_items].sort((a, b) => a.position - b.position).map((item) => {
