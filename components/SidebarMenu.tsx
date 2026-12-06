@@ -63,7 +63,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
   }, [open, closeMenu])
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-ledger-line bg-ledger-paper/95 shadow-[0_4px_20px_rgba(20,37,29,0.06)] backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-ledger-line bg-ledger-paper">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-ledger-green">
         Saltar al contenido
       </a>
@@ -74,20 +74,19 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
           aria-label="Abrir menú"
           aria-expanded={open}
           aria-controls="primary-navigation-drawer"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] bg-white p-2.5 text-ledger-text shadow-sm transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30 lg:hidden"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-ledger-line bg-white p-2.5 text-ledger-text transition hover:border-ledger-green/40 hover:bg-ledger-green/5 focus:outline-none focus:ring-2 focus:ring-ledger-green/30 lg:hidden"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M3 5h12M3 9h12M3 13h12" strokeLinecap="round" />
           </svg>
         </button>
         <span className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2">
-          <Logo className="h-10 w-10 shrink-0 drop-shadow-sm" />
+          <Logo className="h-10 w-10 shrink-0" />
           <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ledger-text sm:text-xl">
             PlaENC
           </span>
         </span>
         <div className="ml-auto hidden items-center gap-2 sm:flex">
-          <span className="h-2 w-2 rounded-full bg-ledger-green shadow-[0_0_0_4px_rgba(47,111,78,0.12)]" aria-hidden="true" />
           <span className="text-xs font-semibold text-ledger-muted">Espacio personal</span>
         </div>
       </div>

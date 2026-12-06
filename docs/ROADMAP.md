@@ -208,6 +208,8 @@ Workspace surface pass — 2026-12-06: standardized the shared `panel` treatment
 
 Manual transaction form hierarchy — 2026-12-06: grouped type/date, source/category, transfer destination, and amount/details with semantic fieldsets and shared section styling. Type is now the first decision; account/pocket and assigned category remain next, with destination fields shown only for transfers. No validation, calculations, transaction fields, or server actions changed. P5.2 remains open pending authenticated end-to-end visual review.
 
+Workspace navigation visual pass — 2026-12-06: removed decorative blur, shadow, and a green dot that could imply live connection status from the persistent header. Preserved the responsive menu, active-route state, keyboard dismissal, focus trap, focus restoration, and sign-out flow. The mobile drawer retains elevation because it overlays page content. Authenticated visual review is pending.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
