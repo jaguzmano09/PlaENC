@@ -21,15 +21,13 @@ const steps = [
 export default function HomePage() {
   return (
     <>
-      <section className="relative overflow-hidden border-b border-ledger-line bg-ledger-paper">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_.9fr] lg:gap-16 lg:px-8 lg:py-28">
+      <section className="public-coffee-hero relative overflow-hidden border-b border-ledger-line bg-ledger-paper">
+        <div className="coffee-page-watermark" aria-hidden="true"><CoffeeLandscapeArt /></div>
+        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_.9fr] lg:gap-16 lg:px-8 lg:py-28">
           <div>
             <h1 className="max-w-2xl font-serif text-5xl leading-[1.02] tracking-tight text-ledger-text sm:text-6xl lg:text-[4.4rem]">
               Cada movimiento tiene un lugar. Ahora también tiene contexto.
             </h1>
-            <div className="coffee-origin-art coffee-origin-art--home-mobile mt-5 lg:hidden" aria-hidden="true">
-              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
-            </div>
             <p className="mt-6 max-w-xl text-lg leading-8 text-ledger-muted">
               Registra ingresos, gastos y transferencias. Organiza tu dinero entre cuentas, bolsillos y categorías para entender qué pasó y dónde quedó.
             </p>
@@ -41,9 +39,6 @@ export default function HomePage() {
           </div>
 
           <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
-            <div className="coffee-origin-art coffee-origin-art--public mb-5 hidden lg:block" aria-hidden="true">
-              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
-            </div>
             <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-[0_16px_48px_rgba(20,37,29,0.12)] sm:p-7">
               <div className="flex items-center justify-between border-b border-ledger-line pb-5">
                 <div><p className="text-sm font-semibold text-ledger-text">Un ejemplo de tu mes</p><p className="mt-1 text-xs text-ledger-muted">Datos ilustrativos · COP</p></div>

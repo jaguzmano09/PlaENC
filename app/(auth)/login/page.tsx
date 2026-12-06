@@ -194,12 +194,10 @@ export default function LoginPage() {
 
   return (
     <div>
-      <section className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(23rem,.75fr)] lg:gap-16">
+      <section className="access-coffee-hero relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
+        <div className="coffee-page-watermark" aria-hidden="true"><CoffeeLandscapeArt variant="finca" /></div>
+        <div className="relative z-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(23rem,.75fr)] lg:gap-16">
           <div className="relative z-10 order-2 max-w-2xl pt-2 lg:order-1">
-            <div className="coffee-origin-art coffee-origin-art--access mb-7" aria-hidden="true">
-              <CoffeeLandscapeArt variant="finca" className="coffee-origin-art__landscape" />
-            </div>
             <h1 className="font-serif text-5xl leading-[0.92] tracking-tight text-ledger-text sm:text-6xl lg:text-7xl">
               Entiende tu dinero.<br />
               <span className="text-ledger-green">Decide con tranquilidad.</span>
@@ -217,9 +215,6 @@ export default function LoginPage() {
           </div>
 
           <section id="acceso" aria-labelledby="access-title" className="relative z-10 order-1 scroll-mt-6 rounded-2xl bg-white p-6 shadow-[0_16px_48px_rgba(20,37,29,0.1)] sm:p-8 lg:order-2">
-            <div className="coffee-origin-art coffee-origin-art--mobile-access mb-5 lg:hidden" aria-hidden="true">
-              <CoffeeLandscapeArt variant="finca" className="coffee-origin-art__landscape" />
-            </div>
             <div className="flex rounded-xl bg-ledger-paper p-1" role="tablist" aria-label="Acceso a la plataforma">
               <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => selectMode('login')} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30 ${mode === 'login' ? 'bg-white text-ledger-green shadow-sm' : 'text-ledger-muted hover:text-ledger-text'}`}>Iniciar sesión</button>
               <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => selectMode('signup')} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30 ${mode === 'signup' ? 'bg-white text-ledger-green shadow-sm' : 'text-ledger-muted hover:text-ledger-text'}`}>Crear cuenta</button>
