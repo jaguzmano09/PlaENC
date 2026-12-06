@@ -27,6 +27,8 @@ https://github.com/jaguzmano09/PlaENC
 
 ---
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ## Project status and community
 
 PlaENC is actively developed in public, with an initial focus on Colombian personal finance (COP, Spanish-language UI, America/Bogota). Its community goal is to make privacy-conscious financial workflows easier to understand, improve and eventually reuse. External adoption and downstream dependency have not yet been established. See the [open-source readiness plan](docs/OPEN_SOURCE_READINESS.md) for release gates and evidence requirements.
@@ -885,7 +887,7 @@ The application should remain modular enough to evolve from a personal tool into
 
 ## 🤝 Contributing
 
-Start with the [contribution guide](docs/CONTRIBUTING.md), [public roadmap](docs/ROADMAP.md), and [security threat model](docs/SECURITY_THREAT_MODEL.md). Use synthetic data only. Report non-sensitive bugs through [GitHub Issues](https://github.com/jaguzmano09/PlaENC/issues); follow the [security reporting policy](SECURITY.md) for vulnerabilities. Licensing remains pending, so do not assume redistribution rights.
+Start with the [contribution guide](docs/CONTRIBUTING.md), [public roadmap](docs/ROADMAP.md), and [security threat model](docs/SECURITY_THREAT_MODEL.md). Use synthetic data only. Report non-sensitive bugs through [GitHub Issues](https://github.com/jaguzmano09/PlaENC/issues); follow the [security reporting policy](SECURITY.md) for vulnerabilities. Original PlaENC software is MIT-licensed; third-party materials retain their own terms.
 
 This project is currently developed primarily as a personal finance application.
 
@@ -946,9 +948,7 @@ Before deploying your own instance:
 
 ## 📄 License
 
-A license has not yet been specified for this repository.
-
-Until a license is added, the default copyright rules apply and others should not assume that the code can be freely redistributed or reused.
+Original PlaENC software and associated documentation are licensed under the [MIT License](LICENSE). Third-party dependencies, imported skills, fonts, brand assets and media are not relicensed; see [scope and third-party notices](THIRD_PARTY_NOTICES.md). Redistribution clearance for unverified materials remains pending.
 
 ---
 
