@@ -222,6 +222,8 @@ Shopping-list hierarchy — 2026-12-06: list rows now expose the live cart total
 
 Public homepage first-impression pass — 2026-12-06: removed a redundant eyebrow and a decorative green dot that could be read as a real status. Simplified the illustrative account/pocket/category example to one deliberate elevated surface. Product copy, synthetic values, and navigation are unchanged. P5.8 remains open for public mobile, accessibility, and full first-use review.
 
+Authentication and public-shell pass — 2026-12-06: aligned the access form with the homepage's single-elevation surface; removed redundant section eyebrows; replaced repeated trust cards with a compact, accessible statement list; and made the shared public header opaque. Auth modes, copy claims, CAPTCHA, callback destinations, and submission behavior are unchanged. P5.8 remains open pending browser review of each auth state and viewport.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

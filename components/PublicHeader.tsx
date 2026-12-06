@@ -2,7 +2,7 @@ import { Logo } from '@/components/Logo'
 
 export function PublicHeader() {
   return (
-    <header className="border-b border-ledger-line/80 bg-white/85 backdrop-blur">
+    <header className="border-b border-ledger-line/80 bg-white">
       <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="/inicio" className="inline-flex items-center gap-2 rounded-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-ledger-green/20">
           <Logo className="h-9 w-9" />

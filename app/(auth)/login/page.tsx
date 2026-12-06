@@ -216,7 +216,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <section id="acceso" aria-labelledby="access-title" className="relative z-10 scroll-mt-6 rounded-[1.75rem] border border-ledger-line bg-white/95 p-6 shadow-[0_20px_50px_rgba(20,37,29,0.11)] sm:p-8">
+          <section id="acceso" aria-labelledby="access-title" className="relative z-10 scroll-mt-6 rounded-2xl bg-white p-6 shadow-[0_16px_48px_rgba(20,37,29,0.1)] sm:p-8">
             <div className="flex rounded-xl bg-ledger-paper p-1" role="tablist" aria-label="Acceso a la plataforma">
               <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => selectMode('login')} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30 ${mode === 'login' ? 'bg-white text-ledger-green shadow-sm' : 'text-ledger-muted hover:text-ledger-text'}`}>Iniciar sesión</button>
               <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => selectMode('signup')} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/30 ${mode === 'signup' ? 'bg-white text-ledger-green shadow-sm' : 'text-ledger-muted hover:text-ledger-text'}`}>Crear cuenta</button>
@@ -239,7 +239,7 @@ export default function LoginPage() {
                 <label className="block text-sm font-medium text-ledger-text">Confirmar contraseña
                   <input className="input mt-2 min-h-12 w-full px-4" type="password" autoComplete="new-password" minLength={8} required value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
                 </label>
-                <label className="flex items-start gap-3 rounded-xl border border-ledger-line bg-ledger-paper/60 p-3 text-sm leading-5 text-ledger-muted">
+                <label className="flex items-start gap-3 rounded-xl bg-ledger-paper/60 p-3 text-sm leading-5 text-ledger-muted">
                   <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-ledger-line text-ledger-green focus:ring-ledger-green" required />
                   <span>He leído y acepto los <a className="font-medium text-ledger-green underline underline-offset-2" href="/terminos" target="_blank">Términos de uso</a> y la <a className="font-medium text-ledger-green underline underline-offset-2" href="/privacidad" target="_blank">Política de privacidad</a>.</span>
                 </label>
@@ -258,7 +258,7 @@ export default function LoginPage() {
 
       <section id="como-funciona" className="relative z-10 border-y border-ledger-line/80 bg-white/70 py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl"><p className="eyebrow">Cómo funciona</p><h2 className="mt-3 font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Control para lo cotidiano, contexto para decidir.</h2><p className="mt-3 leading-7 text-ledger-muted">La plataforma reúne las tareas financieras que se repiten cada mes sin convertirlas en un tablero difícil de entender.</p></div>
+          <div className="max-w-2xl"><h2 className="font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Control para lo cotidiano, contexto para decidir.</h2><p className="mt-3 leading-7 text-ledger-muted">La plataforma reúne las tareas financieras que se repiten cada mes sin convertirlas en un tablero difícil de entender.</p></div>
           <div className="mt-9 grid gap-4 md:grid-cols-3">
             <Feature number="01" title="Configura tu espacio" description="Crea cuentas, categorías y presupuestos que reflejen tu forma real de manejar el dinero." />
             <Feature number="02" title="Registra y revisa" description="Añade movimientos manualmente o usa herramientas asistidas. Las automatizaciones esperan tu revisión." />
@@ -269,18 +269,18 @@ export default function LoginPage() {
 
       <section className="relative z-10 mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
-          <div><p className="eyebrow">Diseñada para darte control</p><h2 className="mt-3 font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Tus decisiones siguen siendo tuyas.</h2><p className="mt-4 leading-7 text-ledger-muted">La plataforma está diseñada para que un dato automático no modifique tus finanzas sin tu confirmación. El correo y la captura por foto son opcionales y se habilitan progresivamente mientras comprobamos que funcionen con fiabilidad.</p><a href="/seguridad" className="btn btn-secondary mt-6">Conocer nuestras prácticas</a></div>
+          <div><h2 className="font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Tus decisiones siguen siendo tuyas.</h2><p className="mt-4 leading-7 text-ledger-muted">La plataforma está diseñada para que un dato automático no modifique tus finanzas sin tu confirmación. El correo y la captura por foto son opcionales y se habilitan progresivamente mientras comprobamos que funcionen con fiabilidad.</p><a href="/seguridad" className="btn btn-secondary mt-6">Conocer nuestras prácticas</a></div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TrustCard title="Revisión antes de impacto" description="Solo los movimientos confirmados afectan tus cálculos financieros." />
-            <TrustCard title="Integraciones opcionales" description="Tú decides cuándo usar correo o captura inteligente." />
-            <TrustCard title="Privacidad visible" description="Consulta cómo se usa tu información antes de crear una cuenta." />
-            <TrustCard title="Producto en evolución" description="Tu feedback ayuda a mejorar las integraciones con criterio y responsabilidad." />
+            <TrustPoint title="Revisión antes de impacto" description="Solo los movimientos confirmados afectan tus cálculos financieros." />
+            <TrustPoint title="Integraciones opcionales" description="Tú decides cuándo usar correo o captura inteligente." />
+            <TrustPoint title="Privacidad visible" description="Consulta cómo se usa tu información antes de crear una cuenta." />
+            <TrustPoint title="Producto en evolución" description="Tu feedback ayuda a mejorar las integraciones con criterio y responsabilidad." />
           </div>
         </div>
       </section>
 
       <section className="relative z-10 bg-ledger-green px-4 py-14 text-white sm:px-6 sm:py-16 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Nuestro propósito</p><h2 className="mt-3 font-serif text-3xl leading-tight sm:text-4xl">Hacer que el control financiero personal sea más claro, humano y práctico.</h2><p className="mt-4 text-sm leading-6 text-white/75">PlaENC es un proyecto independiente creado para transformar movimientos cotidianos en información útil para quien los registra.</p></div>
+        <div className="mx-auto max-w-3xl text-center"><h2 className="font-serif text-3xl leading-tight sm:text-4xl">Hacer que el control financiero personal sea más claro, humano y práctico.</h2><p className="mt-4 text-sm leading-6 text-white/75">PlaENC es un proyecto independiente creado para transformar movimientos cotidianos en información útil para quien los registra.</p></div>
       </section>
     </div>
   )
@@ -305,6 +305,9 @@ function Feature({ number, title, description }: { number: string; title: string
   return <article className="surface-card p-5"><p className="text-xs font-semibold tracking-[0.16em] text-ledger-green">{number}</p><h3 className="mt-4 font-serif text-2xl text-ledger-text">{title}</h3><p className="mt-2 text-sm leading-6 text-ledger-muted">{description}</p></article>
 }
 
-function TrustCard({ title, description }: { title: string; description: string }) {
-  return <article className="rounded-2xl border border-ledger-line bg-white/90 p-5 shadow-[0_10px_28px_rgba(20,37,29,0.055)]"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ledger-green/10 text-ledger-green" aria-hidden="true">✓</span><h3 className="mt-4 font-semibold text-ledger-text">{title}</h3><p className="mt-2 text-sm leading-6 text-ledger-muted">{description}</p></article>
+function TrustPoint({ title, description }: { title: string; description: string }) {
+  return <article className="flex gap-3 border-t border-ledger-line py-4">
+    <svg aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-ledger-green" viewBox="0 0 20 20" fill="none"><path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    <div><h3 className="font-semibold text-ledger-text">{title}</h3><p className="mt-1 text-sm leading-6 text-ledger-muted">{description}</p></div>
+  </article>
 }
