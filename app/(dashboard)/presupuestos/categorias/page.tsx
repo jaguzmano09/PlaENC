@@ -67,13 +67,12 @@ export default async function PresupuestoCategoriasPage({
         </div>
       </div>
 
-      <div className="mt-7 grid gap-5 lg:grid-cols-2">
+      <div className="mt-7 grid gap-4 lg:grid-cols-2">
         {visibleEntries.map(({ category, currency, allocation }) => {
           const budget = budgetByCategory.get(category.id)
           const assigned = allocation?.assigned ?? 0
           const rollover = allocation?.rollover ?? 0
           const totalBudget = allocation?.budget ?? 0
-          const movement = (allocation?.savingsNet ?? 0) + (allocation?.transferMovement ?? 0) + (allocation?.yieldAmount ?? 0)
           const spent = allocation?.spent ?? 0
           const remaining = allocation?.available ?? 0
           const threshold = budget?.alert_threshold_percent ? Number(budget.alert_threshold_percent) : undefined
@@ -86,33 +85,39 @@ export default async function PresupuestoCategoriasPage({
             <div key={`${category.id}:${currency}`} className="surface-card overflow-hidden">
               <div className="flex items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 p-5">
                 <div>
-                  <p className="text-base font-semibold text-ledger-text">{category.name} <span className="text-xs font-medium text-ledger-muted">· {currency}</span>{!category.is_active && <span className="ml-2 text-xs font-normal text-ledger-muted">Archivada</span>}</p>
+                  <h2 className="text-base font-semibold text-ledger-text">{category.name} <span className="text-xs font-medium text-ledger-muted">· {currency}</span>{!category.is_active && <span className="ml-2 text-xs font-normal text-ledger-muted">Archivada</span>}</h2>
                   <p className="mt-1 text-xs text-ledger-muted">{allocation?.locations ? `${allocation.locations} cuenta(s) o bolsillo(s) · ${usagePercent.toFixed(0)}% utilizado` : 'Sin cuenta o bolsillo asociado'}</p>
                 </div>
                 <div className="text-right">
-                  <p className={`text-lg font-semibold ${remaining >= 0 ? 'text-ledger-green' : 'text-red-700'}`}>{formatMoney(remaining, currency)}</p>
-                  <p className="text-[11px] text-ledger-muted">disponible</p>
+                  <p className="text-[11px] font-medium text-ledger-muted">Disponible</p>
+                  <p className={`mt-0.5 text-lg font-semibold tabular-nums ${remaining >= 0 ? 'text-ledger-green' : 'text-red-700'}`}>{formatMoney(remaining, currency)}</p>
                 </div>
               </div>
               <div className="p-5">
-                <p className="text-xs leading-5 text-ledger-muted">Ahorro neto, transferencias y rendimiento estimado: <strong className="font-semibold text-ledger-text">{formatMoney(movement, currency)}</strong></p>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-ledger-line/60" role="progressbar" aria-label={`Uso del presupuesto de ${category.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
                   <div
                     className={`h-full rounded-full ${isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-500' : 'bg-ledger-green'}`}
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <dl className="mt-5 grid gap-x-6 sm:grid-cols-2">
+                <dl className="mt-4 grid gap-x-5 sm:grid-cols-3">
                   <Metric label="Asignado este mes" value={assigned} currency={currency} />
                   <Metric label={rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'} value={rollover} negative={rollover < 0} currency={currency} />
                   <Metric label="Gastos confirmados" value={spent} currency={currency} />
-                  <Metric label="Ahorro neto" value={allocation?.savingsNet ?? 0} currency={currency} />
-                  <Metric label="Transferencias netas" value={allocation?.transferMovement ?? 0} currency={currency} />
-                  <Metric label="Rendimiento estimado" value={allocation?.yieldAmount ?? 0} positive currency={currency} />
                 </dl>
               {isOverBudget && <p className="mt-2 text-xs text-red-700">Superaste el presupuesto de esta categoría.</p>}
               {isOverThreshold && <p className="mt-2 text-xs text-amber-700">Cruzaste el umbral de alerta ({threshold}%).</p>}
               {totalBudget === 0 && <p className="mt-2 text-xs text-ledger-muted">Sin presupuesto ni sobrante para esta categoría este mes.</p>}
+
+              <details className="mt-3 border-t border-ledger-line/70 pt-3">
+                <summary className="cursor-pointer text-xs font-medium text-ledger-text underline decoration-ledger-line underline-offset-4">Ver movimientos del disponible</summary>
+                <p className="mt-2 text-xs leading-5 text-ledger-muted">El disponible refleja el presupuesto y el sobrante anterior, los movimientos de ahorro y transferencias, el rendimiento estimado y los gastos confirmados.</p>
+                <dl className="mt-2 grid gap-x-5 sm:grid-cols-3">
+                  <Metric label="Ahorro neto" value={allocation?.savingsNet ?? 0} currency={currency} />
+                  <Metric label="Transferencias netas" value={allocation?.transferMovement ?? 0} currency={currency} />
+                  <Metric label="Rendimiento estimado" value={allocation?.yieldAmount ?? 0} positive currency={currency} />
+                </dl>
+              </details>
 
               <form action={updateCategoryBudgetThreshold} className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-black/5 pt-4">
                 <input type="hidden" name="category_id" value={category.id} />
@@ -143,10 +148,8 @@ function SummaryCard({ label, value, detail }: { label: string; value: string; d
 }
 
 function Metric({ label, value, positive = false, negative = false, currency }: { label: string; value: number; positive?: boolean; negative?: boolean; currency: string }) {
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 border-t border-ledger-line/70 py-2.5 text-xs">
-      <dt className="text-ledger-muted">{label}</dt>
-      <dd className={`shrink-0 text-right font-medium tabular-nums ${positive ? 'text-ledger-green' : negative ? 'text-red-700' : 'text-ledger-text'}`}>{formatMoney(value, currency)}</dd>
-    </div>
-  )
+  return <div className="min-w-0 border-t border-ledger-line/70 py-2.5 text-xs">
+    <dt className="text-ledger-muted">{label}</dt>
+    <dd className={`mt-1 break-words font-semibold tabular-nums ${positive ? 'text-ledger-green' : negative ? 'text-red-700' : 'text-ledger-text'}`}>{formatMoney(value, currency)}</dd>
+  </div>
 }

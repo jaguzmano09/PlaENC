@@ -230,6 +230,8 @@ Operations surfaces pass — 2026-12-06: Gmail connection, authorized senders, c
 
 Transaction history scope — 2026-12-06: replaced the silent 300-row cap with 50-row server pagination, stable ordering, exact filtered count/range, preserved filters, and out-of-range page recovery. Removed the duplicate empty-state row and associated each filter label with its control. The owner-scoped query and financial values remain unchanged. P5.5 remains open for authenticated route and long-history verification.
 
+Category budget hierarchy — 2026-12-06: aligned each category's first read around the available amount, monthly assignment, rollover, and confirmed spending. Savings, net transfers, and estimated yield remain accessible under a labeled disclosure with explanatory context. No calculation or data access changed. P5.5 remains open for authenticated responsive review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
