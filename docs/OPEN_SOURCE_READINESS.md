@@ -1,11 +1,12 @@
 # Open-source readiness and community roadmap
 
-Status: preparation, 2026-12-06. Public source visibility does not grant an open-source license. No external adoption, downstream dependency or program eligibility is claimed.
+Status: preparation, 2026-12-06. MIT is approved for original PlaENC software and associated documentation; third-party rights remain separate. No external adoption, downstream dependency or program eligibility is claimed.
 
 ## Release gates
 
-- [ ] Owner selects an OSI-approved license after reviewing rights to source, third-party assets, fonts and bundled material. MIT is a proposed permissive option, not an approved license.
-- [ ] Add the approved license and update README and package metadata consistently; preserve third-party notices.
+- [x] Owner selects MIT for original PlaENC software (2026-12-06).
+- [ ] Complete individual third-party and contributor rights clearance; see [notices](../THIRD_PARTY_NOTICES.md).
+- [x] Add MIT license and update README and package metadata; preserve third-party notices.
 - [ ] Prepare a sanitized database baseline and documented isolated installation with synthetic seed data. Do not replay historical personal repair migrations or use production credentials.
 - [ ] Verify clean installation, Auth, actual RLS policies, cross-user references, financial invariants and concurrency.
 - [ ] Review public documentation and history for secrets or personal data; coordinate any remediation without rewriting history unilaterally.
