@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
+import { PendingSubmitButton } from '@/components/ui/PendingSubmitButton'
 import { createShoppingList, createStore, deleteStore, updateStore } from '@/lib/actions/shopping-lists'
 import { PriceMemory } from './PriceMemory'
 import { ShoppingLists } from './ShoppingLists'
@@ -91,7 +92,7 @@ export default async function MercadoPage({
               {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
             </select>
           </label>
-          <button className="btn btn-primary w-full sm:w-auto" type="submit">Crear lista</button>
+          <PendingSubmitButton pendingLabel="Creando..." className="btn btn-primary w-full sm:w-auto">Crear lista</PendingSubmitButton>
         </form>
       </section>
 
@@ -113,7 +114,7 @@ export default async function MercadoPage({
             Nombre de la tienda
             <input name="name" placeholder="Ej. Éxito" required maxLength={80} className="input mt-1 w-full" />
           </label>
-          <button className="btn btn-primary w-full sm:w-auto sm:self-end" type="submit">Agregar tienda</button>
+          <PendingSubmitButton pendingLabel="Agregando..." className="btn btn-primary w-full sm:w-auto sm:self-end">Agregar tienda</PendingSubmitButton>
         </form>
         <div className="mt-4 divide-y divide-ledger-line/80">
           {stores.map((store) => (
@@ -124,11 +125,11 @@ export default async function MercadoPage({
                   Tienda
                   <input name="name" defaultValue={store.name} required maxLength={80} className="input mt-1 w-full" />
                 </label>
-                <button className="btn btn-secondary btn-sm w-full sm:w-auto" type="submit">Guardar</button>
+                <PendingSubmitButton pendingLabel="Guardando..." className="btn btn-secondary btn-sm w-full sm:w-auto">Guardar</PendingSubmitButton>
               </form>
               <form action={deleteStore}>
                 <input type="hidden" name="id" value={store.id} />
-                <button className="btn-link btn-sm text-red-700" type="submit">Eliminar</button>
+                <PendingSubmitButton pendingLabel="Eliminando..." className="btn-link btn-sm text-red-700">Eliminar</PendingSubmitButton>
               </form>
             </div>
           ))}

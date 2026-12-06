@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
+import { PendingSubmitButton } from '@/components/ui/PendingSubmitButton'
 import {
   addShoppingListItem,
   completeShoppingList,
@@ -64,7 +65,8 @@ export function ShoppingLists({
   const [estimateOverrides, setEstimateOverrides] = useState<Record<string, number | null>>({})
   const [quantityOverrides, setQuantityOverrides] = useState<Record<string, number>>({})
   const [dirtyItems, setDirtyItems] = useState<Record<string, boolean>>({})
-  const [isPending, startTransition] = useTransition()
+  const [pendingToggleIds, setPendingToggleIds] = useState<Set<string>>(new Set())
+  const [toggleErrors, setToggleErrors] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('activa')
   const [storeFilter, setStoreFilter] = useState('todas')
@@ -83,18 +85,36 @@ export function ShoppingLists({
   }
 
   function toggleItem(item: Item) {
+    if (pendingToggleIds.has(item.id)) return
     const nextChecked = !isItemChecked(item)
     setCheckedOverrides((current) => ({ ...current, [item.id]: nextChecked }))
+    setToggleErrors((current) => {
+      const next = { ...current }
+      delete next[item.id]
+      return next
+    })
+    setPendingToggleIds((current) => new Set(current).add(item.id))
     const formData = new FormData()
     formData.set('id', item.id)
     formData.set('is_checked', String(nextChecked))
-    startTransition(() => {
-      toggleShoppingListItem(formData).then((result) => {
+    toggleShoppingListItem(formData)
+      .then((result) => {
         if (result?.error) {
           setCheckedOverrides((current) => ({ ...current, [item.id]: !nextChecked }))
+          setToggleErrors((current) => ({ ...current, [item.id]: result.error ?? 'No pudimos actualizar el artículo. Inténtalo de nuevo.' }))
         }
       })
-    })
+      .catch(() => {
+        setCheckedOverrides((current) => ({ ...current, [item.id]: !nextChecked }))
+        setToggleErrors((current) => ({ ...current, [item.id]: 'No pudimos actualizar el artículo. Revisa tu conexión e inténtalo de nuevo.' }))
+      })
+      .finally(() => {
+        setPendingToggleIds((current) => {
+          const next = new Set(current)
+          next.delete(item.id)
+          return next
+        })
+      })
   }
 
   function updateDirtyState(item: Item, form: HTMLFormElement | null) {
@@ -145,7 +165,7 @@ export function ShoppingLists({
       </div>
       {selectedForPurchase.size > 0 && (() => {
         const selectedHasUnsavedChanges = lists.some((list) => selectedForPurchase.has(list.id) && list.shopping_list_items.some((item) => dirtyItems[item.id]))
-        return <form action={createShoppingPurchaseDraft} className="surface-card mt-4 p-4"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button disabled={selectedHasUnsavedChanges || isPending} className="btn btn-primary mt-3 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Preparar compra consolidada</button></form>
+        return <form action={createShoppingPurchaseDraft} className="surface-card mt-4 p-4"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<PendingSubmitButton pendingLabel="Preparando compra..." disabled={selectedHasUnsavedChanges || pendingToggleIds.size > 0} className="btn btn-primary mt-3 w-full sm:w-auto">Preparar compra consolidada</PendingSubmitButton></form>
       })()}
       <div className="mt-4 space-y-3">
       {filteredLists.map((list) => {
@@ -195,11 +215,11 @@ export function ShoppingLists({
                         {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
                       </select>
                     </label>
-                    <button className="btn btn-secondary btn-sm" type="submit">Guardar lista</button>
+                    <PendingSubmitButton pendingLabel="Guardando..." className="btn btn-secondary btn-sm">Guardar lista</PendingSubmitButton>
                   </form>
                   <form action={deleteShoppingList} className="sm:pb-0.5">
                     <input type="hidden" name="id" value={list.id} />
-                    <button className="btn-link btn-sm text-red-700" type="submit">Eliminar lista</button>
+                    <PendingSubmitButton pendingLabel="Eliminando..." className="btn-link btn-sm text-red-700">Eliminar lista</PendingSubmitButton>
                   </form>
                 </div> : <p className="rounded-xl border border-black/5 bg-ledger-paper/60 p-4 text-sm text-ledger-muted">Esta lista está completada y su historial está protegido. Para cambiarla, primero debes reabrirla.</p>}
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -221,7 +241,7 @@ export function ShoppingLists({
                     const checkedState = isItemChecked(item)
                     const expanded = expandedItems.has(item.id)
                     if (list.status === 'completada') return (
-                      <div key={item.id} className={`rounded-xl border p-3 ${item.is_checked ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
+                      <div key={item.id} className={`rounded-xl border p-3 transition-colors duration-200 motion-reduce:transition-none ${item.is_checked ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
                         <div className="flex items-center gap-3">
                           <span aria-label={item.is_checked ? 'Artículo marcado' : 'Artículo sin marcar'} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-black/20 bg-white text-sm">{item.is_checked ? '✓' : '—'}</span>
                           <button type="button" onClick={() => setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next })} aria-expanded={expanded} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
@@ -233,11 +253,23 @@ export function ShoppingLists({
                       </div>
                     )
                     return (
-                    <form key={item.id} action={updateShoppingListItem} className={`rounded-xl border p-3 ${checkedState ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
+                    <form key={item.id} action={updateShoppingListItem} className={`rounded-xl border p-3 transition-colors duration-200 motion-reduce:transition-none ${checkedState ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
                       <input type="hidden" name="id" value={item.id} />
                       <input type="hidden" name="is_checked" value={checkedState ? 'true' : 'false'} />
                       <div className="flex items-start gap-3">
-                        <button type="button" onClick={() => toggleItem(item)} disabled={isPending} className="mt-1 h-9 w-9 shrink-0 rounded-lg border border-black/20 bg-white text-sm disabled:opacity-60" aria-label={checkedState ? 'Desmarcar artículo' : 'Marcar artículo'}>{checkedState ? '✓' : ''}</button>
+                        <button
+                          type="button"
+                          onClick={() => toggleItem(item)}
+                          disabled={pendingToggleIds.has(item.id)}
+                          aria-pressed={checkedState}
+                          aria-busy={pendingToggleIds.has(item.id) || undefined}
+                          className={`mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-sm transition-[transform,background-color,border-color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:transform-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/40 ${checkedState ? 'border-ledger-green bg-ledger-green text-white' : 'border-black/20 bg-white text-ledger-green'}`}
+                          aria-label={checkedState ? 'Desmarcar artículo' : 'Marcar artículo'}
+                        >
+                          <svg aria-hidden="true" className={`h-5 w-5 transition-[transform,opacity] duration-150 motion-reduce:transition-none ${checkedState ? 'scale-100 opacity-100' : 'scale-75 opacity-0'}`} viewBox="0 0 24 24" fill="none">
+                            <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </button>
                         <button type="button" onClick={() => setExpandedItems((current) => {
                           const next = new Set(current)
                           if (next.has(item.id)) next.delete(item.id)
@@ -248,6 +280,7 @@ export function ShoppingLists({
                           <span className="shrink-0 text-xs text-ledger-muted">{expanded ? 'Ocultar' : 'Editar'}</span>
                         </button>
                       </div>
+                      {toggleErrors[item.id] && <p role="alert" className="mt-3 text-sm text-red-700">{toggleErrors[item.id]}</p>}
                       {expanded && <div className="mt-3 border-t border-black/5 pt-3">
                         <label className="block text-xs font-medium text-ledger-muted">Artículo<input name="name" list="shopping-item-suggestions" defaultValue={item.name} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full text-base" /></label>
                         <label className="mt-3 block text-xs text-ledger-muted">Grupo libre <input name="group_name" defaultValue={item.group_name ?? ''} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} placeholder="Ej. Despensa" className="input mt-1 w-full" /></label>
@@ -258,8 +291,8 @@ export function ShoppingLists({
                         <label className="text-xs text-ledger-muted">Precio real<input name="actual_unit_price" type="number" min="0" step="0.01" placeholder="Opcional" defaultValue={item.actual_unit_price ?? ''} onChange={(event) => { setPriceOverrides((current) => ({ ...current, [item.id]: event.target.value === '' ? null : Number(event.target.value) })); updateDirtyState(item, event.currentTarget.form) }} className="input mt-1 w-full" /></label>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-black/5 pt-3">
-                          <button className="btn btn-secondary btn-sm w-full disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!dirtyItems[item.id]}>Guardar cambios</button>
-                          <button className="btn-link btn-sm w-full justify-center text-red-700" formAction={deleteShoppingListItem}>Borrar</button>
+                          <PendingSubmitButton pendingLabel="Guardando..." disabled={!dirtyItems[item.id]} className="btn btn-secondary btn-sm w-full">Guardar cambios</PendingSubmitButton>
+                          <PendingSubmitButton pendingLabel="Borrando..." formAction={deleteShoppingListItem} className="btn-link btn-sm w-full justify-center text-red-700">Borrar</PendingSubmitButton>
                         </div>
                       </div>}
                     </form>
@@ -276,7 +309,7 @@ export function ShoppingLists({
                       <label className="text-xs text-ledger-muted">Unidad<select name="unit" defaultValue="und" className="input mt-1 w-full">{units.map((unit) => <option key={unit}>{unit}</option>)}</select></label>
                     </div>
                     <label className="block text-xs text-ledger-muted">Precio estimado <span className="font-normal">(opcional)</span><input name="estimated_unit_price" type="number" min="0" step="0.01" placeholder="Ej. 4500" className="input mt-1 w-full" /></label>
-                    <button className="btn btn-primary w-full" type="submit">Agregar artículo</button>
+                    <PendingSubmitButton pendingLabel="Agregando..." className="btn btn-primary w-full">Agregar artículo</PendingSubmitButton>
                   </div>
                   {itemSuccess && itemSuccessListId === list.id && (
                     <p role="status" className="mt-3 rounded-lg border border-ledger-green/20 bg-white/70 px-3 py-2 text-sm text-ledger-green">
@@ -285,9 +318,9 @@ export function ShoppingLists({
                   )}
                 </form>}
                 <div className="grid gap-2 border-t border-black/10 pt-5 sm:flex sm:flex-wrap">
-                  {list.status === 'activa' ? <><form action={completeShoppingList}><input type="hidden" name="id" value={list.id} /><input type="hidden" name="observed_on" value={new Date().toLocaleDateString('en-CA')} /><button disabled={hasUnsavedItems || isPending} className="btn btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Completar lista</button></form>{hasUnsavedItems && <p role="status" className="self-center text-sm text-amber-800">Guarda los cambios pendientes antes de completar la lista.</p>}</> : <form action={reopenShoppingList}><input type="hidden" name="id" value={list.id} /><button className="btn btn-secondary w-full sm:w-auto">Reabrir lista</button></form>}
+                  {list.status === 'activa' ? <><form action={completeShoppingList}><input type="hidden" name="id" value={list.id} /><input type="hidden" name="observed_on" value={new Date().toLocaleDateString('en-CA')} /><PendingSubmitButton pendingLabel="Completando..." disabled={hasUnsavedItems || pendingToggleIds.size > 0} className="btn btn-primary w-full sm:w-auto">Completar lista</PendingSubmitButton></form>{hasUnsavedItems && <p role="status" className="self-center text-sm text-amber-800">Guarda los cambios pendientes antes de completar la lista.</p>}</> : <form action={reopenShoppingList}><input type="hidden" name="id" value={list.id} /><PendingSubmitButton pendingLabel="Reabriendo..." className="btn btn-secondary w-full sm:w-auto">Reabrir lista</PendingSubmitButton></form>}
                   <button type="button" onClick={() => setSelectedForPurchase((current) => new Set(current).add(list.id))} className="btn btn-secondary w-full sm:w-auto">Incluir en compra consolidada</button>
-                  <form action={duplicateShoppingList}><input type="hidden" name="id" value={list.id} /><button className="btn btn-secondary w-full sm:w-auto">Duplicar sin marcar</button></form>
+                  <form action={duplicateShoppingList}><input type="hidden" name="id" value={list.id} /><PendingSubmitButton pendingLabel="Duplicando..." className="btn btn-secondary w-full sm:w-auto">Duplicar sin marcar</PendingSubmitButton></form>
                 </div>
               </div>
             )}
