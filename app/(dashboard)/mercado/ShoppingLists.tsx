@@ -53,8 +53,11 @@ export function ShoppingLists({
   itemSuccess?: string
   itemSuccessListId?: string
 }) {
-  const [isSectionOpen, setIsSectionOpen] = useState(true)
-  const [open, setOpen] = useState<string | null>(lists.find((list) => list.status === 'activa')?.id ?? null)
+  const [open, setOpen] = useState<string | null>(() =>
+    lists.find((list) => list.id === itemSuccessListId)?.id
+      ?? lists.find((list) => list.status === 'activa')?.id
+      ?? null,
+  )
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [checkedOverrides, setCheckedOverrides] = useState<Record<string, boolean>>({})
   const [priceOverrides, setPriceOverrides] = useState<Record<string, number | null>>({})
@@ -63,10 +66,12 @@ export function ShoppingLists({
   const [dirtyItems, setDirtyItems] = useState<Record<string, boolean>>({})
   const [isPending, startTransition] = useTransition()
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('todas')
+  const [statusFilter, setStatusFilter] = useState('activa')
   const [storeFilter, setStoreFilter] = useState('todas')
   const [dateFilter, setDateFilter] = useState('')
   const [selectedForPurchase, setSelectedForPurchase] = useState<Set<string>>(new Set())
+  const activeListCount = lists.filter((list) => list.status === 'activa').length
+  const completedListCount = lists.filter((list) => list.status === 'completada').length
   const filteredLists = lists.filter((list) => {
     const matchesName = list.name.toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es')) || list.shopping_list_items.some((item) => item.name.toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es')))
     const filterDate = list.status === 'completada' ? list.completed_at : list.created_at
@@ -105,38 +110,44 @@ export function ShoppingLists({
     setDirtyItems((current) => ({ ...current, [item.id]: dirty }))
   }
 
-  function toggleSection() {
-    if (isSectionOpen) setOpen(null)
-    setIsSectionOpen((current) => !current)
-  }
-
   return (
-    <section className="panel mt-8 overflow-hidden">
-      <button
-        type="button"
-        onClick={toggleSection}
-        aria-expanded={isSectionOpen}
-        className="flex w-full items-center justify-between p-4 text-left"
-      >
-        <span>
-          <span className="font-serif text-2xl text-ledger-text">Listas de mercado actuales</span>
-          <span className="mt-1 block text-sm text-ledger-muted">Abre esta sección para elegir y gestionar una lista.</span>
-        </span>
-        <span className="text-ledger-muted" aria-hidden="true">{isSectionOpen ? '−' : '+'}</span>
-      </button>
+    <section aria-labelledby="shopping-lists-title" className="mt-8">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="shopping-lists-title" className="font-serif text-2xl tracking-tight text-ledger-text">Tus listas</h2>
+          <p className="mt-1 text-sm text-ledger-muted">Marca lo que vas encontrando y sigue cuánto llevas en el carrito.</p>
+        </div>
+        <p className="text-xs font-medium text-ledger-muted">{filteredLists.length} {filteredLists.length === 1 ? 'lista visible' : 'listas visibles'}</p>
+      </header>
 
-      {isSectionOpen && (
-        <div className="space-y-5 border-t border-black/10 bg-white/40 p-4 sm:p-6">
-          <div className="grid gap-2 sm:grid-cols-4">
-            <input value={query} onChange={(event) => setQuery(event.target.value)} className="input" placeholder="Buscar lista o artículo" aria-label="Buscar listas o artículos" />
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="input" aria-label="Filtrar por estado"><option value="todas">Todos los estados</option><option value="activa">Activas</option><option value="completada">Completadas</option></select>
-            <select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)} className="input" aria-label="Filtrar por tienda"><option value="todas">Todas las tiendas</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-            <input type="date" lang="es-CO" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="input" aria-label="Filtrar por fecha: creación para activas y finalización para completadas" />
-          </div>
-          {selectedForPurchase.size > 0 && (() => {
-            const selectedHasUnsavedChanges = lists.some((list) => selectedForPurchase.has(list.id) && list.shopping_list_items.some((item) => dirtyItems[item.id]))
-            return <form action={createShoppingPurchaseDraft} className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-3"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button disabled={selectedHasUnsavedChanges || isPending} className="btn btn-primary mt-2 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Preparar compra consolidada</button></form>
-          })()}
+      <div role="group" aria-label="Filtrar listas por estado" className="mt-4 flex gap-1 overflow-x-auto border-b border-ledger-line">
+        {[
+          { id: 'activa', label: 'Activas', count: activeListCount },
+          { id: 'completada', label: 'Completadas', count: completedListCount },
+          { id: 'todas', label: 'Todas', count: lists.length },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={statusFilter === tab.id}
+            onClick={() => setStatusFilter(tab.id)}
+            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-ledger-green/30 ${statusFilter === tab.id ? 'border-ledger-green text-ledger-green' : 'border-transparent text-ledger-muted hover:text-ledger-text'}`}
+          >
+            {tab.label} <span className="ml-1 tabular-nums">{tab.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} className="input" placeholder="Buscar lista o artículo" aria-label="Buscar listas o artículos" />
+        <select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)} className="input" aria-label="Filtrar por tienda"><option value="todas">Todas las tiendas</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+        <input type="date" lang="es-CO" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="input" aria-label="Filtrar por fecha: creación para activas y finalización para completadas" />
+      </div>
+      {selectedForPurchase.size > 0 && (() => {
+        const selectedHasUnsavedChanges = lists.some((list) => selectedForPurchase.has(list.id) && list.shopping_list_items.some((item) => dirtyItems[item.id]))
+        return <form action={createShoppingPurchaseDraft} className="surface-card mt-4 p-4"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button disabled={selectedHasUnsavedChanges || isPending} className="btn btn-primary mt-3 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Preparar compra consolidada</button></form>
+      })()}
+      <div className="mt-4 space-y-3">
       {filteredLists.map((list) => {
         const quantityFor = (item: Item) => quantityOverrides[item.id] ?? item.quantity
         const priceFor = (item: Item) => Object.prototype.hasOwnProperty.call(priceOverrides, item.id) ? priceOverrides[item.id] : item.actual_unit_price
@@ -153,7 +164,7 @@ export function ShoppingLists({
         const hasUnsavedItems = list.shopping_list_items.some((item) => dirtyItems[item.id])
 
         return (
-          <section key={list.id} className="panel overflow-hidden">
+          <section key={list.id} className="surface-card overflow-hidden">
             <div className="flex items-center gap-2 p-4">
               <input type="checkbox" checked={selectedForPurchase.has(list.id)} onChange={() => setSelectedForPurchase((current) => { const next = new Set(current); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next })} aria-label={`Incluir ${list.name} en compra consolidada`} />
               <button type="button" onClick={() => setOpen(isOpen ? null : list.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center justify-between text-left">
@@ -283,10 +294,9 @@ export function ShoppingLists({
           </section>
         )
       })}
-          {!lists.length && <p className="rounded-xl border border-black/10 bg-white/70 p-8 text-sm text-ledger-muted">Todavía no tienes listas. Crea la primera arriba.</p>}
-          <datalist id="shopping-item-suggestions">{itemSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
-        </div>
-      )}
+      {!filteredLists.length && <p className="rounded-xl border border-black/10 bg-white/70 p-8 text-sm text-ledger-muted">{lists.length ? 'No encontramos listas con esos filtros.' : 'Todavía no tienes listas. Crea la primera arriba.'}</p>}
+      </div>
+      <datalist id="shopping-item-suggestions">{itemSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
     </section>
   )
 }

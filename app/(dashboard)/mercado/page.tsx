@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import Link from 'next/link'
 import { createShoppingList, createStore, deleteStore, updateStore } from '@/lib/actions/shopping-lists'
 import { PriceMemory } from './PriceMemory'
 import { ShoppingLists } from './ShoppingLists'
@@ -66,56 +67,38 @@ export default async function MercadoPage({
   const itemSuggestions = Array.from(new Map((itemNames ?? []).map((item) => [item.name_key, item.name])).values())
 
   return (
-    <div className="max-w-5xl">
-      <header className="border-b border-black/10 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Compras del hogar</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Lista de mercado</h1>
-        <p className="mt-1 text-sm text-ledger-muted">Organiza tus compras y conserva memoria de precios por tienda.</p>
+    <div className="max-w-6xl">
+      <header className="relative overflow-hidden rounded-[1.75rem] border border-ledger-green/15 bg-gradient-to-br from-[#163c2a] via-ledger-green to-[#4a9568] px-5 py-7 text-white shadow-[0_18px_42px_rgba(20,37,29,0.12)] sm:px-8 sm:py-9">
+        <h1 className="font-serif text-3xl tracking-tight text-white sm:text-4xl">Lista de mercado</h1>
+        <p className="mt-2 max-w-xl text-sm text-white/80">Organiza lo que necesitas, sigue el total mientras compras y guarda precios reales para la próxima vez.</p>
+        <div className="mt-6 sm:absolute sm:right-8 sm:top-8 sm:mt-0">
+          <Link href="#nueva-lista" className="btn border border-white/20 bg-white text-ledger-green shadow-lg hover:bg-white/90">Nueva lista</Link>
+        </div>
       </header>
       {params.error && (
-        <p className="mt-4 rounded-sm border border-red-200 bg-red-50 p-3 text-sm text-red-700">{displayError(params.error)}</p>
+        <p role="alert" className="feedback feedback-error mt-4">{displayError(params.error)}</p>
       )}
 
-      <section className="mt-8">
-        <form action={createShoppingList} className="panel rounded-2xl p-5">
-          <h2 className="font-serif text-xl">Nueva lista</h2>
-          <div className="mt-3 flex gap-2">
-            <input name="name" placeholder="Compra semanal" required className="input flex-1" />
-            <select name="store_id" className="input w-36">
+      <section id="nueva-lista" className="surface-card mt-6 p-5 sm:p-6">
+        <div className="mb-4">
+          <h2 className="font-serif text-xl text-ledger-text">Crea una lista</h2>
+          <p className="mt-1 text-sm text-ledger-muted">Puedes asignarle una tienda ahora o elegirla después.</p>
+        </div>
+        <form action={createShoppingList} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem_auto] sm:items-end">
+          <label className="text-xs font-medium text-ledger-muted">
+            Nombre de la lista
+            <input name="name" placeholder="Compra semanal" required maxLength={100} className="input mt-1 w-full" />
+          </label>
+          <label className="text-xs font-medium text-ledger-muted">
+            Tienda
+            <select name="store_id" defaultValue="" className="input mt-1 w-full">
               <option value="">Sin tienda</option>
               {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
             </select>
-          </div>
-          <button className="btn btn-primary mt-3" type="submit">Crear lista</button>
+          </label>
+          <button className="btn btn-primary w-full sm:w-auto" type="submit">Crear lista</button>
         </form>
       </section>
-
-      <details className="panel mt-5 p-4">
-        <summary className="cursor-pointer font-serif text-lg">Tiendas y configuración</summary>
-        <p className="mt-1 text-sm text-ledger-muted">Agrega, edita o elimina tiendas. Las listas relacionadas quedarán sin tienda.</p>
-        <form action={createStore} className="mt-4 flex flex-wrap gap-2">
-          <input name="name" placeholder="Nueva tienda" required className="input min-w-[16rem] flex-1" />
-          <button className="btn btn-primary" type="submit">Agregar tienda</button>
-        </form>
-        <div className="mt-3 space-y-2">
-          {stores.map((store) => (
-            <div key={store.id} className="flex flex-wrap items-center gap-2">
-              <form action={updateStore} className="flex min-w-[16rem] flex-1 gap-2">
-                <input type="hidden" name="id" value={store.id} />
-                <input name="name" defaultValue={store.name} required className="input flex-1" />
-                <button className="btn btn-secondary btn-sm" type="submit">Guardar</button>
-              </form>
-              <form action={deleteStore}>
-                <input type="hidden" name="id" value={store.id} />
-                <button className="btn-link btn-sm text-red-700" type="submit">Eliminar</button>
-              </form>
-            </div>
-          ))}
-          {!stores.length && <p className="text-sm text-ledger-muted">Aún no has agregado tiendas.</p>}
-        </div>
-      </details>
-
-      <PriceMemory entries={history} stores={stores} />
 
       <ShoppingLists
         lists={lists}
@@ -124,6 +107,39 @@ export default async function MercadoPage({
         itemSuccess={params.success ? displayMessage(params.success) : undefined}
         itemSuccessListId={params.success_list_id}
       />
+
+      <PriceMemory entries={history} stores={stores} activeLists={lists.filter((list) => list.status === 'activa').map((list) => ({ id: list.id, name: list.name }))} />
+
+      <details className="surface-card mt-6 p-4 sm:p-5">
+        <summary className="cursor-pointer rounded-md font-serif text-lg text-ledger-text focus:outline-none focus:ring-2 focus:ring-ledger-green/30">Tiendas y configuración</summary>
+        <p className="mt-2 text-sm leading-6 text-ledger-muted">Agrega, edita o elimina tiendas. Si eliminas una tienda, las listas relacionadas quedarán sin tienda.</p>
+        <form action={createStore} className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <label className="text-xs font-medium text-ledger-muted">
+            Nombre de la tienda
+            <input name="name" placeholder="Ej. Éxito" required maxLength={80} className="input mt-1 w-full" />
+          </label>
+          <button className="btn btn-primary w-full sm:w-auto sm:self-end" type="submit">Agregar tienda</button>
+        </form>
+        <div className="mt-4 divide-y divide-ledger-line/80">
+          {stores.map((store) => (
+            <div key={store.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-end">
+              <form action={updateStore} className="grid flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <input type="hidden" name="id" value={store.id} />
+                <label className="text-xs font-medium text-ledger-muted">
+                  Tienda
+                  <input name="name" defaultValue={store.name} required maxLength={80} className="input mt-1 w-full" />
+                </label>
+                <button className="btn btn-secondary btn-sm w-full sm:w-auto" type="submit">Guardar</button>
+              </form>
+              <form action={deleteStore}>
+                <input type="hidden" name="id" value={store.id} />
+                <button className="btn-link btn-sm text-red-700" type="submit">Eliminar</button>
+              </form>
+            </div>
+          ))}
+          {!stores.length && <p className="py-3 text-sm text-ledger-muted">Aún no has agregado tiendas.</p>}
+        </div>
+      </details>
     </div>
   )
 }

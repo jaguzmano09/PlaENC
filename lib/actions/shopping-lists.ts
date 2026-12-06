@@ -164,7 +164,7 @@ export async function addShoppingListItem(formData: FormData) {
     quantity,
     unit,
     // Only the user's latest exact product + unit + store price is suggested. It remains editable.
-    estimated_unit_price: estimated ? Number(estimated) : latestPrice?.unit_price ?? null,
+    estimated_unit_price: estimated !== '' ? Number(estimated) : latestPrice?.unit_price ?? null,
     position: (lastItem?.position ?? -1) + 1,
   })
   if (error) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos completar la operación. Inténtalo de nuevo.')}`)

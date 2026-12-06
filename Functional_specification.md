@@ -307,10 +307,14 @@ The `/mercado` module includes:
   actual prices.
 - `price_history`: observed price history by product, unit, and store.
 
-When a list is completed, checked items with an actual price may create history
-records. Reopening a list removes history records created exclusively by that
-list. Completed lists and their items are read-only until an owner reopens the
-list; the database enforces this boundary as well as the interface.
+Completing or reopening a list does not create or remove price observations.
+Price history is recorded atomically when a shopping purchase is confirmed as a
+financial transaction. Each purchased line stores its actual unit price, store,
+unit, and transaction date. Reopening a list therefore cannot erase a confirmed
+purchase observation. Existing confirmed purchases with intact matching item
+snapshots were backfilled when this behavior was introduced. Completed lists and their items remain read-only until
+an owner reopens the list; the database enforces this boundary as well as the
+interface.
 
 Operations must use `lib/actions/shopping-lists.ts` and respect ownership
 validation for the list, item, and store. Suggestions use only the latest own
@@ -323,12 +327,15 @@ items. An actual price takes precedence; an estimated price is used only when
 the actual price is absent. The remaining estimate covers unchecked items and
 explicitly counts items without an estimate. Edits to quantity or price update
 the on-screen preview immediately, but must be saved on the item to persist.
-This preview does not create a transaction or change price history.
+This preview does not create a transaction or change price history. Price
+memory can be searched and filtered by store; the latest observed price can be
+added to an active list as an editable estimate, never as an actual price.
 
 Lists support name/status/store search and date semantics: active lists use
 `created_at`, completed lists use `completed_at`. Frequent-product suggestions
 come only from completed-list items. Price memory displays product/store/unit
-trends against the previous observation.
+trends against the previous observation. Observations are grouped by normalized
+product, unit, and store and are ordered by their observed date.
 
 A purchase handoff creates durable `shopping_purchase_drafts` and line records
 from checked items that have actual prices, including items from multiple lists.
