@@ -14,6 +14,7 @@ Status: first visual-system pass implemented on 2026-12-06. The dashboard keeps 
 - Newsreader is the editorial heading face; self-hosted Manrope is the interface face. Both are loaded locally through `next/font/local`.
 - CSS variables in `app/globals.css` define paper, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
 - Use `WorkspacePageHeader` for workspace page titles, descriptions, controls, and optional context. Keep the dashboard's financial masthead specialized. Consent and irreversible-action screens may keep their distinct structure while using the same type and surface tokens.
+- Keep static information panels visually still; reserve hover changes for actual controls. Primary actions use a clear solid fill without decorative elevation.
 - Keep figures and forms on plain, high-contrast surfaces. Roast/harvest accents are decorative; status colors retain their existing meaning.
 - Make user-triggered motion explain a state change: reflect reversible checklist changes immediately, announce calculated totals, expose pending state for server actions, and show recovery text when a save fails. Keep transitions brief and respect reduced-motion preferences.
 - At narrow widths, stack actions and context, preserve readable long amounts/names, and avoid horizontal overflow. Keep financial formulas, labels, routes, and actions unchanged during visual work unless separately approved.

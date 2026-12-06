@@ -202,6 +202,8 @@ Dashboard redesign direction — 2026-12-05: the owner requested a complete dash
 
 Dashboard redesign implementation — 2026-12-05: implemented the owner-selected “Dinero conectado” composition in the dashboard. The opening view now combines period context, budget availability, confirmed movement signals, and currency reference totals; account and pocket locations remain visible with their category, allocation, available amount, daily-yield estimate, and inactive/unbudgeted status. Category budgets and charts follow below, with calculation scope explained in a disclosure. Existing financial formulas and records remain unchanged. Typecheck, lint, and production build pass; Impeccable detection reports only the existing Inter font warning. Authenticated visual review across desktop/mobile and assistive technology is still required, so P5.1 remains in progress.
 
+Workspace visual-system checkpoint — 2026-12-06: a route inventory found the shared page heading in most workspace pages, while the dashboard and consent gate intentionally use specialized compositions. Several route bodies still use locally styled panels and section layouts; the workspace-wide redesign is not complete. The first cross-route pass removes elevation from primary buttons and static `surface-card` panels, reduces the decorative heading mark, and places the category-budget heading before its creation form. No calculations, data, permissions, or transaction behavior changed. Rendered authenticated review and route-by-route consistency work remain open under P5.1/P5.7.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

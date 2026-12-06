@@ -38,6 +38,13 @@ export default async function PresupuestoCategoriasPage({
 
   return (
     <div className="max-w-6xl">
+      <WorkspacePageHeader
+        title="Presupuesto por categoría"
+        description="El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo."
+        context={<><span>Consulta el desempeño de cada categoría.</span><MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" /></>}
+      />
+      {error && <p role="alert" className="feedback feedback-error mb-5">{decodeURIComponent(error)}</p>}
+      {success && <p role="status" className="feedback feedback-success mb-5">{decodeURIComponent(success)}</p>}
       <details open={(categories ?? []).filter((category) => category.is_active).length === 0} className="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
           <summary className="cursor-pointer font-serif text-xl text-ledger-text">
             {(categories ?? []).filter((category) => category.is_active).length === 0 ? 'Crea tu primera categoría' : 'Crear otra categoría'}
@@ -51,13 +58,6 @@ export default async function PresupuestoCategoriasPage({
             <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
           </form>
       </details>
-      {error && <p role="alert" className="feedback feedback-error mb-5">{decodeURIComponent(error)}</p>}
-      {success && <p role="status" className="feedback feedback-success mb-5">{decodeURIComponent(success)}</p>}
-      <WorkspacePageHeader
-        title="Presupuesto por categoría"
-        description="El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo."
-        context={<><span>Consulta el desempeño de cada categoría.</span><MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" /></>}
-      />
 
       <div className="mt-7 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
         <div className="grid divide-y divide-black/5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
