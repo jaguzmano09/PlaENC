@@ -35,12 +35,12 @@ export default function HomePage() {
               <a href="#como-funciona" className="btn btn-secondary">Ver cómo funciona</a>
             </div>
             <p className="mt-5 text-sm leading-6 text-ledger-muted">Para tus finanzas personales en Colombia. Montos en pesos colombianos.</p>
-            <div className="coffee-origin-art coffee-origin-art--public mt-7" aria-hidden="true">
-              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
-            </div>
           </div>
 
           <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
+            <div className="coffee-origin-art coffee-origin-art--public mb-5" aria-hidden="true">
+              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
+            </div>
             <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-[0_16px_48px_rgba(20,37,29,0.12)] sm:p-7">
               <div className="flex items-center justify-between border-b border-ledger-line pb-5">
                 <div><p className="text-sm font-semibold text-ledger-text">Un ejemplo de tu mes</p><p className="mt-1 text-xs text-ledger-muted">Datos ilustrativos · COP</p></div>

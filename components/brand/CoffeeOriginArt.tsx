@@ -21,11 +21,22 @@ export function CoffeeLandscapeArt({ className }: ArtProps) {
         <path d="M-15 255c74-14 135-1 214 25 93 30 171 27 260-4 86-29 173-15 296 26" />
       </g>
 
+      <path d="M-12 278c100-23 174-15 260 14 89 29 160 29 239-2 86-33 165-32 284-5" stroke="#F5ECDD" strokeWidth="3" strokeLinecap="round" />
+      <path d="M22 278c76-34 140-44 216-31 62 11 122 23 190 6" stroke="#E4C492" strokeWidth="5" strokeLinecap="round" />
+      <g stroke="#284C38" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M37 170v-44m-16 8 16-23 18 23m-13 10 18-20M134 157v-52m-22 15 22-27 23 28m-17 13 20-22" />
+        <path d="M302 164v-50m-22 15 22-25 20 25m-12 9 20-19" />
+      </g>
+
       <g stroke="#F5ECDD" strokeOpacity=".8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
         <path d="m476 102 104-40 104 40" />
         <path d="M490 105h180M498 105v92M662 105v92M498 196h164" />
         <path d="M510 119h140M510 135h140M510 151h140M510 167h140M510 183h140" strokeOpacity=".65" />
         <path d="M528 119v64M548 119v64M568 119v64M588 119v64M608 119v64M628 119v64" strokeOpacity=".35" />
+      </g>
+      <g stroke="#DDBD83" strokeWidth="2" strokeLinecap="round">
+        <path d="M476 103v96m208-96v96M486 196h189" />
+        <path d="m484 194 19-31 19 31m10 0 19-31 19 31m10 0 19-31 19 31m10 0 19-31 19 31" />
       </g>
 
       <g fill="#F5ECDD" fillOpacity=".9">

@@ -1,12 +1,13 @@
 # PlaENC interface design
 
-Status: first visual-system pass implemented on 2026-12-06. The dashboard keeps its finance-specific composition; this document records shared interface rules, not a final brand or launch approval.
+Status: coffee-growing visual family expanded on 2026-12-06. The dashboard keeps its finance-specific composition; this document records shared interface rules, not a final brand or launch approval.
 
 ## Identity
 
 - Keep the product recognizable as personal-finance software. Use literal financial terms and keep Spanish product copy.
 - Use the owner-approved coffee-growing direction as visual language: cultivated slopes, connected paths, crop contours, and drying-rack geometry. Do not turn the owner's private origin story into public product copy.
-- Use the landscape illustration on the public homepage and access page. Inside the workspace, use only a small contour-and-drying-rack mark in page headings. Never put scenery or texture behind numbers, forms, or transaction controls.
+- Place the cultivated-slope scene in the first viewport of the public homepage and access page. The scene combines paths, crop contours, shade trees, and drying-rack geometry. Inside the workspace, use only the small contour-and-drying-rack mark in page headings. Never put scenery or texture behind numbers, forms, or transaction controls.
+- On narrow access screens, show the compact scene and login form before the longer product explanation so access stays immediately available.
 - Preserve the connected-allocations PlaENC mark. These decorative motifs do not imply bank connections, transfers, investment returns, or financial guarantees.
 
 ## Shared interface

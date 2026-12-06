@@ -192,6 +192,10 @@ a { color: inherit; text-decoration: none; }
     height: 100%;
   }
 
+  .coffee-origin-art--public { height: clamp(8rem, 16vw, 12rem); }
+  .coffee-origin-art--access { height: clamp(6.5rem, 14vw, 9rem); }
+  .coffee-origin-art--mobile-access { height: 4.5rem; }
+
   .section-label {
     @apply text-xs font-semibold text-ledger-muted;
   }
@@ -405,7 +409,8 @@ a { color: inherit; text-decoration: none; }
 	.workspace-page-heading__motif { grid-column: 2; grid-row: 1; width: 4.5rem; align-self: start; margin-top: .35rem; }
 	.workspace-page-heading__actions { width: 100%; }
 	.workspace-page-heading__actions > * { max-width: 100%; }
-	.coffee-origin-art { height: 7rem; margin-top: 1.25rem; }
+	.coffee-origin-art--public { height: 6rem; }
+	.coffee-origin-art--access { height: 4.5rem; margin-bottom: 1rem; }
 	.origin-dashboard__masthead { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 400px) {
