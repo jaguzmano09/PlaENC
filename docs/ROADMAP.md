@@ -216,6 +216,8 @@ Category-budget reading pass — 2026-12-06: category usage text now reports the
 
 Transaction editing hierarchy — 2026-12-06: aligned editing with the manual-entry sections for movement, source/category, conditional transfer destination, and amount/details. Reworked the account/pocket budget summary onto the shared surface and gave deletion a separated irreversible-action heading. Form fields, hidden values, confirmation prompt, validations, and server actions are unchanged. P5.2 remains open pending authenticated route review.
 
+Review queue hierarchy — 2026-12-06: pending movement summaries now show the original amount in the source account currency, translate internal source codes into Spanish, and order account/pocket selection before the dependent category control. Financial review rules and server actions are unchanged. Authenticated visual review remains pending; P5.4 stays open for duplicate-decision impact and end-to-end review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

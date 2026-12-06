@@ -45,6 +45,7 @@ interface Account {
   name: string
   has_wallets: boolean
   category_id: string | null
+  currency_code: string
 }
 
 interface Wallet {
@@ -99,7 +100,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
 
     supabase
       .from('accounts')
-      .select('id, name, has_wallets, category_id')
+      .select('id, name, has_wallets, category_id, currency_code')
       .eq('is_active', true)
       .eq('currency_code', 'COP')
       .order('name'),

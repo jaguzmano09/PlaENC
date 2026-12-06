@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react'
 import { confirmTransaction, discardTransaction } from '@/lib/actions/review'
 import Link from 'next/link'
+import { formatMoney } from '@/lib/finance/currency'
 
 type Category = { id: string; name: string }
-type Account = { id: string; name: string; has_wallets: boolean; category_id: string | null }
+type Account = { id: string; name: string; has_wallets: boolean; category_id: string | null; currency_code: string }
 type Wallet = { id: string; name: string; account_id: string; category_id: string | null }
 type Transaction = {
   id: string
@@ -30,6 +31,13 @@ function ConfidenceBadge({ confidence }: { confidence: number | null }) {
   return <span className={`text-xs ${color}`}>{percent}% de confianza en la lectura</span>
 }
 
+function sourceLabel(source: string) {
+  if (source === 'ocr') return 'Foto del comprobante · OCR'
+  if (source === 'email') return 'Correo'
+  if (source === 'migration') return 'Importado'
+  return 'Registro manual'
+}
+
 export function ReviewCard({ transaction, categories, accounts, wallets }: {
   transaction: Transaction
   categories: Category[]
@@ -45,6 +53,7 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
   const [categoryId, setCategoryId] = useState(initialAssignedCategory
     ?? (transaction.type === 'Gasto' || !categories.some((category) => category.id === transaction.category_id) ? '' : transaction.category_id ?? ''))
   const selectedAccount = accounts.find((a) => a.id === accountId)
+  const transactionCurrencyCode = initialAccount?.currency_code ?? 'COP'
   const walletsForAccount = useMemo(
     () => wallets.filter((w) => w.account_id === accountId),
     [wallets, accountId]
@@ -70,14 +79,20 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
 
   return (
     <details className="rounded-xl border border-black/10 bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+      <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ledger-green/40 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ledger-text">{transaction.description || 'Movimiento sin descripción'}</p>
+          <p className="truncate text-sm font-semibold text-ledger-text">{transaction.description || 'Movimiento sin descripción'}</p>
           <p className="mt-1 text-xs text-ledger-muted">
-            {new Date(transaction.occurred_at + 'T00:00:00').toLocaleDateString('es-CO')} · {transaction.type} · {transaction.source}
+            {new Date(transaction.occurred_at + 'T00:00:00').toLocaleDateString('es-CO')} · {transaction.type} · {sourceLabel(transaction.source)}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-3"><ConfidenceBadge confidence={transaction.ai_confidence} /><span className="text-xs text-ledger-muted">Revisar</span></div>
+        <p className="row-span-2 max-w-[10rem] break-words text-right font-serif text-lg tabular-nums text-ledger-text sm:text-xl" aria-label={`Monto ${formatMoney(Number(transaction.amount), transactionCurrencyCode)}`}>
+          {formatMoney(Number(transaction.amount), transactionCurrencyCode)}
+        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <ConfidenceBadge confidence={transaction.ai_confidence} />
+          <span className="text-xs text-ledger-muted">Abrir revisión</span>
+        </div>
       </summary>
       <div className="border-t border-black/10 p-4">
       {transaction.source === 'ocr' && transaction.raw_data?.engine === 'processing' && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">La lectura automática no guardó resultados. Puedes completar los campos manualmente; este borrador no afecta tus saldos ni presupuestos hasta que lo confirmes.</p>}
@@ -85,7 +100,7 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
       {transaction.source === 'ocr' && transaction.raw_data?.amount_conflict && transaction.raw_data?.document_kind !== 'transfer' && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Las lecturas automáticas dieron montos distintos. Escribe el total del comprobante antes de confirmar.</p>}
       {transaction.source === 'ocr' && transaction.raw_data?.document_kind === 'transfer' && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Este archivo parece un comprobante de transferencia entre cuentas. No lo confirmes como gasto. <Link href="/transacciones/nueva" className="font-semibold underline">Registra la transferencia</Link> y descarta este borrador.</p>}
       {transaction.raw_data?.document_kind !== 'transfer' && (
-      <form action={confirmTransaction} className="grid grid-cols-2 gap-3">
+      <form action={confirmTransaction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input type="hidden" name="id" value={transaction.id} />
 
         <div className="col-span-2">
@@ -104,18 +119,9 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
         </div>
 
         <div>
-          <label htmlFor={fieldId('category')} className="text-xs text-ledger-muted">Categoría</label>
-          <select id={fieldId('category')} name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={Boolean(assignedCategoryId) || transaction.type === 'Gasto'} required className={inputClass}>
-            <option value="">Sin categoría asignada</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          {(assignedCategoryId || transaction.type === 'Gasto') && <input type="hidden" name="category_id" value={categoryId} />}
-        </div>
-
-        <div>
           <label htmlFor={fieldId('account')} className="text-xs text-ledger-muted">Cuenta</label>
           <select id={fieldId('account')} name="account_id" value={accountId} onChange={(e) => chooseAccount(e.target.value)} className={inputClass}>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency_code}</option>)}
           </select>
         </div>
 
@@ -128,6 +134,15 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
             </select>
           </div>
         )}
+
+        <div>
+          <label htmlFor={fieldId('category')} className="text-xs text-ledger-muted">Categoría</label>
+          <select id={fieldId('category')} name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={Boolean(assignedCategoryId) || transaction.type === 'Gasto'} required className={inputClass}>
+            <option value="">Sin categoría asignada</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {(assignedCategoryId || transaction.type === 'Gasto') && <input type="hidden" name="category_id" value={categoryId} />}
+        </div>
 
         {requiresWallet && !selectedWallet && <p role="alert" className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Selecciona un bolsillo de {selectedAccount?.name ?? 'esta cuenta'} antes de confirmar.</p>}
         {transaction.type === 'Gasto' && (!requiresWallet || selectedWallet) && !assignedCategoryId && <p role="alert" className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{selectedWallet?.name ?? selectedAccount?.name ?? 'Esta ubicación'} no tiene categoría ni presupuesto asignado. Registra primero un ingreso allí para poder confirmar el gasto.</p>}
