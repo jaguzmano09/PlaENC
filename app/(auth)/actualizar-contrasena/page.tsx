@@ -65,9 +65,8 @@ export default function UpdatePasswordPage() {
 
   return (
     <section className="mx-auto max-w-xl px-4 py-20 sm:py-28">
-      <div className="rounded-2xl border border-ledger-line bg-white p-6 shadow-sm sm:p-9">
-        <p className="eyebrow">PlaENC · Acceso seguro</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text">Crea una contraseña nueva</h1>
+      <div className="rounded-2xl border border-ledger-line bg-white p-6 sm:p-9">
+        <h1 className="font-serif text-3xl text-ledger-text">Crea una contraseña nueva</h1>
         {!ready ? <p className="mt-3 text-sm leading-6 text-ledger-muted">Verificando el enlace…</p> : !validRecovery ? (
           <>
             <p className="mt-3 text-sm leading-6 text-ledger-muted">Este enlace no es válido o ya venció. Solicita uno nuevo desde el acceso.</p>

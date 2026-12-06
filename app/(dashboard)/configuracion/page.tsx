@@ -6,8 +6,7 @@ export default function SettingsPage() {
     <div className="max-w-4xl">
       <WorkspacePageHeader title="Configuración" description="Administra las preferencias generales de tu espacio financiero." context="Preferencias" />
       <section className="panel mt-7 p-6 sm:p-8">
-        <p className="section-label">Tus datos</p>
-        <h2 className="mt-2 font-serif text-2xl text-ledger-text">Consulta y conserva tu información</h2>
+        <h2 className="font-serif text-2xl text-ledger-text">Consulta y conserva tu información</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-ledger-muted">Descarga una copia JSON de tus cuentas, bolsillos, categorías, presupuestos, movimientos, reglas, listas, configuración de rendimiento, eventos de uso, aceptaciones y solicitudes de soporte. La exportación no contiene tokens de conexión de Gmail ni contadores internos de seguridad.</p>
         <a className="btn btn-primary mt-5 w-fit" href="/api/privacy/export">Descargar mis datos</a>
         <div className="mt-7 border-t border-ledger-line pt-5">

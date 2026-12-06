@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = { title: 'Privacidad', alternates: { canonical: '/privacidad' } }
 
 export default function PrivacidadPage() {
-  return <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16"><p className="eyebrow">Información legal</p><h1 className="page-title mt-3">Política de privacidad</h1><p className="mt-3 text-sm text-ledger-muted">Versión 2026-11-20.2 · vigente desde el 20 de noviembre de 2026</p><div className="panel mt-8 space-y-7 p-6 leading-7 sm:p-8">
+  return <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16"><h1 className="page-title">Política de privacidad</h1><p className="mt-3 text-sm text-ledger-muted">Versión 2026-11-20.2 · vigente desde el 20 de noviembre de 2026</p><div className="panel mt-7 space-y-7 p-6 leading-7 sm:p-8">
     <Section title="Información que administras"><p>La plataforma almacena la información que registras para ofrecer tus cuentas, categorías, presupuestos, movimientos y listas de mercado. Cada espacio financiero está diseñado para mantenerse aislado por usuario.</p></Section>
     <Section title="Datos de correo y captura"><p>La conexión de correo y la captura de facturas son opcionales. Para OCR, la imagen se recibe y procesa en los servidores de PlaENC; si hay un proveedor externo aprobado y disponible, solo se le envía la imagen cuando marcas una autorización separada para ese comprobante. No enviamos tus nombres de categorías al proveedor de OCR. Los resultados quedan pendientes de revisión y la imagen no se conserva como registro financiero permanente.</p></Section>
     <Section title="Uso de la información"><p>Usamos los datos necesarios para operar las funciones que solicitas, mantener la seguridad y mejorar la estabilidad del producto. Las métricas de producto deben ser agregadas o seudonimizadas; no se utilizan para mostrar información financiera individual a otras personas.</p></Section>
@@ -14,4 +14,4 @@ export default function PrivacidadPage() {
   </div></article>
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section><h2 className="font-serif text-xl text-ledger-text">{title}</h2><div className="mt-2 text-sm text-ledger-muted">{children}</div></section> }
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="border-t border-ledger-line pt-6 first:border-0 first:pt-0"><h2 className="font-serif text-xl text-ledger-text">{title}</h2><div className="mt-2 text-sm text-ledger-muted">{children}</div></section> }

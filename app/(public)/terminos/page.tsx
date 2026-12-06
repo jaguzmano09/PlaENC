@@ -11,7 +11,7 @@ export default function TerminosPage() {
 }
 
 function LegalPage({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
-  return <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16"><p className="eyebrow">Información legal</p><h1 className="page-title mt-3">{title}</h1><p className="mt-3 text-sm text-ledger-muted">{intro}</p><div className="panel mt-8 space-y-7 p-6 leading-7 text-ledger-text sm:p-8">{children}</div></article>
+  return <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16"><h1 className="page-title">{title}</h1><p className="mt-3 text-sm text-ledger-muted">{intro}</p><div className="panel mt-7 space-y-7 p-6 leading-7 text-ledger-text sm:p-8">{children}</div></article>
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section><h2 className="font-serif text-xl text-ledger-text">{title}</h2><div className="mt-2 text-sm text-ledger-muted">{children}</div></section> }
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="border-t border-ledger-line pt-6 first:border-0 first:pt-0"><h2 className="font-serif text-xl text-ledger-text">{title}</h2><div className="mt-2 text-sm text-ledger-muted">{children}</div></section> }

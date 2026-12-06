@@ -224,6 +224,8 @@ Public homepage first-impression pass — 2026-12-06: removed a redundant eyebro
 
 Authentication and public-shell pass — 2026-12-06: aligned the access form with the homepage's single-elevation surface; removed redundant section eyebrows; replaced repeated trust cards with a compact, accessible statement list; and made the shared public header opaque. Auth modes, copy claims, CAPTCHA, callback destinations, and submission behavior are unchanged. P5.8 remains open pending browser review of each auth state and viewport.
 
+Privacy and legal reading pass — 2026-12-06: aligned configuration, consent, privacy, security, terms, password recovery, and account-closure pages to direct headings and consistent document sections. External consent links use explicit safe new-tab relations and drawn icons. Legal content, document versions, acceptance behavior, export, and deletion flows are unchanged. P5.7 remains open pending review of authenticated and mobile states.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
