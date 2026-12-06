@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import Link from 'next/link'
 import { createTransactionFromReceipt } from '@/lib/actions/ocr'
 
@@ -58,6 +58,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
   const [previewUrl, setPreviewUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [preparing, setPreparing] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [formError, setFormError] = useState('')
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
@@ -75,9 +76,11 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
   }, [selectedFile])
 
   function selectFile(file: File | undefined, source: 'camera' | 'upload') {
+    const sourceInput = source === 'camera' ? cameraInputRef.current : uploadInputRef.current
     if (source === 'camera' && uploadInputRef.current) uploadInputRef.current.value = ''
     if (source === 'upload' && cameraInputRef.current) cameraInputRef.current.value = ''
     if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (sourceInput) sourceInput.value = ''
       if (source === 'camera' && cameraInputRef.current) cameraInputRef.current.value = ''
       if (source === 'upload' && uploadInputRef.current) uploadInputRef.current.value = ''
       setSelectedFile(null)
@@ -88,6 +91,33 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
     setSelectedFile(file ?? null)
     setPreviewUrl('')
     setFormError('')
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDragging(true)
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+    setIsDragging(false)
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDragging(false)
+    const file = event.dataTransfer.files[0]
+    const uploadInput = uploadInputRef.current
+    if (!file || !uploadInput) return
+
+    try {
+      const droppedFiles = new DataTransfer()
+      droppedFiles.items.add(file)
+      uploadInput.files = droppedFiles.files
+      selectFile(file, 'upload')
+    } catch {
+      setFormError('No pudimos añadir la imagen soltada. Elígela con el botón «Elegir imagen».')
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -127,9 +157,31 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
       <input type="hidden" name="submission_id" value={submissionId} />
       <section className="surface-card p-4 sm:p-5">
         <h2 className="text-base font-semibold text-ledger-text">El comprobante</h2>
-        <p className="mt-1 text-sm text-ledger-muted">Asegúrate de que se vean la fecha y el total.</p>
+        <p className="mt-1 text-sm text-ledger-muted">Incluye la fecha y el total completos para que podamos leerlos.</p>
+        <div
+          role="region"
+          aria-label="Zona para añadir el comprobante"
+          onDragEnter={handleDragOver}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`mt-4 grid min-h-36 place-items-center gap-2 rounded-xl border border-dashed p-5 text-center transition-colors motion-reduce:transition-none ${isDragging ? 'border-ledger-green bg-ledger-green/5' : 'border-ledger-line bg-ledger-paper/30'}`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" className="h-9 w-9 text-ledger-green">
+            <path d="M14 5.5h15l8 8v29H14a3 3 0 0 1-3-3v-31a3 3 0 0 1 3-3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M29 6v9h8M18 24h14M18 30h14M18 36h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <p aria-live="polite" className="text-sm font-semibold text-ledger-text">
+            {isDragging ? 'Suelta aquí el comprobante' : selectedFile ? 'Comprobante añadido' : 'Arrastra una imagen o elígela abajo'}
+          </p>
+          <p className="text-xs leading-5 text-ledger-muted">JPG, PNG o WebP · máximo 4 MB · la imagen no se conserva</p>
+        </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <label className="btn btn-secondary cursor-pointer text-center focus-within:ring-2 focus-within:ring-ledger-green">
+          <label className="btn btn-primary cursor-pointer gap-2 text-center focus-within:ring-2 focus-within:ring-ledger-green">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+              <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H6l1.2-1.5h5.6L14 6h1.5A1.5 1.5 0 0 1 17 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-7Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+              <circle cx="10" cy="10.5" r="2.7" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
             Tomar foto
             <input
               type="file"
@@ -141,8 +193,11 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
               onChange={(event) => selectFile(event.target.files?.[0], 'camera')}
             />
           </label>
-          <label className="btn btn-secondary cursor-pointer text-center focus-within:ring-2 focus-within:ring-ledger-green">
-            Subir imagen
+          <label className="btn btn-secondary cursor-pointer gap-2 text-center focus-within:ring-2 focus-within:ring-ledger-green">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+              <path d="M10 13V3.5m0 0L6.5 7M10 3.5 13.5 7M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Elegir imagen
             <input
               type="file"
               name="receipt_upload"
@@ -164,9 +219,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
               <p className="mt-2 text-xs leading-5 text-ledger-muted">Si la fecha o el total están cortados, elige otra foto.</p>
             </div>
           </div>
-        ) : (
-          <p className="mt-3 text-sm text-ledger-muted">Aún no has elegido una imagen.</p>
-        )}
+        ) : null}
         <p className="mt-3 text-xs leading-5 text-ledger-muted">Si la imagen supera los límites, intentaremos reducirla en tu dispositivo. El archivo final admite máximo 4 MB. PlaENC crea un borrador, pero no guarda la foto.</p>
       </section>
 
@@ -198,8 +251,12 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
 
       {(error || formError) && <p role="alert" className="text-sm text-red-700">{formError || error}</p>}
 
+      {(preparing || busy) && <p role="status" aria-live="polite" className="text-center text-sm text-ledger-muted">
+        {preparing ? 'Optimizando la imagen en este dispositivo…' : 'Procesando el comprobante y preparando un borrador…'}
+      </p>}
+
       <button type="submit" disabled={busy || preparing || accounts.length === 0 || (requiresWallet && walletsForAccount.length === 0)} className="btn btn-primary btn-full">
-        {preparing ? 'Preparando imagen…' : busy ? 'Procesando comprobante…' : 'Subir y extraer datos'}
+        {accounts.length === 0 ? 'Crea una cuenta para continuar' : requiresWallet && walletsForAccount.length === 0 ? 'Crea un bolsillo para continuar' : preparing ? 'Preparando imagen…' : busy ? 'Procesando comprobante…' : 'Extraer datos y crear borrador'}
       </button>
       <p className="text-center text-xs text-ledger-muted">
         El comprobante queda en revisión manual aunque la lectura automática no termine. Revisa los campos antes de confirmar.
