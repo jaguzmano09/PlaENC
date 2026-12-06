@@ -228,7 +228,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* The dashboard shares the coffee-origin tokens; figures stay on plain surfaces. */
-.workspace-content:has(.origin-dashboard) { background: rgb(var(--paper)); }
+.workspace-content:has(.origin-dashboard) { background: transparent; }
 .workspace-content:has(.origin-dashboard) .workspace-intro { display: none; }
 .origin-dashboard {
 	--origin-paper: rgb(var(--paper-soft));
@@ -493,3 +493,25 @@ a { color: inherit; text-decoration: none; }
 }
 
 @media (max-width: 640px) { .workspace-page-heading__main { align-items: flex-start; } }
+
+/* A second scene creates page atmosphere without competing with content. */
+.coffee-page-shell { position: relative; isolation: isolate; }
+.coffee-page-shell > main, .coffee-page-shell > header, .coffee-page-shell > footer { position: relative; z-index: 1; }
+.coffee-page-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .075; }
+.coffee-page-backdrop img { position: absolute; width: min(95vw, 85rem); max-width: none; height: auto; right: -5vw; bottom: -8vh; mix-blend-mode: multiply; mask-image: linear-gradient(to bottom, transparent, black 30%); }
+.dashboard-section { padding: 0; border: 1px solid var(--origin-line); border-radius: 1rem; background: rgb(var(--canvas)); overflow: hidden; }
+.dashboard-section > summary.origin-dashboard__section-heading { display: flex; margin: 0; padding: 1.25rem; cursor: pointer; list-style: none; background: rgb(var(--paper-soft) / .6); gap: 1rem; }
+.dashboard-section > summary > div { flex: 1; }
+.dashboard-section > summary > .context-chevron { flex: none; }
+.dashboard-section > summary .context-chevron { transform: rotate(45deg); }
+.dashboard-section[open] > summary .context-chevron { transform: rotate(225deg); }
+.dashboard-section__body { padding: 1.25rem; }
+.dashboard-section:not([open]) > summary { border-bottom: 0; }
+.dashboard-section .context-chart { border: 0; border-radius: 0; background: transparent; padding: 0; }
+.dashboard-section .context-chart + .context-chart { padding-top: 1.25rem; border-top: 1px solid var(--origin-line); }
+.dashboard-section .origin-dashboard__chart-grid { gap: 2rem; }
+@media (max-width: 640px) { .dashboard-section > summary.origin-dashboard__section-heading, .dashboard-section__body { padding: 1rem; } .coffee-page-backdrop img { width: 150vw; right: -35vw; } }
+
+.dashboard-section > summary:hover { background: rgb(var(--paper-soft)); }
+.dashboard-section > summary { transition: background-color 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .dashboard-section > summary { transition: none; } }

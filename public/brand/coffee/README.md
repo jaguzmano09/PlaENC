@@ -1,5 +1,7 @@
 # Coffee illustration assets
 
-Owner-approved compositions refined as colored-pencil illustrations on 2026-12-06. Cultivation is used on the homepage, finca on access and workspace headings, and path on the dashboard. Generated with imagegen from the approved concept images; responsive placement preserves their 3:2 composition.
+The owner approved a colored-pencil family with directional strokes, varied pressure and natural botanical detail. The finca is shared by workspace headings; each main financial route selects a distinct page backdrop in `CoffeePageBackdrop.tsx`. Public entry retains the approved cultivation scene, with botanical canopy on its wider page canvas.
 
-The refinement preserves subjects and colors while adding directional pencil strokes, varied pressure, tapered contours and layered pencil shading. These images are decorative and convey no financial data.
+Additional scenes show harvesting, drying, tying fiber sacks, record keeping, a market, careful sorting, pruning, mail, tools and the finca landscape. Images are decorative; figures and controls retain their readable surfaces. Each route renders only its assigned WebP.
+
+Generation prompts and source information: `docs/brand/plaenc/coffee-scenes-provenance.json`. The original three compositions remain owner-approved references. The coffee plant logo is a separate proposal, not the published mark.

@@ -96,7 +96,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             {data.map((item, index) => (
               <li key={`${item.name}-${index}`} className="flex items-center gap-3 text-sm">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: chartPalette[index % chartPalette.length] }} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-ledger-text">{item.name}</span>
+                <span className="min-w-0 flex-1 break-words text-ledger-text">{item.name}</span>
                 <span className="shrink-0 tabular-nums text-ledger-muted">{total > 0 ? `${(item.value / total * 100).toFixed(0)}%` : '0%'}</span>
                 <span className="shrink-0 tabular-nums font-medium text-ledger-text">{formatCOP(item.value)}</span>
               </li>

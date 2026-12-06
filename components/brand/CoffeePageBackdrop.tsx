@@ -1,0 +1,30 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import { CoffeeLandscapeArt } from './CoffeeOriginArt'
+
+const sceneByRoute = {
+  '/': 'harvest',
+  '/cuentas': 'packing',
+  '/transacciones': 'history',
+  '/transacciones/nueva': 'record',
+  '/transacciones/ocr': 'scan',
+  '/presupuestos/categorias': 'drying',
+  '/presupuestos/bolsillos': 'accounts',
+  '/mercado': 'market',
+  '/revision': 'review',
+  '/reglas': 'rules',
+  '/correo': 'mail',
+  '/configuracion': 'settings',
+  '/admin': 'admin',
+  '/eliminar-cuenta': 'exit',
+  '/login': 'path',
+  '/actualizar-contrasena': 'cultivation',
+} as const
+
+export function CoffeePageBackdrop() {
+  const pathname = usePathname()
+  const scene = sceneByRoute[pathname as keyof typeof sceneByRoute]
+    ?? (pathname.startsWith('/transacciones/') ? 'edit' : 'canopy')
+  return <div className="coffee-page-backdrop" aria-hidden="true"><CoffeeLandscapeArt variant={scene} /></div>
+}

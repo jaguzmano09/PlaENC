@@ -276,12 +276,11 @@ export default async function DashboardHomePage({
           </form>
           <Link href="/transacciones/nueva" className="btn btn-primary">Registrar movimiento</Link>
         </div>
-        <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="path" /></div>
+        <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="finca" /></div>
       </header>
 
       <section aria-label="Resumen financiero del período" className={`origin-dashboard__summary${foreignTotals.length ? " has-currencies" : ""}`}>
         <div className="origin-dashboard__available">
-          <svg className="context-contours" viewBox="0 0 150 45" fill="none" aria-hidden="true"><path d="M1 40c23 0 25-32 49-32s26 32 50 32 26-32 49-32M1 32c23 0 25-24 49-24s26 24 50 24 26-24 49-24M1 24c23 0 25-16 49-16s26 16 50 16 26-16 49-16" stroke="currentColor" strokeWidth="1" /></svg>
           <div>
             <p className="text-sm font-semibold text-white/85">Disponible por presupuesto · COP</p>
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
@@ -382,14 +381,15 @@ export default async function DashboardHomePage({
         </div>
       </section>
 
-      <section aria-labelledby="expense-charts-title" className="origin-dashboard__charts">
-        <div className="origin-dashboard__section-heading">
+      <details open aria-labelledby="expense-charts-title" className="origin-dashboard__charts dashboard-section">
+        <summary className="origin-dashboard__section-heading">
           <div>
             <h2 id="expense-charts-title">Así se movió tu mes</h2>
             <p>Ritmo diario, concentración por categoría y destino del gasto confirmado en COP.</p>
           </div>
           <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
-        </div>
+        <span className="context-chevron" aria-hidden="true" /></summary>
+        <div className="dashboard-section__body">
         {leadingExpense && (
           <p className="origin-dashboard__leading-expense">
             <strong>{leadingExpense.name}</strong> concentra {confirmedExpenseTotal > 0 ? Math.round(leadingExpense.value / confirmedExpenseTotal * 100) : 0}% de los gastos confirmados en categorías ({formatCOP(leadingExpense.value)}).
@@ -397,7 +397,7 @@ export default async function DashboardHomePage({
         )}
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por día; los días sin gasto se conservan en cero. La línea marca el promedio diario del período." data={dailyTotals.size ? dailyExpenses : []} />
-          <ChartCard title="Distribución por categoría" description="Compara montos y participación en el gasto." data={categoryExpenses} variant="ranking" />
+          <ChartCard title="Distribución por categoría" description="Cada porción representa una categoría; consulta su monto y porcentaje en la leyenda." data={categoryExpenses} variant="donut" />
           <ChartCard
             title="Gastos por destino"
             description="Sigue el recorrido: cuenta o bolsillo y su categoría. Cada gasto aparece una sola vez."
@@ -408,7 +408,7 @@ export default async function DashboardHomePage({
             dataLabel="Gastos confirmados por cuenta, bolsillo y categoría"
           />
         </div>
-      </section>
+      </div></details>
 
       <nav aria-label="Accesos principales" className="origin-dashboard__actions">
         {quickActions.map((action) => (
@@ -417,11 +417,12 @@ export default async function DashboardHomePage({
       </nav>
 
       <div className="context-collections">
-      <section aria-labelledby="destinations-title" className="origin-dashboard__destinations">
-        <div className="origin-dashboard__section-heading">
+      <details open aria-labelledby="destinations-title" className="origin-dashboard__destinations dashboard-section">
+        <summary className="origin-dashboard__section-heading">
           <div><p className="context-kicker">01 / Dónde está asignado</p><h2 id="destinations-title">Cuentas y bolsillos</h2><p>Abre una cuenta para seguir el recorrido de tu dinero.</p></div>
           <Link href={'/cuentas?month=' + selectedPeriod} className="context-text-link">Administrar →</Link>
-        </div>
+        <span className="context-chevron" aria-hidden="true" /></summary>
+        <div className="dashboard-section__body">
         {allCopAccounts.length ? <AccountLedger accounts={allCopAccounts} destinations={dashboardDestinations} period={selectedPeriod} /> : (
           <div className="origin-dashboard__empty"><h3>Aún no hay cuentas en COP</h3><p>Crea una cuenta en pesos y, si lo necesitas, separa su dinero en bolsillos.</p><Link href={'/cuentas?month=' + selectedPeriod} className="btn btn-primary btn-sm mt-4">Crear cuenta</Link></div>
         )}
@@ -439,17 +440,18 @@ export default async function DashboardHomePage({
             </ul>
           </details>
         )}
-      </section>
+      </div></details>
 
-      <section aria-labelledby="category-budget-title" className="origin-dashboard__budget-section">
-        <div className="origin-dashboard__section-heading">
+      <details open aria-labelledby="category-budget-title" className="origin-dashboard__budget-section dashboard-section">
+        <summary className="origin-dashboard__section-heading">
           <div>
             <p className="context-kicker">02 / Cómo va lo planeado</p>
             <h2 id="category-budget-title">Presupuestos por categoría</h2>
             <p>Consumo a la vista. Su composición, al desplegar.</p>
           </div>
           <Link href={'/presupuestos/categorias?month=' + selectedPeriod} className="context-text-link">Administrar →</Link>
-        </div>
+        <span className="context-chevron" aria-hidden="true" /></summary>
+        <div className="dashboard-section__body">
         <p className="context-collection-caption"><span>{categoryBudgetsWithActivity.length} categorías con actividad o presupuesto</span><span>COP · Mes seleccionado</span></p>
         {categoryBudgetsWithActivity.length > 0 ? (
           <div className="origin-dashboard__budget-list">
@@ -480,7 +482,7 @@ export default async function DashboardHomePage({
             <Link href="/transacciones/nueva" className="btn btn-primary btn-sm mt-4">Registrar ingreso</Link>
           </div>
         )}
-      </section>
+      </div></details>
 
       </div>
 

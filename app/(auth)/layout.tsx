@@ -1,3 +1,4 @@
+import { CoffeePageBackdrop } from '@/components/brand/CoffeePageBackdrop'
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { PublicFooter } from '@/components/PublicFooter'
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-ledger-paper">
+    <div className="coffee-page-shell min-h-screen bg-ledger-paper">
+      <CoffeePageBackdrop />
       <PublicHeader />
       <main id="main-content" className="relative">
         {children}
