@@ -237,6 +237,11 @@ export default async function DashboardHomePage({
     .sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity)
       || Number(b.isActive) - Number(a.isActive)
       || b.value - a.value)
+  const activePeriodDestinations = dashboardDestinations
+    .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasBudget))
+    .sort((a, b) => Number(b.hasActivity) - Number(a.hasActivity)
+      || Number(b.hasBudget) - Number(a.hasBudget)
+      || (b.available ?? -Infinity) - (a.available ?? -Infinity))
   const foreignAccountRows = foreignAccounts.map((account) => ({
     account,
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
@@ -310,6 +315,27 @@ export default async function DashboardHomePage({
           </div>
         )}
       </section>
+
+      {activePeriodDestinations.length > 0 && (
+        <section aria-labelledby="active-destinations-title" className="origin-dashboard__active-destinations">
+          <div className="origin-dashboard__section-heading">
+            <div>
+              <h2 id="active-destinations-title">Dónde se movió tu dinero</h2>
+              <p>Cuentas y bolsillos activos con movimientos o presupuesto en este período.</p>
+            </div>
+            <a href="#destinations-title" className="context-text-link">Ver todos</a>
+          </div>
+          <ul className="origin-dashboard__active-list">
+            {activePeriodDestinations.slice(0, 3).map((destination) => (
+              <li key={destination.id}>
+                <span><strong>{destination.isPocket ? destination.accountName + ' / ' + destination.name : destination.name}</strong><small>{destination.categoryName ?? 'Sin categoría asignada'} · {destination.hasActivity ? 'Con movimientos' : 'Con presupuesto'}</small></span>
+                <span className="origin-dashboard__active-amount"><small>Disponible presupuestal</small><strong>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</strong></span>
+              </li>
+            ))}
+          </ul>
+          {activePeriodDestinations.length > 3 && <p className="context-helper mt-3">{activePeriodDestinations.length - 3} destinos más en el detalle de cuentas y bolsillos.</p>}
+        </section>
+      )}
 
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
