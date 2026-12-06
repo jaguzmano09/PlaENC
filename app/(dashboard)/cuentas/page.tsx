@@ -100,6 +100,46 @@ export default async function CuentasPage({
     walletsByAccount.set(w.account_id, list)
   }
 
+  const accountHasPeriodActivity = (account: Account) => {
+    const summary = summaryByCurrency.get(account.currency_code)
+    const movement = summary?.accountById.get(account.id)
+    const accountActivity = Boolean(movement && [
+      movement.ingreso,
+      movement.gasto,
+      movement.ahorro,
+      movement.inversion,
+      movement.transferencia,
+      movement.transferIn,
+      movement.transferOut,
+      movement.rollover,
+    ].some((value) => value !== 0))
+    const pocketActivity = (walletsByAccount.get(account.id) ?? []).some((wallet) => summary?.walletIdsWithMovement.has(wallet.id))
+    return accountActivity || pocketActivity
+  }
+  const accountHasPeriodBudget = (account: Account) => account.has_wallets
+    ? (walletsByAccount.get(account.id) ?? []).some((wallet) => budgetByTarget.has(`wallet:${wallet.id}`))
+    : budgetByTarget.has(`account:${account.id}`)
+  const orderedAccounts = [...(accounts ?? [])].sort((a, b) => {
+    const priority = (account: Account) => account.is_active && (accountHasPeriodActivity(account) || accountHasPeriodBudget(account)) ? 0 : account.is_active ? 1 : 2
+    return priority(a) - priority(b)
+      || Number(b.is_active) - Number(a.is_active)
+      || Number(accountHasPeriodActivity(b)) - Number(accountHasPeriodActivity(a))
+      || a.name.localeCompare(b.name, 'es-CO')
+  })
+
+  walletsByAccount.forEach((accountWallets, accountId) => {
+    if (!accountWallets) return
+    const account = (accounts ?? []).find((item) => item.id === accountId)
+    const summary = account ? summaryByCurrency.get(account.currency_code) : undefined
+    accountWallets.sort((a, b) => {
+      const priority = (wallet: Wallet) => wallet.is_active && (summary?.walletIdsWithMovement.has(wallet.id) || budgetByTarget.has(`wallet:${wallet.id}`)) ? 0 : wallet.is_active ? 1 : 2
+      return priority(a) - priority(b)
+        || Number(b.is_active) - Number(a.is_active)
+        || Number(Boolean(summary?.walletIdsWithMovement.has(b.id))) - Number(Boolean(summary?.walletIdsWithMovement.has(a.id)))
+        || a.name.localeCompare(b.name, 'es-CO')
+    })
+  })
+
   return (
     <div className="max-w-5xl">
       <WorkspacePageHeader
@@ -118,11 +158,11 @@ export default async function CuentasPage({
 
       {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
         <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>
-        <p className="text-xs text-ledger-muted">Abre una cuenta para crear bolsillos o revisar su disponible.</p>
+        <p className="text-xs text-ledger-muted">Activas con movimiento o presupuesto en {yearMonth}; luego, el resto de tus cuentas.</p>
       </div>}
 
       <div className="mt-4 space-y-5">
-        {(accounts ?? []).map((account) => (
+        {orderedAccounts.map((account) => (
           <section id={`cuenta-${account.id}`} key={account.id} className={`surface-card scroll-mt-6 overflow-hidden ${!account.is_active ? 'opacity-60' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 px-5 py-5 sm:px-6">
               <div className="flex items-start gap-3">

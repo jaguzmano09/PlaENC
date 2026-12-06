@@ -234,6 +234,8 @@ Category budget hierarchy — 2026-12-06: aligned each category's first read aro
 
 Dashboard destination hierarchy — 2026-12-06: added confirmed expense ranking by account or pocket with its assigned category, using PlaENC pine/roast chart accents and responsive full-width placement. Active destinations with selected-period activity rank first; inactive historical destinations remain identified and available. Pocket status now also respects the parent account's active state. No amounts are added twice; the existing grouped ledger remains the source for available totals. P5.5 remains open for authenticated visual review.
 
+Account management period priority — 2026-12-06: accounts and pockets with current status plus selected-period activity or budget now appear first; active but quiet destinations follow, and inactive history remains visible afterward. The month-specific context states the ordering rule. Financial values, controls, and account visibility are unchanged. P5.5 remains open for authenticated responsive review.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks
