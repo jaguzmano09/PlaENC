@@ -309,7 +309,8 @@ The `/mercado` module includes:
 
 When a list is completed, checked items with an actual price may create history
 records. Reopening a list removes history records created exclusively by that
-list.
+list. Completed lists and their items are read-only until an owner reopens the
+list; the database enforces this boundary as well as the interface.
 
 Operations must use `lib/actions/shopping-lists.ts` and respect ownership
 validation for the list, item, and store. Suggestions use only the latest own
@@ -331,10 +332,15 @@ trends against the previous observation.
 
 A purchase handoff creates durable `shopping_purchase_drafts` and line records
 from checked items that have actual prices, including items from multiple lists.
-The atomic confirmation function rechecks ownership, checked state, and actual
-prices before writing one confirmed expense transaction. It never completes a
-list automatically; estimates and unpriced lines are excluded from financial
-amounts.
+The owner-scoped handoff operation creates the draft and immutable line snapshot
+atomically, and repeated requests for the same current selection reuse its open
+draft. An item already used by a confirmed purchase cannot be used to create or
+confirm another purchase. The atomic confirmation function rechecks the snapshot
+against the owned source items, validates the selected COP account/pocket and
+budget through the transaction safeguards, and writes one confirmed expense.
+Unsaved item edits must be saved before completing a list or handing it off.
+Handoff never completes a list automatically; estimates and unpriced lines are
+excluded from financial amounts.
 
 ---
 

@@ -26,6 +26,16 @@ async function getUser() {
   return { supabase, user }
 }
 
+async function isListActive(supabase: Awaited<ReturnType<typeof createClient>>, listId: string) {
+  const { data } = await supabase.from('shopping_lists').select('status').eq('id', listId).maybeSingle()
+  return data?.status === 'activa'
+}
+
+async function isItemInActiveList(supabase: Awaited<ReturnType<typeof createClient>>, itemId: string) {
+  const { data: item } = await supabase.from('shopping_list_items').select('list_id').eq('id', itemId).maybeSingle()
+  return item ? isListActive(supabase, item.list_id) : false
+}
+
 export async function createStore(formData: FormData) {
   const { supabase, user } = await getUser()
   const name = requiredText(formData, 'name')
@@ -90,6 +100,7 @@ export async function updateShoppingList(formData: FormData) {
   const name = requiredText(formData, 'name')
   const storeId = requiredText(formData, 'store_id') || null
   if (!id || !name) redirect(`${SHOPPING_PATH}?error=Escribe el nombre de la lista`)
+  if (!await isListActive(supabase, id)) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de editarla')}`)
 
   const { error } = await supabase
     .from('shopping_lists')
@@ -103,6 +114,7 @@ export async function updateShoppingList(formData: FormData) {
 export async function deleteShoppingList(formData: FormData) {
   const { supabase } = await getUser()
   const id = requiredText(formData, 'id')
+  if (!id || !await isListActive(supabase, id)) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de eliminarla')}`)
   const { error } = await supabase.from('shopping_lists').delete().eq('id', id)
   if (error) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos completar la operación. Inténtalo de nuevo.')}`)
   revalidatePath(SHOPPING_PATH)
@@ -120,6 +132,7 @@ export async function addShoppingListItem(formData: FormData) {
   if (!listId || !name || !Number.isFinite(quantity) || quantity <= 0) {
     redirect(`${SHOPPING_PATH}?error=Completa el artículo y una cantidad válida`)
   }
+  if (!await isListActive(supabase, listId)) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de agregar artículos')}`)
 
   const { data: lastItem } = await supabase
     .from('shopping_list_items')
@@ -171,6 +184,7 @@ export async function updateShoppingListItem(formData: FormData) {
   if (!id || !name || !Number.isFinite(quantity) || quantity <= 0) {
     redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Datos inválidos para el artículo')}`)
   }
+  if (!await isItemInActiveList(supabase, id)) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de editar artículos')}`)
 
   const { error } = await supabase.from('shopping_list_items').update({
     name,
@@ -192,6 +206,7 @@ export async function toggleShoppingListItem(formData: FormData) {
   const id = requiredText(formData, 'id')
   const isChecked = formData.get('is_checked') === 'true'
   if (!id) return { error: 'No se encontró el artículo' }
+  if (!await isItemInActiveList(supabase, id)) return { error: 'Reabre la lista antes de cambiar sus artículos' }
 
   const { error } = await supabase
     .from('shopping_list_items')
@@ -206,6 +221,7 @@ export async function toggleShoppingListItem(formData: FormData) {
 export async function deleteShoppingListItem(formData: FormData) {
   const { supabase } = await getUser()
   const id = requiredText(formData, 'id')
+  if (!id || !await isItemInActiveList(supabase, id)) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de eliminar artículos')}`)
   const { error } = await supabase.from('shopping_list_items').delete().eq('id', id)
   if (error) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos completar la operación. Inténtalo de nuevo.')}`)
   revalidatePath(SHOPPING_PATH)
@@ -289,30 +305,15 @@ export async function reopenShoppingList(formData: FormData) {
 }
 
 export async function createShoppingPurchaseDraft(formData: FormData) {
-  const { supabase, user } = await getUser()
+  const { supabase } = await getUser()
   const requestedListIds = formData.getAll('list_id').map(String).filter(Boolean)
   if (!requestedListIds.length) redirect(`${SHOPPING_PATH}?error=Selecciona al menos una lista`)
 
-  // Only checked lines with an actual price are eligible; estimates never become financial data.
-  const { data: items, error: itemsError } = await supabase
-    .from('shopping_list_items')
-    .select('id, list_id, name, quantity, unit, actual_unit_price, shopping_lists!inner(name)')
-    .in('list_id', requestedListIds)
-    .eq('is_checked', true)
-    .not('actual_unit_price', 'is', null)
-  if (itemsError || !items?.length) redirect(`${SHOPPING_PATH}?error=No hay artículos marcados con precio real`)
-
-  const listNames = Array.from(new Set(items.map((item) => (item.shopping_lists as unknown as { name: string }).name)))
-  const { data: draft, error: draftError } = await supabase.from('shopping_purchase_drafts').insert({
-    user_id: user.id,
-    description: `Compra de mercado: ${listNames.join(', ')}`,
-  }).select('id').single()
-  if (draftError || !draft) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No se pudo crear el borrador.')}`)
-
-  const { error: linesError } = await supabase.from('shopping_purchase_draft_lines').insert(items.map((item) => ({
-    draft_id: draft.id, item_id: item.id, list_id: item.list_id, name: item.name,
-    quantity: item.quantity, unit: item.unit, actual_unit_price: item.actual_unit_price,
-  })))
-  if (linesError) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos completar la operación. Inténtalo de nuevo.')}`)
-  redirect(`/transacciones/nueva?purchase_draft_id=${draft.id}`)
+  const { data: draftId, error } = await supabase.rpc('create_shopping_purchase_draft', {
+    p_list_ids: Array.from(new Set(requestedListIds)),
+  })
+  if (error || !draftId) {
+    redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos preparar la compra. Revisa que los artículos sigan marcados, tengan precio real y no formen parte de un gasto registrado.')}`)
+  }
+  redirect(`/transacciones/nueva?purchase_draft_id=${draftId}`)
 }

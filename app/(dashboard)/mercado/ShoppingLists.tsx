@@ -99,6 +99,7 @@ export function ShoppingLists({
       value('name') !== item.name ||
       value('quantity') !== String(item.quantity) ||
       value('unit') !== item.unit ||
+      value('group_name') !== (item.group_name ?? '') ||
       value('estimated_unit_price') !== (item.estimated_unit_price == null ? '' : String(item.estimated_unit_price)) ||
       value('actual_unit_price') !== (item.actual_unit_price == null ? '' : String(item.actual_unit_price))
     setDirtyItems((current) => ({ ...current, [item.id]: dirty }))
@@ -132,7 +133,10 @@ export function ShoppingLists({
             <select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)} className="input" aria-label="Filtrar por tienda"><option value="todas">Todas las tiendas</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
             <input type="date" lang="es-CO" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="input" aria-label="Filtrar por fecha: creación para activas y finalización para completadas" />
           </div>
-          {selectedForPurchase.size > 0 && <form action={createShoppingPurchaseDraft} className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-3"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button className="btn btn-primary mt-2 w-full sm:w-auto">Preparar compra consolidada</button></form>}
+          {selectedForPurchase.size > 0 && (() => {
+            const selectedHasUnsavedChanges = lists.some((list) => selectedForPurchase.has(list.id) && list.shopping_list_items.some((item) => dirtyItems[item.id]))
+            return <form action={createShoppingPurchaseDraft} className="rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-3"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<button disabled={selectedHasUnsavedChanges || isPending} className="btn btn-primary mt-2 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Preparar compra consolidada</button></form>
+          })()}
       {filteredLists.map((list) => {
         const quantityFor = (item: Item) => quantityOverrides[item.id] ?? item.quantity
         const priceFor = (item: Item) => Object.prototype.hasOwnProperty.call(priceOverrides, item.id) ? priceOverrides[item.id] : item.actual_unit_price
@@ -146,6 +150,7 @@ export function ShoppingLists({
         const unpricedRemaining = list.shopping_list_items.filter((item) => !isItemChecked(item) && estimateFor(item) == null).length
         const store = stores.find((s) => s.id === list.store_id)?.name
         const isOpen = open === list.id
+        const hasUnsavedItems = list.shopping_list_items.some((item) => dirtyItems[item.id])
 
         return (
           <section key={list.id} className="panel overflow-hidden">
@@ -165,7 +170,7 @@ export function ShoppingLists({
                   </div>
                   {(estimateForUnpriced > 0 || unpricedChecked > 0 || Object.keys(priceOverrides).length > 0 || Object.keys(estimateOverrides).length > 0) && <p className="mt-1 text-xs text-ledger-muted">Incluye precios estimados cuando falta el real. Los precios editados aquí se reflejan al instante; guarda el artículo para conservarlos.{unpricedChecked > 0 ? ` ${unpricedChecked} artículos marcados aún no tienen precio.` : ''}</p>}
                 </div>
-                <div className="flex flex-col gap-3 rounded-xl border border-black/5 bg-ledger-paper/60 p-4 sm:flex-row sm:items-end">
+                {list.status === 'activa' ? <div className="flex flex-col gap-3 rounded-xl border border-black/5 bg-ledger-paper/60 p-4 sm:flex-row sm:items-end">
                   <form action={updateShoppingList} className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
                     <input type="hidden" name="id" value={list.id} />
                     <label className="flex-1 text-xs text-ledger-muted">
@@ -185,7 +190,7 @@ export function ShoppingLists({
                     <input type="hidden" name="id" value={list.id} />
                     <button className="btn-link btn-sm text-red-700" type="submit">Eliminar lista</button>
                   </form>
-                </div>
+                </div> : <p className="rounded-xl border border-black/5 bg-ledger-paper/60 p-4 text-sm text-ledger-muted">Esta lista está completada y su historial está protegido. Para cambiarla, primero debes reabrirla.</p>}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-black/5 bg-ledger-paper/60 p-3 text-center">
                     <p className="text-xs uppercase tracking-wide text-ledger-muted">Estimado</p>
@@ -204,6 +209,18 @@ export function ShoppingLists({
                   {[...list.shopping_list_items].sort((a, b) => a.position - b.position).map((item) => {
                     const checkedState = isItemChecked(item)
                     const expanded = expandedItems.has(item.id)
+                    if (list.status === 'completada') return (
+                      <div key={item.id} className={`rounded-xl border p-3 ${item.is_checked ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
+                        <div className="flex items-center gap-3">
+                          <span aria-label={item.is_checked ? 'Artículo marcado' : 'Artículo sin marcar'} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-black/20 bg-white text-sm">{item.is_checked ? '✓' : '—'}</span>
+                          <button type="button" onClick={() => setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next })} aria-expanded={expanded} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
+                            <span className={`truncate text-base font-medium ${item.is_checked ? 'text-ledger-muted line-through' : 'text-ledger-text'}`}>{item.name}</span>
+                            <span className="shrink-0 text-xs text-ledger-muted">{expanded ? 'Ocultar' : 'Detalles'}</span>
+                          </button>
+                        </div>
+                        {expanded && <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-black/5 pt-3 text-sm"><div><dt className="text-xs text-ledger-muted">Cantidad</dt><dd>{item.quantity} {item.unit}</dd></div><div><dt className="text-xs text-ledger-muted">Grupo</dt><dd>{item.group_name || 'Sin grupo'}</dd></div><div><dt className="text-xs text-ledger-muted">Precio estimado</dt><dd>{money(item.estimated_unit_price)}</dd></div><div><dt className="text-xs text-ledger-muted">Precio real</dt><dd>{money(item.actual_unit_price)}</dd></div></dl>}
+                      </div>
+                    )
                     return (
                     <form key={item.id} action={updateShoppingListItem} className={`rounded-xl border p-3 ${checkedState ? 'border-ledger-green/30 bg-ledger-green/5' : 'border-black/10 bg-white/70'}`}>
                       <input type="hidden" name="id" value={item.id} />
@@ -222,7 +239,7 @@ export function ShoppingLists({
                       </div>
                       {expanded && <div className="mt-3 border-t border-black/5 pt-3">
                         <label className="block text-xs font-medium text-ledger-muted">Artículo<input name="name" list="shopping-item-suggestions" defaultValue={item.name} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full text-base" /></label>
-                        <label className="mt-3 block text-xs text-ledger-muted">Grupo libre <input name="group_name" defaultValue={item.group_name ?? ''} placeholder="Ej. Despensa" className="input mt-1 w-full" /></label>
+                        <label className="mt-3 block text-xs text-ledger-muted">Grupo libre <input name="group_name" defaultValue={item.group_name ?? ''} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} placeholder="Ej. Despensa" className="input mt-1 w-full" /></label>
                         <div className="mt-3 grid grid-cols-2 gap-2">
                         <label className="text-xs text-ledger-muted">Cantidad<input name="quantity" type="number" min="0.001" step="0.001" defaultValue={item.quantity} onChange={(event) => { setQuantityOverrides((current) => ({ ...current, [item.id]: Number(event.target.value) || 0 })); updateDirtyState(item, event.currentTarget.form) }} className="input mt-1 w-full" /></label>
                         <label className="text-xs text-ledger-muted">Unidad<select name="unit" defaultValue={item.unit} onChange={(event) => updateDirtyState(item, event.currentTarget.form)} className="input mt-1 w-full">{units.map((unit) => <option key={unit}>{unit}</option>)}</select></label>
@@ -257,7 +274,7 @@ export function ShoppingLists({
                   )}
                 </form>}
                 <div className="grid gap-2 border-t border-black/10 pt-5 sm:flex sm:flex-wrap">
-                  {list.status === 'activa' ? <form action={completeShoppingList}><input type="hidden" name="id" value={list.id} /><input type="hidden" name="observed_on" value={new Date().toLocaleDateString('en-CA')} /><button className="btn btn-primary w-full sm:w-auto">Completar lista</button></form> : <form action={reopenShoppingList}><input type="hidden" name="id" value={list.id} /><button className="btn btn-secondary w-full sm:w-auto">Reabrir lista</button></form>}
+                  {list.status === 'activa' ? <><form action={completeShoppingList}><input type="hidden" name="id" value={list.id} /><input type="hidden" name="observed_on" value={new Date().toLocaleDateString('en-CA')} /><button disabled={hasUnsavedItems || isPending} className="btn btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Completar lista</button></form>{hasUnsavedItems && <p role="status" className="self-center text-sm text-amber-800">Guarda los cambios pendientes antes de completar la lista.</p>}</> : <form action={reopenShoppingList}><input type="hidden" name="id" value={list.id} /><button className="btn btn-secondary w-full sm:w-auto">Reabrir lista</button></form>}
                   <button type="button" onClick={() => setSelectedForPurchase((current) => new Set(current).add(list.id))} className="btn btn-secondary w-full sm:w-auto">Incluir en compra consolidada</button>
                   <form action={duplicateShoppingList}><input type="hidden" name="id" value={list.id} /><button className="btn btn-secondary w-full sm:w-auto">Duplicar sin marcar</button></form>
                 </div>

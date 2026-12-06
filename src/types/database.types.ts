@@ -1202,6 +1202,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_shopping_purchase_draft: {
+        Args: { p_list_ids: string[] }
+        Returns: string
+      }
       record_product_event: {
         Args: { p_event_name: string }
         Returns: undefined
