@@ -16,7 +16,7 @@ The family expresses the owner's cultural inspiration without telling a personal
 
 The finca watermark is shared by workspace headings. Each main financial route has its own low-opacity page scene: harvesting, drying, packing, record keeping, market, review, pruning, mail, tools or landscape. See [asset provenance](coffee-scenes-provenance.json) and [interface rules](../../../DESIGN.md).
 
-Warm paper, ivory canvas, foliage green and restrained clay colors connect images and interface surfaces. Panels recede gently at their edges, while fields and primary figures keep readable grounds. Financial language stays literal and Spanish.
+Warm paper, ivory canvas, foliage green and restrained clay colors connect images and interface surfaces. Shared panels use a visible asymmetric opacity fade so the route-specific scene reads through the page without compromising text contrast; fields and primary financial figures retain an opaque canvas ground. The dashboard's foreign-currency accounts use a dedicated disclosure header, show assigned categories in both the currency overview and account rows, and clearly separate original-currency and COP reference values. Financial language stays literal and Spanish.
 
 ## Evidence boundary
 

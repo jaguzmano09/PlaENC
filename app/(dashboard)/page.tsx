@@ -67,19 +67,29 @@ export default async function DashboardHomePage({
   ])
 
   const categories = categoriesData as DashboardCategory[] | null
+  const categoryNameById = new Map((categories ?? []).map((category) => [category.id, category.name]))
   const allCopAccounts = (accountsData ?? []) as DashboardAccount[]
   const accounts = allCopAccounts.filter((account) => account.is_active)
   const foreignAccounts = (foreignAccountsData ?? []) as DashboardAccount[]
   const foreignCurrencies = Array.from(new Set(foreignAccounts.map((account) => account.currency_code)))
   const foreignSummaries = new Map(await Promise.all(foreignCurrencies.map(async (currency) => [currency, await getMonthSummary(supabase, monthStart, currency)] as const)))
   const foreignCopRates = await getDailyCopReferenceRates(foreignCurrencies, todayInBogota())
-  const foreignTotals = foreignCurrencies.map((currency) => ({
-    currency,
-    amount: foreignAccounts.filter((account) => account.currency_code === currency).reduce(
-      (total, account) => total + (foreignSummaries.get(currency)?.accountById.get(account.id)?.balance ?? 0), 0,
-    ),
-    rate: foreignCopRates[currency],
-  }))
+  const foreignTotals = foreignCurrencies.map((currency) => {
+    const currencyAccounts = foreignAccounts.filter((account) => account.currency_code === currency)
+    const categories = Array.from(new Set(currencyAccounts.map((account) =>
+      account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría asignada',
+    )))
+
+    return {
+      currency,
+      accountCount: currencyAccounts.length,
+      categories,
+      amount: currencyAccounts.reduce(
+        (total, account) => total + (foreignSummaries.get(currency)?.accountById.get(account.id)?.balance ?? 0), 0,
+      ),
+      rate: foreignCopRates[currency],
+    }
+  })
   const foreignTotalCop = foreignTotals.reduce((total, item) => total + (item.rate ? item.amount * item.rate.rateToCop : 0), 0)
   const missingForeignRates = foreignTotals.filter((item) => !item.rate).length
   const copAccountIds = new Set(allCopAccounts.map((account) => account.id))
@@ -91,7 +101,6 @@ export default async function DashboardHomePage({
   const accountBudgetById = new Map((accountBudgets ?? []).map((budget) => [budget.account_id, budget]))
   const categoryBudgetById = new Map((categoryBudgets ?? []).map((budget) => [budget.category_id, budget]))
 
-  const categoryNameById = new Map((categories ?? []).map((c) => [c.id, c.name]))
   const daysInSelectedPeriod = new Date(Number(selectedPeriod.slice(0, 4)), Number(selectedPeriod.slice(5, 7)), 0).getDate()
   const dailyTotals = new Map(Array.from(summary.expenseCharts.daily, ([date, value]) => [date.slice(8, 10), value]))
   const dailyAverage = Array.from(dailyTotals.values()).reduce((sum, value) => sum + value, 0) / daysInSelectedPeriod
@@ -308,6 +317,9 @@ export default async function DashboardHomePage({
                 <div key={item.currency} className="origin-dashboard__currency-row">
                   <dt>
                     <span className="font-semibold text-ledger-text">{formatMoney(item.amount, item.currency)}</span>
+                    <span className="origin-dashboard__currency-categories">
+                      {item.accountCount} {item.accountCount === 1 ? 'cuenta' : 'cuentas'} · {item.categories.length === 1 ? 'Categoría: ' : 'Categorías: '}{item.categories.join(' · ')}
+                    </span>
                     {item.rate && <span className="block text-xs text-ledger-muted">1 {item.currency} = {formatCOP(item.rate.rateToCop)} · {item.rate.rateDate}</span>}
                     {!item.rate && <span className="block text-xs text-amber-800">Sin tasa de referencia disponible</span>}
                   </dt>
@@ -428,13 +440,31 @@ export default async function DashboardHomePage({
           <div className="origin-dashboard__empty"><h3>Aún no hay cuentas en COP</h3><p>Crea una cuenta en pesos y, si lo necesitas, separa su dinero en bolsillos.</p><Link href={'/cuentas?month=' + selectedPeriod} className="btn btn-primary btn-sm mt-4">Crear cuenta</Link></div>
         )}
         {foreignAccountRows.length > 0 && (
-          <details open className="context-secondary-disclosure origin-dashboard__foreign-accounts"><summary>Cuentas en otras monedas · {foreignAccountRows.length}<span className="context-chevron" aria-hidden="true" /></summary>
-            <p className="context-helper py-3">Resultado calculado del período en su moneda original. El equivalente COP es una referencia diaria.</p>
-            <ul className="origin-dashboard__foreign-list">
+          <details open className="context-secondary-disclosure origin-dashboard__foreign-accounts">
+            <summary aria-controls="foreign-account-list">
+              <span className="foreign-accounts__mark" aria-hidden="true">
+                <svg viewBox="0 0 40 40" fill="none">
+                  <circle cx="14" cy="15" r="8.5" />
+                  <circle cx="26" cy="25" r="8.5" />
+                  <path d="M14 10.5v9m-2.7-6.6h3.2a1.8 1.8 0 0 1 0 3.6h-3.2m17 5v9m-2.7-6.6h3.2a1.8 1.8 0 0 1 0 3.6h-3.2" />
+                  <path d="M20 8.5h7.5m0 0-2.4-2.4m2.4 2.4-2.4 2.4M20 31.5h-7.5m0 0 2.4-2.4m-2.4 2.4 2.4 2.4" />
+                </svg>
+              </span>
+              <span className="foreign-accounts__title">
+                <strong>Cuentas en otras monedas</strong>
+                <small>Saldos originales y su referencia aproximada en COP</small>
+              </span>
+              <span className="foreign-accounts__count">{foreignAccountRows.length} {foreignAccountRows.length === 1 ? 'cuenta' : 'cuentas'}</span>
+              <span className="context-chevron" aria-hidden="true" />
+            </summary>
+            <div id="foreign-account-list" className="foreign-accounts__content">
+              <p className="context-helper">El saldo corresponde al período seleccionado. La conversión a COP usa una tasa diaria de referencia y es estimada.</p>
+              <ul className="origin-dashboard__foreign-list">
               {foreignAccountRows.map(({ account, balance, rate }) => (
                 <ForeignAccountCard key={account.id} name={account.name} currencyCode={account.currency_code} categoryName={account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : null} isActive={account.is_active} balance={balance} rate={rate} />
               ))}
-            </ul>
+              </ul>
+            </div>
           </details>
         )}
       </div></details>

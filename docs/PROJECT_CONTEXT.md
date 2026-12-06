@@ -33,6 +33,11 @@ Confirmed audience: individuals in Colombia, COP, America/Bogota. The owner chos
 - PWA manifest, icons, service worker, and offline page. This does not provide offline financial editing: the worker only implements a navigation fallback.
 - Original verification found public PWA assets redirecting to login (F13). The first P1 delivery corrected exact-path access before session/database work; GET/HEAD and private-path boundaries pass locally. Full installation/offline lifecycle remains unverified.
 
+## Current visual treatment (2026-12-06)
+
+- Shared workspace panels use an asymmetric opacity gradient so each route's coffee-growing watermark is visible through the page surface. Financial inputs remain opaque; important figures retain a readable canvas ground. The visibility was increased after owner feedback that the earlier fade was too subtle.
+- The dashboard's foreign-currency accounts appear in a dedicated nested disclosure with a descriptive heading and account count. Assigned categories are shown in both the per-currency overview and each individual account. Each account keeps the period result in its original currency visually primary and presents its COP conversion separately as a dated daily reference estimate. These are presentation changes; financial calculations and stored data are unchanged. See [DESIGN.md](../DESIGN.md).
+
 ## Route map
 
 | Area | Routes | Responsibility |

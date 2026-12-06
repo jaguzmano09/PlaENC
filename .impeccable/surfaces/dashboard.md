@@ -21,6 +21,9 @@ FINISH: code-led surfaces end with a finish review and verdict; write DESIGN.md 
 - Derive every displayed figure from current server data. The concept sketch's sample figures and exchange rate are illustrative and must not enter the application.
 - Make available amounts, budget allocations, confirmed spending, rollover, estimated daily yield, and FX reference visibly distinguishable. Do not label calculated estimates as verified cash balances.
 - Render foreign-currency totals in their original currencies and show their COP reference separately, with the reference date/rate made clear where available. Never add unlike currencies without labeling the COP conversion.
+- Include the assigned category names beside per-currency totals and on each foreign-currency account row, including an explicit unassigned state.
+- Make the foreign-account collection read as a distinct dashboard subsection with an informative heading, account count, and responsive native disclosure; do not style it as a subtitle.
+- Let the route illustration show through shared page-panel gradients more clearly while retaining readable contrast; keep inputs and key financial amounts on opaque or high-contrast grounds.
 - Prioritize accounts with selected-month movement or a budget; group pockets under their account and place quiet accounts in a secondary disclosure. The compact account and category summaries expose relevant labels and amounts without requiring expansion. Keep all detail accessible through native disclosures.
 - Use restrained coffee-region references: warm paper, pine, clay and contour/branch lines; reserve clear, untextured surfaces for figures and controls.
 - Cover loading, query error, empty workspace, missing category/budget, no activity, pending review, overspent category, negative available, missing FX reference, and many-account states.
