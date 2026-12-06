@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { ReviewCard } from './ReviewCard'
 import { resolveDuplicate } from '@/lib/actions/review'
 import { RolloverReviewCard } from './RolloverReviewCard'
@@ -164,18 +165,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <header className="relative overflow-hidden rounded-[1.75rem] border border-ledger-green/15 bg-gradient-to-br from-[#163c2a] via-ledger-green to-[#4a9568] px-5 py-7 text-white shadow-[0_18px_42px_rgba(20,37,29,0.12)] sm:px-8 sm:py-9">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Centro de control</p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-serif text-3xl text-white sm:text-4xl">Bandeja de revisión</h1>
-            <p className="mt-2 max-w-xl text-sm text-white/75">Revisa y confirma los movimientos que necesitan tu decisión.</p>
-          </div>
-          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur">
-            {pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender
-          </span>
-        </div>
-      </header>
+      <WorkspacePageHeader title="Bandeja de revisión" description="Revisa y confirma los movimientos que necesitan tu decisión." context={`${pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender`} />
 
       {reviewError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{reviewError}</p>}
 

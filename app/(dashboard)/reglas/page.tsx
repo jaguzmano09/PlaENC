@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createRule, toggleRuleActive, deleteRule } from '@/lib/actions/rules'
 
 interface Rule {
@@ -37,11 +38,7 @@ export default async function ReglasPage() {
 
   return (
     <div className="max-w-4xl">
-      <header className="border-b border-black/10 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Automatización</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Reglas de categorización</h1>
-        <p className="mt-1 text-sm text-ledger-muted">Administra las reglas manuales y los aprendizajes de tus correcciones.</p>
-      </header>
+      <WorkspacePageHeader title="Reglas de categorización" description="Administra las reglas manuales y los aprendizajes de tus correcciones." context="Automatización" />
 
       <div className="mt-8 space-y-3">
         {rules.map((rule) => (

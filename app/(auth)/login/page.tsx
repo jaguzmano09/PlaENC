@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { TurnstileChallenge } from '@/components/TurnstileChallenge'
+import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 
 type Mode = 'login' | 'signup' | 'magic' | 'recovery'
 
@@ -196,8 +197,7 @@ export default function LoginPage() {
       <section className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(23rem,.75fr)] lg:gap-16">
           <div className="relative z-10 max-w-2xl pt-2">
-            <p className="eyebrow">Tu espacio financiero personal</p>
-            <h1 className="mt-5 font-serif text-5xl leading-[0.92] tracking-tight text-ledger-text sm:text-6xl lg:text-7xl">
+            <h1 className="font-serif text-5xl leading-[0.92] tracking-tight text-ledger-text sm:text-6xl lg:text-7xl">
               Entiende tu dinero.<br />
               <span className="text-ledger-green">Decide con tranquilidad.</span>
             </h1>
@@ -211,10 +211,9 @@ export default function LoginPage() {
               <a href="#acceso" onClick={() => selectMode('signup')} className="btn btn-primary">Crear mi cuenta</a>
               <a href="#como-funciona" className="btn btn-secondary">Conocer la plataforma</a>
             </div>
-            <p className="mt-4 flex items-center gap-2 text-xs text-ledger-muted">
-              <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-              Las integraciones de correo y captura por foto se habilitan progresivamente según su confiabilidad.
-            </p>
+            <div className="coffee-origin-art mt-8" aria-hidden="true">
+              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
+            </div>
           </div>
 
           <section id="acceso" aria-labelledby="access-title" className="relative z-10 scroll-mt-6 rounded-[1.75rem] border border-ledger-line bg-white/95 p-6 shadow-[0_20px_50px_rgba(20,37,29,0.11)] sm:p-8">
@@ -224,8 +223,7 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-7">
-              <p className="eyebrow">{mode === 'signup' ? 'Crea tu espacio' : mode === 'recovery' ? 'Recuperación segura' : mode === 'magic' ? 'Acceso por correo' : 'Qué bueno verte'}</p>
-              <h2 id="access-title" className="mt-2 font-serif text-3xl tracking-tight text-ledger-text">{mode === 'signup' ? 'Empieza con claridad' : mode === 'recovery' ? 'Recupera tu acceso' : mode === 'magic' ? 'Entra con un enlace' : 'Continúa donde quedaste'}</h2>
+              <h2 id="access-title" className="font-serif text-3xl tracking-tight text-ledger-text">{mode === 'signup' ? 'Empieza con claridad' : mode === 'recovery' ? 'Recupera tu acceso' : mode === 'magic' ? 'Entra con un enlace' : 'Continúa donde quedaste'}</h2>
               <p className="mt-2 text-sm leading-6 text-ledger-muted">{mode === 'signup' ? 'Configura tu espacio y registra tu primer movimiento a tu ritmo.' : mode === 'recovery' ? 'Te enviaremos un enlace seguro para elegir una contraseña nueva.' : mode === 'magic' ? 'Te enviaremos un enlace de un solo uso para entrar sin contraseña.' : 'Accede a tu espacio financiero personal.'}</p>
             </div>
 

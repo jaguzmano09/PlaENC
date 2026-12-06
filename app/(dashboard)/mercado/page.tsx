@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createShoppingList, createStore, deleteStore, updateStore } from '@/lib/actions/shopping-lists'
 import { PriceMemory } from './PriceMemory'
 import { ShoppingLists } from './ShoppingLists'
@@ -68,13 +69,7 @@ export default async function MercadoPage({
 
   return (
     <div className="max-w-6xl">
-      <header className="relative overflow-hidden rounded-[1.75rem] border border-ledger-green/15 bg-gradient-to-br from-[#163c2a] via-ledger-green to-[#4a9568] px-5 py-7 text-white shadow-[0_18px_42px_rgba(20,37,29,0.12)] sm:px-8 sm:py-9">
-        <h1 className="font-serif text-3xl tracking-tight text-white sm:text-4xl">Lista de mercado</h1>
-        <p className="mt-2 max-w-xl text-sm text-white/80">Organiza lo que necesitas, sigue el total mientras compras y guarda precios reales para la próxima vez.</p>
-        <div className="mt-6 sm:absolute sm:right-8 sm:top-8 sm:mt-0">
-          <Link href="#nueva-lista" className="btn border border-white/20 bg-white text-ledger-green shadow-lg hover:bg-white/90">Nueva lista</Link>
-        </div>
-      </header>
+      <WorkspacePageHeader title="Lista de mercado" description="Organiza lo que necesitas, sigue el total mientras compras y guarda precios reales para la próxima vez." actions={<Link href="#nueva-lista" className="btn btn-primary">Nueva lista</Link>} />
       {params.error && (
         <p role="alert" className="feedback feedback-error mt-4">{displayError(params.error)}</p>
       )}

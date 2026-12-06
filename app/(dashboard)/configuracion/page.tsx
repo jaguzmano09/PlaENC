@@ -1,13 +1,10 @@
 import Link from 'next/link'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 
 export default function SettingsPage() {
   return (
     <div className="max-w-4xl">
-      <header className="border-b border-black/10 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Preferencias</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Configuración</h1>
-        <p className="mt-1 text-sm text-ledger-muted">Administra las preferencias generales de tu espacio financiero.</p>
-      </header>
+      <WorkspacePageHeader title="Configuración" description="Administra las preferencias generales de tu espacio financiero." context="Preferencias" />
       <section className="panel mt-7 p-6 sm:p-8">
         <p className="section-label">Tus datos</p>
         <h2 className="mt-2 font-serif text-2xl text-ledger-text">Consulta y conserva tu información</h2>

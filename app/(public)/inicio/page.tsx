@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 
 export const metadata: Metadata = {
   title: 'Organiza tu plata en contexto',
@@ -38,9 +39,12 @@ export default function HomePage() {
               <a href="#como-funciona" className="btn btn-secondary">Ver cómo funciona</a>
             </div>
             <p className="mt-5 text-sm leading-6 text-ledger-muted">Para tus finanzas personales en Colombia. Montos en pesos colombianos.</p>
+            <div className="coffee-origin-art coffee-origin-art--public mt-7" aria-hidden="true">
+              <CoffeeLandscapeArt className="coffee-origin-art__landscape" />
+            </div>
           </div>
 
-          <div aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
+          <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
             <div className="absolute -inset-5 rounded-[2rem] border border-ledger-green/10" aria-hidden="true" />
             <div className="relative overflow-hidden rounded-[1.6rem] border border-ledger-line bg-white p-5 shadow-[0_24px_65px_rgba(20,37,29,0.12)] sm:p-7">
               <div className="flex items-center justify-between border-b border-ledger-line pb-5">
@@ -53,7 +57,7 @@ export default function HomePage() {
                 <div className="my-4 h-px bg-ledger-line" />
                 <div className="flex items-start justify-between gap-3">
                   <div><p className="text-xs font-medium text-ledger-muted">Bolsillo</p><p className="mt-1 font-semibold text-ledger-text">Viaje</p></div>
-                  <span aria-hidden="true" className="mt-2 text-ledger-green">→</span>
+                  <svg aria-hidden="true" className="mt-2 shrink-0 text-ledger-green" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   <div className="text-right"><p className="text-xs font-medium text-ledger-muted">Categoría</p><p className="mt-1 font-semibold text-ledger-text">Viajes</p></div>
                 </div>
               </div>
@@ -62,7 +66,7 @@ export default function HomePage() {
                 <span className="rounded-xl bg-ledger-green px-3 py-2 text-xs font-medium text-white">En contexto</span>
               </div>
             </div>
-          </div>
+          </figure>
         </div>
       </section>
 

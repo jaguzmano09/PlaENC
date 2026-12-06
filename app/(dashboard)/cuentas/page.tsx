@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import {
   createWallet,
   createYieldConfig,
@@ -100,24 +101,11 @@ export default async function CuentasPage({
 
   return (
     <div className="max-w-5xl">
-      <header className="border-b border-black/10 pb-6">
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-serif text-3xl text-ledger-text sm:text-4xl">Cuentas y bolsillos</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-ledger-muted">
-              Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-ledger-green/15 bg-ledger-green/5 px-4 py-3 text-right">
-            <p className="text-2xl font-semibold text-ledger-green">{(accounts ?? []).length}</p>
-            <p className="text-xs text-ledger-muted">cuentas registradas</p>
-          </div>
-        </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-ledger-muted">Disponible incluye movimientos del mes y rendimiento estimado.</p>
-          <MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" />
-        </div>
-      </header>
+      <WorkspacePageHeader
+        title="Cuentas y bolsillos"
+        description="Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar. Disponible incluye movimientos del mes y rendimiento estimado."
+        context={<><span>{(accounts ?? []).length} cuentas registradas</span><MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" /></>}
+      />
 
       {params.error && <p role="alert" className="feedback feedback-error mt-5">{decodeURIComponent(params.error)}</p>}
       {params.success && <p role="status" className="feedback feedback-success mt-5">{decodeURIComponent(params.success)}</p>}

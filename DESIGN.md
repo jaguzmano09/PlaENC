@@ -1,0 +1,22 @@
+# PlaENC interface design
+
+Status: first visual-system pass implemented on 2026-12-06. The dashboard keeps its finance-specific composition; this document records shared interface rules, not a final brand or launch approval.
+
+## Identity
+
+- Keep the product recognizable as personal-finance software. Use literal financial terms and keep Spanish product copy.
+- Use the owner-approved coffee-growing direction as visual language: cultivated slopes, connected paths, crop contours, and drying-rack geometry. Do not turn the owner's private origin story into public product copy.
+- Use the landscape illustration on the public homepage and access page. Inside the workspace, use only a small contour-and-drying-rack mark in page headings. Never put scenery or texture behind numbers, forms, or transaction controls.
+- Preserve the connected-allocations PlaENC mark. These decorative motifs do not imply bank connections, transfers, investment returns, or financial guarantees.
+
+## Shared interface
+
+- Newsreader is the editorial heading face; self-hosted Manrope is the interface face. Both are loaded locally through `next/font/local`.
+- CSS variables in `app/globals.css` define paper, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
+- Use `WorkspacePageHeader` for workspace page titles, descriptions, controls, and optional context. Keep the dashboard's financial masthead specialized. Consent and irreversible-action screens may keep their distinct structure while using the same type and surface tokens.
+- Keep figures and forms on plain, high-contrast surfaces. Roast/harvest accents are decorative; status colors retain their existing meaning.
+- At narrow widths, stack actions and context, preserve readable long amounts/names, and avoid horizontal overflow. Keep financial formulas, labels, routes, and actions unchanged during visual work unless separately approved.
+
+## Verification boundary
+
+This pass must still be checked in a browser at desktop and mobile widths, including contrast, keyboard focus, and text overflow. It does not certify accessibility, user recognition, a final logo, or release readiness.

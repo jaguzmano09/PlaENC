@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { getExpenseLocationStatusesWithYield } from '@/lib/data/expense-location-status'
 import { todayInBogota, yearMonthToDate } from '@/lib/date-utils'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
@@ -32,11 +33,7 @@ export default async function NuevaTransaccionPage({
 
   return (
     <div className="max-w-2xl">
-      <header className="border-b border-black/10 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Registro financiero</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Nueva transacción</h1>
-        <p className="mt-1 text-sm text-ledger-muted">Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente.</p>
-      </header>
+      <WorkspacePageHeader title="Nueva transacción" description="Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente." />
       {category_error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(category_error)}</p>}
       {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
       {draft && <p className="mt-4 rounded-sm border border-ledger-green/20 bg-ledger-green/5 p-3 text-sm">Compra consolidada: <strong>${draftTotal.toFixed(2)}</strong>. Solo se confirmará con los precios reales seleccionados.</p>}

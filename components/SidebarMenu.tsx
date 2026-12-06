@@ -63,7 +63,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
   }, [open, closeMenu])
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-black/[0.07] bg-white/85 shadow-[0_4px_20px_rgba(20,37,29,0.06)] backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-ledger-line bg-ledger-paper/95 shadow-[0_4px_20px_rgba(20,37,29,0.06)] backdrop-blur-xl">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-ledger-green">
         Saltar al contenido
       </a>

@@ -11,6 +11,12 @@ const config: Config = {
 				"ledger-line": "rgb(var(--line) / <alpha-value>)",
 				"ledger-text": "rgb(var(--ink) / <alpha-value>)",
 				"ledger-muted": "rgb(var(--muted) / <alpha-value>)",
+				"ledger-roast": "rgb(var(--roast) / <alpha-value>)",
+				"ledger-harvest": "rgb(var(--harvest) / <alpha-value>)",
+			},
+			fontFamily: {
+				serif: ["var(--font-editorial)", "Georgia", "serif"],
+				sans: ["var(--font-interface)", "system-ui", "sans-serif"],
 			},
 		},
 	},

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { SupportInbox, type AdminSupportRequest } from '@/components/admin/SupportInbox'
 
 type ProductEventMetric = {
@@ -43,11 +44,7 @@ export default async function AdminPage() {
 
   return (
     <div className="max-w-6xl space-y-7">
-      <header className="relative overflow-hidden rounded-[1.75rem] border border-ledger-green/15 bg-gradient-to-br from-[#163c2a] via-ledger-green to-[#4a9568] px-5 py-7 text-white shadow-[0_18px_42px_rgba(20,37,29,0.12)] sm:px-8 sm:py-9">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Administración</p>
-        <h1 className="mt-2 font-serif text-3xl tracking-tight sm:text-4xl">Salud y adopción del producto</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">Indicadores agregados de los últimos 30 días. Este panel no expone movimientos ni datos financieros individuales.</p>
-      </header>
+      <WorkspacePageHeader title="Salud y adopción del producto" description="Indicadores agregados de los últimos 30 días. Este panel no expone movimientos ni datos financieros individuales." context="Administración" />
 
       {error ? (
         <section role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">No fue posible cargar las métricas agregadas. Intenta nuevamente.</section>

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createEmailSource, toggleEmailSourceActive } from '@/lib/actions/email-sources'
 import { isGeminiPrivateDataProcessingApproved } from '@/lib/gemini/client'
 
@@ -30,11 +31,7 @@ export default async function CorreoPage({
 
   return (
     <div className="max-w-4xl">
-      <header className="border-b border-black/10 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Integraciones</p>
-        <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Correo</h1>
-        <p className="mt-1 text-sm text-ledger-muted">Conecta tu correo bancario y administra las direcciones autorizadas.</p>
-      </header>
+      <WorkspacePageHeader title="Correo" description="Conecta tu correo bancario y administra las direcciones autorizadas." context="Integraciones" />
 
       {connected && <p className="mt-4 text-sm text-ledger-green">Gmail conectado correctamente.</p>}
       {error && <p className="mt-4 text-sm text-red-700">{decodeURIComponent(error)}</p>}

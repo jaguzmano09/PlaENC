@@ -6,10 +6,9 @@ export default async function ConsentimientoPage({ searchParams }: { searchParam
   return (
     <div className="mx-auto max-w-2xl py-6 sm:py-10">
       <section className="overflow-hidden rounded-[1.75rem] border border-ledger-line bg-white shadow-[0_20px_50px_rgba(20,37,29,0.10)]">
-        <div className="bg-gradient-to-br from-[#163c2a] via-ledger-green to-[#4a9568] px-6 py-8 text-white sm:px-9 sm:py-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Actualización de documentos</p>
-          <h1 className="mt-3 font-serif text-3xl tracking-tight sm:text-4xl">Antes de continuar, revisa estos cambios.</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">Queremos que sepas cómo funciona la plataforma y cómo se trata la información antes de volver a tu espacio financiero.</p>
+        <div className="border-b border-ledger-line bg-ledger-paper px-6 py-8 sm:px-9 sm:py-10">
+          <h1 className="font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Antes de continuar, revisa estos cambios.</h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-ledger-muted">Queremos que sepas cómo funciona la plataforma y cómo se trata la información antes de volver a tu espacio financiero.</p>
         </div>
         <div className="p-6 sm:p-9">
           <div className="space-y-3">

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { getMonthSummary } from '@/lib/data/dashboard'
 import { updateCategoryBudgetThreshold } from '@/lib/actions/budgets'
 import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
@@ -52,19 +53,11 @@ export default async function PresupuestoCategoriasPage({
       </details>
       {error && <p role="alert" className="feedback feedback-error mb-5">{decodeURIComponent(error)}</p>}
       {success && <p role="status" className="feedback feedback-success mb-5">{decodeURIComponent(success)}</p>}
-      <header className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-[0_12px_35px_rgba(23,35,31,0.07)]">
-        <div className="bg-gradient-to-br from-ledger-green via-[#347957] to-[#1f5239] px-5 py-6 text-white sm:px-7 sm:py-8">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Planificación mensual</p>
-          <h1 className="mt-2 font-serif text-3xl text-white sm:text-4xl">Presupuesto por categoría</h1>
-          <p className="mt-1 text-sm text-white/75">El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo.</p>
-        </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-black/5 bg-white px-5 py-4 sm:px-7">
-          <p className="text-sm text-ledger-muted">Consulta el desempeño de cada categoría.</p>
-          <MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" />
-        </div>
-      </header>
+      <WorkspacePageHeader
+        title="Presupuesto por categoría"
+        description="El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo."
+        context={<><span>Consulta el desempeño de cada categoría.</span><MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" /></>}
+      />
 
       <div className="mt-7 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
         <div className="grid divide-y divide-black/5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">

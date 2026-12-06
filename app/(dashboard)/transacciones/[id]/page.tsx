@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createClient } from '@/lib/supabase/server'
 import { getExpenseLocationStatusesWithYield } from '@/lib/data/expense-location-status'
 import { yearMonthToDate } from '@/lib/date-utils'
@@ -45,8 +46,7 @@ export default async function TransaccionDetallePage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="font-serif text-2xl text-ledger-text">Editar transacción</h1>
-      <div className="mt-2 h-px w-10 bg-ledger-green" />
+      <WorkspacePageHeader title="Editar transacción" description="Actualiza los datos del movimiento y revisa sus asignaciones." />
       <EditTransaccionForm
         transaction={transaction}
         categories={categories ?? []}

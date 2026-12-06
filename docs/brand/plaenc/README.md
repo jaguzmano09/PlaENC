@@ -18,18 +18,18 @@ The [identity preview](./identity-preview.html) shows the lockup, icon scale, pr
 
 ## Coffee-growing identity direction — 2026-12-04
 
-Status: Cultural direction confirmed by the owner; visual execution is proposed, not implemented or validated by this update.
+Status: The cultural direction is owner-approved and its first visual translation is implemented locally. Browser review at desktop and mobile sizes is still required; this does not settle public brand clearance or release readiness.
 
-The owner selected a Colombian coffee-growing origin and territory direction: expressive on the public homepage, subtle and functional in the dashboard. The owner clarified that the identity should be representative rather than primarily personal. Family origins motivated the exploration, but the product must not become a family biography or assume permission to publish personal stories.
+The owner selected a Colombian coffee-growing origin and territory direction: expressive on the public access page, subtle and functional inside the workspace. The owner clarified that this is an internal brand origin, not product copy. Do not describe the owner's personal or family story publicly.
 
-Preserve PlaENC and the connected-allocations mark as the current starting point. This direction does not approve a replacement logo, a final palette, a specific regional identity, or public brand clearance. The audience remains people organizing personal finances, not exclusively coffee growers or coffee businesses.
+Preserve PlaENC and the connected-allocations mark as the current starting point. This direction does not approve a replacement logo, a specific regional identity, or public brand clearance. The audience remains people organizing personal finances, not exclusively coffee growers or coffee businesses.
 
-### Proposed creative translation
+### Visual language
 
 - Express cultivation, care, continuity, and territory through composition and restrained details, without suggesting investment growth or guaranteed financial results.
-- Explore paper-toned surfaces, deep foliage greens, and limited earth accents. Keep status colors semantically distinct; do not use decorative clay tones for warnings by default.
-- Use characterful headings selectively and highly legible UI text with tabular monetary figures. Validate fonts before selecting them; use free resources only.
-- Explore contour or connected-path motifs on public surfaces as a bridge to the existing mark. Do not place textures, scenery, or illustrations behind financial data.
+- Use the first implemented palette as a working system: paper-toned surfaces, deep foliage greens, and restrained roast/harvest accents. Keep status colors semantically distinct; do not use decorative clay tones for warnings by default.
+- Newsreader headings and self-hosted Manrope interface text are implemented locally. The source files and OFL notices live under `public/fonts/`.
+- Use crop contours, cultivated slopes, coffee plants, and drying-rack geometry as a bridge to the existing connected-allocations mark. The public homepage and access page carry landscape artwork; workspace page headings use only a small contour-and-rack mark. Do not place scenery or texture behind financial data or forms.
 - Avoid ubiquitous cups, beans, sacks, regional caricatures, or borrowed certification marks. Do not imply that one unconfirmed region represents all Colombian coffee culture.
 - Keep financial labels literal: cuentas, bolsillos, ingresos, gastos, transferencias, and presupuesto. Do not rename balances as harvests or savings as seeds.
 
@@ -44,14 +44,14 @@ Preserve PlaENC and the connected-allocations mark as the current starting point
 
 This local design sequence refines P4/P5; it does not replace the wider roadmap or waive P2/privacy release gates.
 
-1. **Direction (current):** record the approved cultural scope, proposed visual translation, and remaining decisions in existing documents.
+1. **Direction (complete):** record the approved cultural scope, visual translation, and remaining release decisions in existing documents.
 2. **Financial clarity:** trace the dashboard's period result, balances, budget availability, estimates, and currency scopes before changing labels. Preserve confirmed-only calculations and existing records.
 3. **Information structure:** specify one primary recording action, contextual review/alerts, useful budget/account summaries, and charts that adapt to sparse data. Preserve existing capabilities.
-4. **Reference validation:** review a dashboard and recording-form concept at mobile and desktop sizes with synthetic data. Confirm cultural fit, scanability, readable monetary figures, and an unmistakably financial purpose before broad visual rollout.
-5. **System and implementation:** consolidate tokens, typography, spacing, disclosure indicators, and state patterns; implement in scoped increments and update the corresponding documentation.
-6. **Verification:** check keyboard operation, contrast, 200% zoom, narrow screens, long names/amounts, empty/error states, and representative financial scenarios. Run the project's required code validation when source changes occur.
+4. **Reference validation (next):** review dashboard and transaction-form screens at mobile and desktop sizes with synthetic data. Confirm cultural fit, scanability, readable monetary figures, and an unmistakably financial purpose before broad visual rollout.
+5. **System and implementation (initial pass complete):** semantic tokens, self-hosted typography, a shared workspace heading, and initial home/access/workspace styling are implemented. Continue in scoped increments and update the existing design records.
+6. **Verification (in progress):** check keyboard operation, contrast, 200% zoom, narrow screens, long names/amounts, empty/error states, and representative financial scenarios. Run the project's required code validation when source changes occur.
 
-Direction approval is not approval of every visual proposal. Remaining decisions: exact palette, served fonts, motif treatment, image rights/provenance if imagery is used, and reference-screen review. No public promises or user-research results are established here.
+Direction approval is not approval of every visual detail. Remaining work: rendered desktop/mobile review, contrast and keyboard verification, owner review of the visual result, and user recognition checks. The artwork is original inline vector geometry; no external image is used.
 
 ### Shared interface audit — 2026-12-04
 

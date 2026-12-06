@@ -1,7 +1,22 @@
 import './globals.css'
 
 import type { Metadata, Viewport } from 'next'
+import localFont from 'next/font/local'
 import { RegisterServiceWorker } from '@/components/RegisterServiceWorker'
+
+const interfaceFont = localFont({
+  src: '../public/fonts/manrope-latin.woff2',
+  variable: '--font-interface',
+  display: 'swap',
+  weight: '400 700',
+})
+
+const editorialFont = localFont({
+  src: '../public/fonts/newsreader-latin.woff2',
+  variable: '--font-editorial',
+  display: 'swap',
+  weight: '400 700',
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://plaenc.vercel.app'),
@@ -42,7 +57,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es-CO">
-      <body>
+      <body className={`${interfaceFont.variable} ${editorialFont.variable}`}>
         {children}
         <RegisterServiceWorker />
       </body>

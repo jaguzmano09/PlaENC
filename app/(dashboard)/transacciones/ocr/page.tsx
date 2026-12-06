@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { OcrUploadForm } from './OcrUploadForm'
 import { isGeminiPrivateDataProcessingApproved } from '@/lib/gemini/client'
 import { randomUUID } from 'node:crypto'
@@ -22,13 +23,7 @@ export default async function OcrPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="max-w-2xl">
-      <header className="border-b border-black/10 pb-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ledger-green">Captura inteligente</p>
-      <h1 className="mt-2 font-serif text-3xl text-ledger-text sm:text-4xl">Registrar por foto</h1>
-      <p className="mt-1 text-sm text-ledger-muted">
-        Toma una foto legible y revisa el borrador antes de confirmar. Tus saldos no cambian hasta entonces.
-      </p>
-      </header>
+      <WorkspacePageHeader title="Registrar por foto" description="Toma una foto legible y revisa el borrador antes de confirmar. Tus saldos no cambian hasta entonces." context="Captura inteligente" />
       <OcrUploadForm
         accounts={loadError ? [] : accounts ?? []}
         wallets={loadError ? [] : wallets ?? []}
