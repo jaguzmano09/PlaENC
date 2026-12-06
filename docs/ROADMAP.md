@@ -204,6 +204,8 @@ Dashboard redesign implementation — 2026-12-05: implemented the owner-selected
 
 Workspace visual-system checkpoint — 2026-12-06: a route inventory found the shared page heading in most workspace pages, while the dashboard and consent gate intentionally use specialized compositions. Several route bodies still use locally styled panels and section layouts; the workspace-wide redesign is not complete. The first cross-route pass removes elevation from primary buttons and static `surface-card` panels, reduces the decorative heading mark, and places the category-budget heading before its creation form. No calculations, data, permissions, or transaction behavior changed. Rendered authenticated review and route-by-route consistency work remain open under P5.1/P5.7.
 
+Workspace surface pass — 2026-12-06: standardized the shared `panel` treatment with the flat `surface-card` foundation and removed decorative hover elevation from the unused stat-card component. Account, category-budget, transaction, review, OCR, email, rules, admin, and consent surfaces now reuse the shared panel vocabulary in the touched areas. The authorized-email form stacks on narrow screens and its labels now identify their controls. The public access page was rendered at desktop and 390×844 without visible clipping; authenticated-route review remains pending, and no financial data was loaded for this visual check. No financial logic or stored data changed.
+
 Objective: apply the approved system to complete financial tasks efficiently and accessibly.
 
 ### Tasks

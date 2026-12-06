@@ -121,8 +121,8 @@ export default async function CuentasPage({
 
       <div className="mt-4 space-y-5">
         {(accounts ?? []).map((account) => (
-          <section id={`cuenta-${account.id}`} key={account.id} className={`scroll-mt-6 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_8px_24px_rgba(23,35,31,0.05)] ${!account.is_active ? 'opacity-60' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/5 bg-gradient-to-br from-white via-white to-ledger-green/5 px-5 py-5 sm:px-6">
+          <section id={`cuenta-${account.id}`} key={account.id} className={`surface-card scroll-mt-6 overflow-hidden ${!account.is_active ? 'opacity-60' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 px-5 py-5 sm:px-6">
               <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ledger-green text-lg font-semibold text-white">
                   {account.name.trim().charAt(0).toUpperCase()}
@@ -215,7 +215,7 @@ export default async function CuentasPage({
         ))}
       </div>
 
-      <details open={(accounts ?? []).length === 0} className="mt-8 rounded-2xl border border-ledger-green/15 bg-white shadow-sm">
+      <details open={(accounts ?? []).length === 0} className="panel mt-8 overflow-hidden">
         <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-ledger-green sm:px-6">
           {(accounts ?? []).length === 0 ? 'Crear tu primera cuenta' : 'Crear otra cuenta'}
         </summary>

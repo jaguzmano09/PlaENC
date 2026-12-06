@@ -59,7 +59,7 @@ export default async function PresupuestoCategoriasPage({
           </form>
       </details>
 
-      <div className="mt-7 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
+      <div className="surface-card mt-7 overflow-hidden">
         <div className="grid divide-y divide-black/5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <SummaryCard label="Categorías" value={(categories ?? []).filter((category) => category.is_active).length.toString()} detail="activas" />
           <SummaryCard label="Con presupuesto" value={visibleEntries.filter((item) => (item.allocation?.budget ?? 0) > 0).length.toString()} detail="categoría y moneda este mes" />
@@ -83,7 +83,7 @@ export default async function PresupuestoCategoriasPage({
 
           return (
             <div key={`${category.id}:${currency}`} className="surface-card overflow-hidden">
-              <div className="flex items-start justify-between gap-4 border-b border-ledger-line/70 bg-gradient-to-br from-white via-white to-ledger-green/5 p-5">
+              <div className="flex items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 p-5">
                 <div>
                   <p className="text-base font-semibold text-ledger-text">{category.name} <span className="text-xs font-medium text-ledger-muted">· {currency}</span>{!category.is_active && <span className="ml-2 text-xs font-normal text-ledger-muted">Archivada</span>}</p>
                   <p className="mt-1 text-xs text-ledger-muted">{allocation?.locations ? `${allocation.locations} cuenta(s) o bolsillo(s) · ${percent.toFixed(0)}% utilizado` : 'Sin cuenta o bolsillo asociado'}</p>

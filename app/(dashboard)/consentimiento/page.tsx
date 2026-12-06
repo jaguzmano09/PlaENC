@@ -5,7 +5,7 @@ export default async function ConsentimientoPage({ searchParams }: { searchParam
 
   return (
     <div className="mx-auto max-w-2xl py-6 sm:py-10">
-      <section className="overflow-hidden rounded-[1.75rem] border border-ledger-line bg-white shadow-[0_20px_50px_rgba(20,37,29,0.10)]">
+      <section className="surface-card overflow-hidden">
         <div className="border-b border-ledger-line bg-ledger-paper px-6 py-8 sm:px-9 sm:py-10">
           <h1 className="font-serif text-3xl tracking-tight text-ledger-text sm:text-4xl">Antes de continuar, revisa estos cambios.</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-ledger-muted">Queremos que sepas cómo funciona la plataforma y cómo se trata la información antes de volver a tu espacio financiero.</p>

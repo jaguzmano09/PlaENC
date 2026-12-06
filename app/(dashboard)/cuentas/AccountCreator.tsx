@@ -13,7 +13,7 @@ export function AccountCreator() {
   const [customCurrency, setCustomCurrency] = useState('')
 
   return (
-    <section aria-labelledby="create-account-title" className="rounded-2xl border border-ledger-green/20 bg-white p-5 shadow-sm sm:p-6">
+    <section aria-labelledby="create-account-title" className="surface-card p-5 sm:p-6">
       <h2 id="create-account-title" className="font-serif text-2xl text-ledger-text">Crear una cuenta</h2>
       <p className="mt-1 max-w-2xl text-sm leading-6 text-ledger-muted">
         Nombra la cuenta, elige su moneda y decide si organizarás el saldo en bolsillos.

@@ -42,7 +42,7 @@ export default async function ReglasPage() {
 
       <div className="mt-8 space-y-3">
         {rules.map((rule) => (
-          <div key={rule.id} className={`rounded-2xl border border-black/10 bg-white p-5 shadow-sm ${!rule.is_active ? 'opacity-50' : ''}`}>
+          <div key={rule.id} className={`surface-card p-5 ${!rule.is_active ? 'opacity-50' : ''}`}>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-ledger-text">

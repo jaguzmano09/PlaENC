@@ -37,7 +37,7 @@ export default async function CorreoPage({
       {error && <p className="mt-4 text-sm text-red-700">{decodeURIComponent(error)}</p>}
       {paused && <p className="mt-4 text-sm text-ledger-muted">La sincronización de Gmail está pausada porque el procesamiento externo de contenido financiero no está aprobado.</p>}
 
-      <section className="mt-7 rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+      <section className="panel mt-7 p-5">
         <p className="text-sm text-ledger-text">Conexión con Gmail</p>
         {!processingAvailable && (
           <p role="status" className="mt-2 text-sm text-ledger-muted">
@@ -66,7 +66,7 @@ export default async function CorreoPage({
         <h2 className="font-serif text-lg text-ledger-text">Direcciones autorizadas</h2>
         <div className="mt-4 space-y-2">
           {(sources ?? []).map((s) => (
-            <div key={s.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-black/10 bg-white p-4 shadow-sm">
+            <div key={s.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-ledger-line bg-white p-4">
               <div className="min-w-0 flex-1">
                 <p className="break-all text-sm text-ledger-text">{s.email_address}</p>
                 <p className="text-xs text-ledger-muted">{s.accounts?.name}</p>
@@ -82,18 +82,18 @@ export default async function CorreoPage({
           ))}
         </div>
 
-        <form action={createEmailSource} className="mt-4 flex items-end gap-3 rounded-sm border border-dashed border-black/20 p-4">
+        <form action={createEmailSource} className="mt-4 flex flex-col gap-3 rounded-xl border border-dashed border-ledger-line p-4 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <label className="text-xs text-ledger-muted">Correo remitente</label>
-            <input name="email_address" type="email" required placeholder="alertas@bancolombia.com.co" className={inputClass} />
+            <label htmlFor="authorized-email-address" className="text-xs text-ledger-muted">Correo remitente</label>
+            <input id="authorized-email-address" name="email_address" type="email" required placeholder="alertas@bancolombia.com.co" className={inputClass} />
           </div>
           <div className="flex-1">
-            <label className="text-xs text-ledger-muted">Cuenta</label>
-            <select name="account_id" required className={inputClass}>
+            <label htmlFor="authorized-email-account" className="text-xs text-ledger-muted">Cuenta</label>
+            <select id="authorized-email-account" name="account_id" required className={inputClass}>
               {(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </div>
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary w-full shrink-0 sm:w-auto">
             Agregar
           </button>
         </form>

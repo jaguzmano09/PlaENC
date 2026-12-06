@@ -167,7 +167,7 @@ export default async function TransaccionesPage({
 
       <form
         method="get"
-        className="mt-6 flex flex-wrap items-end gap-4 rounded-2xl border border-ledger-line bg-white/90 p-5 shadow-[0_10px_28px_rgba(20,37,29,0.05)]"
+        className="panel mt-6 flex flex-wrap items-end gap-4 p-5"
       >
         <div>
           <label className="block text-xs text-ledger-muted">
@@ -295,7 +295,7 @@ export default async function TransaccionesPage({
         No pudimos cargar los movimientos. Revisa los filtros o vuelve a intentarlo en unos segundos.
       </p>}
 
-      <div className="mt-6 overflow-hidden rounded-2xl border border-ledger-line bg-white shadow-[0_10px_28px_rgba(20,37,29,0.05)]">
+      <div className="panel mt-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ledger-line/70 px-5 py-4">
           <div>
             <p className="section-label">Actividad registrada</p>

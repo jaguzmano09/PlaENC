@@ -125,7 +125,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
   return (
     <form onSubmit={submit} className="mt-8 space-y-6">
       <input type="hidden" name="submission_id" value={submissionId} />
-      <section className="rounded-2xl border border-ledger-line bg-white p-4 sm:p-5">
+      <section className="surface-card p-4 sm:p-5">
         <h2 className="text-base font-semibold text-ledger-text">El comprobante</h2>
         <p className="mt-1 text-sm text-ledger-muted">Asegúrate de que se vean la fecha y el total.</p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -170,7 +170,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
         <p className="mt-3 text-xs leading-5 text-ledger-muted">Si la imagen supera los límites, intentaremos reducirla en tu dispositivo. El archivo final admite máximo 4 MB. PlaENC crea un borrador, pero no guarda la foto.</p>
       </section>
 
-      <section className="rounded-2xl border border-ledger-line bg-white p-4 sm:p-5">
+      <section className="surface-card p-4 sm:p-5">
         <h2 className="text-base font-semibold text-ledger-text">Dónde ocurrió el movimiento</h2>
         <p className="mt-1 text-sm text-ledger-muted">El borrador quedará asociado a esta cuenta o bolsillo.</p>
         <label className="mt-4 block text-sm text-ledger-text" htmlFor="ocr-account">Cuenta</label>
