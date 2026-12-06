@@ -32,6 +32,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
   const pluralLabel = itemLabelPlural ?? (isDonut || isRanking ? 'categorías' : 'días')
   const sparseDays = !isDonut && !isRanking && data.length <= 3
   const maximum = Math.max(...data.map((item) => item.value), 0)
+  const highestDay = !isDonut && !isRanking ? data.find((item) => item.value === maximum) : undefined
   const rankingRow = (item: ChartPoint, index: number) => (
     <li key={`${item.name}-${index}`} className="context-ranking__row">
       <div><span>{item.name}</span><strong>{formatCOP(item.value)}</strong></div>
@@ -91,6 +92,11 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
         </>
       ) : (
         <>
+          <div className="context-chart__daily-summary">
+            <div><span>Total gastado</span><strong>{formatCOP(total)}</strong></div>
+            {highestDay && <div><span>Mayor gasto diario</span><strong>{formatCOP(highestDay.value)}</strong><small>Día {highestDay.name}{data.filter((item) => item.value === maximum).length > 1 ? ' (uno de varios)' : ''}</small></div>}
+          </div>
+          <p className="context-chart__axis-note">Se muestran solo los días con gastos confirmados.</p>
           {sparseDays ? (
             <div className="mt-5">
               <p className="text-sm text-ledger-muted">
@@ -111,11 +117,11 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             <div className="mt-5 h-64" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid vertical={false} stroke="#e5e7eb" strokeDasharray="3 3" />
+                  <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="3 3" />
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />
                   <YAxis width={52} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatCompact} />
                   <Tooltip formatter={(value) => formatCOP(Number(value))} labelFormatter={(label) => `Día ${String(label)}`} />
-                  <Bar dataKey="value" name="Gastos" fill="#286344" radius={[5, 5, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+                  <Bar dataKey="value" name="Gastos" fill="var(--origin-pine)" radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

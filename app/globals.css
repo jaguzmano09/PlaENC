@@ -289,10 +289,15 @@ a { color: inherit; text-decoration: none; }
 .origin-dashboard__charts { border-top: 1px solid var(--origin-line); padding-top: 1.5rem; }
 .origin-dashboard__leading-expense { padding: .7rem 0; border-block: 1px solid var(--origin-line); font-size: .8rem; line-height: 1.6; }
 .origin-dashboard__chart-grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; }
-.context-chart { padding: 1.2rem; border: 1px solid var(--origin-line); border-radius: .4rem; background: var(--origin-canvas); }
+.context-chart { padding: clamp(1rem, 2vw, 1.4rem); border: 1px solid var(--origin-line); border-radius: 1rem; background: var(--origin-canvas); }
 .context-chart h3 { color: var(--origin-pine); }
 .context-chart--ranking { border-top: 3px solid var(--origin-roast); }
 .context-chart--hierarchy { border-top: 3px solid var(--origin-pine); }
+.context-chart__daily-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.4rem; padding-block: .9rem; border-block: 1px solid var(--origin-line); }
+.context-chart__daily-summary > div { display: grid; align-content: start; gap: .25rem; }
+.context-chart__daily-summary span, .context-chart__daily-summary small, .context-chart__axis-note { color: var(--origin-muted); font-size: .72rem; line-height: 1.5; }
+.context-chart__daily-summary strong { color: var(--origin-pine); font-size: clamp(.95rem, 1.5vw, 1.2rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.context-chart__axis-note { margin-top: .8rem; }
 .context-chart__empty { padding-block: 2rem; font-size: .85rem; line-height: 1.6; color: var(--origin-muted); }
 .context-ranking { display: grid; gap: .85rem; margin-top: 1.1rem; }
 .context-ranking__row > div { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
