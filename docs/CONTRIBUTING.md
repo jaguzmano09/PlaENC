@@ -40,6 +40,10 @@ For multiline messages, use a UTF-8 message file without a byte-order mark and g
 
 Never commit .env files, credentials, access tokens, personal financial records, generated build output, or unnecessary machine-specific artifacts.
 
+Run `node scripts/check-repository-hygiene.cjs` after staging. CI checks the Git index for environment files, provider caches, browser session files and selected credential/diagnostic artifacts. The check reports paths only; it is not a secret-content or history scanner. Keep synthetic fixtures clearly identified and review their contents manually. Never attach real receipts, database dumps or authenticated browser state to a public issue.
+
+Dependabot proposes weekly npm and GitHub Actions updates. Review compatibility and relevant checks before merging; updates are not automatically merged. Use ordinary `pull_request` CI for untrusted contributions; do not expose deployment credentials or execute contributor code in a privileged `pull_request_target` workflow.
+
 Commit relevant product decisions, business-rule updates, migration rationale, and sanitized reproducible evidence together with the change that needs them. Historical audit evidence is not rewritten to imply it was originally clean; track remediation separately.
 
 A deployed behavior is not established by a local commit or successful push alone. Record production verification separately when it is performed.

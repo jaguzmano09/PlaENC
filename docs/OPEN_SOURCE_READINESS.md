@@ -14,6 +14,10 @@ Status: preparation, 2026-12-06. MIT is approved for original PlaENC software an
 - [ ] Invite external feedback and scoped contributions through GitHub Issues and pull requests.
 - [ ] Evaluate reusable financial calculation, review and accessibility components based on actual community needs, without premature extraction.
 
+## Repository maintenance controls
+
+The Git-index hygiene check (`node scripts/check-repository-hygiene.cjs`) runs in CI and blocks selected local configuration, provider caches, browser sessions and diagnostic artifacts. Supabase `.temp` metadata was removed from tracking without deleting local configuration. Weekly Dependabot proposals cover npm and GitHub Actions; merges still require review. These controls do not establish that historical commits are free of secrets or that hosted GitHub security settings are enabled. Full history/content review and third-party provenance clearance remain open release gates. Existing imported skills are retained pending that review; their presence is not evidence of redistribution permission.
+
 ## Community purpose
 
 PlaENC aims to help people in Colombia understand everyday finances and to provide developers with a transparent example of reviewable financial workflows. Keep Spanish product copy, English technical documentation, mobile usability and privacy central. See [product direction](../PRODUCT.md), [roadmap](ROADMAP.md) and [contribution guide](CONTRIBUTING.md).

@@ -33,6 +33,18 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Local provider state, browser sessions, and diagnostic artifacts
+/supabase/.temp/
+/supabase/.branches/
+/playwright-report/
+/test-results/
+*.har
+*.dump
+*.pfx
+*.p12
+*.key
+*.local.log
+
 # vercel
 .vercel
 
