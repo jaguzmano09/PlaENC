@@ -4,6 +4,8 @@ Status: owner-approved colored-pencil coffee illustrations integrated on 2026-12
 
 ## Identity
 
+Accounts and pockets: location summaries occupy the full card body rather than the account-name column. Metrics use an auto-fit grid with an 11rem minimum capped at container width, wrapping currency values and category names. On mobile the account action sits below the identity to avoid squeezing long names. Local Chromium checks used synthetic USDC amounts and a long account name at 320, 390, 768 and 1280px; no horizontal overflow or clipped metric text was observed. This does not verify authenticated production rendering. Calculations and stored records are unchanged.
+
 - Keep the product recognizable as personal-finance software. Use literal financial terms and keep Spanish product copy.
 - Use the owner-approved coffee-growing direction as visual language: cultivated slopes, connected paths, crop contours, and drying-rack geometry. Do not turn the owner's private origin story into public product copy.
 - Place the cultivated-slope scene in the first viewport of the public homepage and access page. The scene combines paths, crop contours, shade trees, and drying-rack geometry. Inside the workspace, use the finca as a low-opacity watermark within shared page headings and the same finca as a larger watermark within the dashboard masthead. The owner approved all three compositions, refined with visible directional colored-pencil strokes and varied pressure. Keep numerical content and form fields on opaque surfaces; heading text may sit above a faded watermark with sufficient contrast.

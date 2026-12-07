@@ -164,14 +164,14 @@ export default async function CuentasPage({
       <div className="mt-4 space-y-5">
         {orderedAccounts.map((account) => (
           <section id={`cuenta-${account.id}`} key={account.id} className={`surface-card scroll-mt-6 overflow-hidden ${!account.is_active ? 'opacity-60' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 px-5 py-5 sm:px-6">
-              <div className="flex items-start gap-3">
+            <div className="flex flex-col items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 px-5 py-5 sm:flex-row sm:px-6">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ledger-green text-lg font-semibold text-white">
                   {account.name.trim().charAt(0).toUpperCase()}
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-semibold text-ledger-text">{account.name}</h2>
+                    <h2 className="min-w-0 break-words text-lg font-semibold text-ledger-text [overflow-wrap:anywhere]">{account.name}</h2>
                     <span className="rounded-full bg-black/[0.05] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-ledger-text">{account.currency_code}</span>
                     <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${account.is_active ? 'bg-ledger-green/10 text-ledger-green' : 'bg-black/5 text-ledger-muted'}`}>
                       {account.is_active ? 'Activa' : 'Inactiva'}
@@ -180,7 +180,6 @@ export default async function CuentasPage({
                   <p className="mt-1 text-xs text-ledger-muted">
                     {account.has_wallets ? 'El saldo se organiza por bolsillos' : 'El saldo pertenece directamente a esta cuenta'}
                   </p>
-                  {!account.has_wallets && <LocationSummary status={statusByTarget.get(`account:${account.id}`)} budget={budgetByTarget.get(`account:${account.id}`)} locationId={account.id} spent={summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.gasto ?? 0} savingsNet={summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.savingsNet ?? 0} transferMovement={(summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.transferIn ?? 0) - (summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.transferOut ?? 0)} yieldAmount={summaryByCurrency.get(account.currency_code)?.yieldByAccount.get(account.id) ?? 0} periodMonth={periodMonth} isActive={account.is_active} currencyCode={account.currency_code} />}
                 </div>
               </div>
               <form action={toggleAccountActive}>
@@ -192,7 +191,8 @@ export default async function CuentasPage({
               </form>
             </div>
 
-            <div className="px-5 py-5 sm:px-6">
+            <div className="min-w-0 px-5 py-5 sm:px-6">
+              {!account.has_wallets && <LocationSummary status={statusByTarget.get(`account:${account.id}`)} budget={budgetByTarget.get(`account:${account.id}`)} locationId={account.id} spent={summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.gasto ?? 0} savingsNet={summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.savingsNet ?? 0} transferMovement={(summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.transferIn ?? 0) - (summaryByCurrency.get(account.currency_code)?.accountById.get(account.id)?.transferOut ?? 0)} yieldAmount={summaryByCurrency.get(account.currency_code)?.yieldByAccount.get(account.id) ?? 0} periodMonth={periodMonth} isActive={account.is_active} currencyCode={account.currency_code} />}
               {account.has_wallets && (
                 <div>
                   <div className="mb-3 flex items-center justify-between">
@@ -318,12 +318,12 @@ function LocationSummary({
       <div className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ledger-muted">Categoría asignada</p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-ledger-text">{status?.category_name ?? 'Sin asignar'}</p>
+          <p className="mt-0.5 break-words text-sm font-semibold text-ledger-text [overflow-wrap:anywhere]">{status?.category_name ?? 'Sin asignar'}</p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${state.classes}`}>{state.label}</span>
       </div>
 
-      <dl className="grid grid-cols-2 divide-x divide-y divide-black/[0.06] sm:grid-cols-3 lg:grid-cols-7 lg:divide-y-0">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
         <SummaryMetric label="Presupuesto" value={total} currencyCode={currencyCode} />
         <SummaryMetric label="Gastado" value={spent} currencyCode={currencyCode} />
         <SummaryMetric label="Ahorro neto" value={savingsNet} currencyCode={currencyCode} />
@@ -360,9 +360,9 @@ function LocationSummary({
 }
 
 function SummaryMetric({ label, value, emphasized = false, percent = false, currencyCode = 'COP' }: { label: string; value: number; emphasized?: boolean; percent?: boolean; currencyCode?: string }) {
-  return <div className="min-w-0 px-3 py-3">
+  return <div className="min-w-0 border-t border-black/[0.06] px-3 py-3">
     <dt className="min-h-8 whitespace-normal break-words text-[10px] font-medium leading-4 text-ledger-muted">{label}</dt>
-    <dd className={`mt-1 whitespace-normal break-words text-sm font-semibold tabular-nums ${emphasized ? value < 0 ? 'text-red-700' : 'text-ledger-green' : 'text-ledger-text'}`}>
+    <dd className={`mt-1 whitespace-normal text-base font-semibold tabular-nums [overflow-wrap:anywhere] ${emphasized ? value < 0 ? 'text-red-700' : 'text-ledger-green' : 'text-ledger-text'}`}>
       {percent ? `${value.toFixed(0)}%` : formatMoney(value, currencyCode)}
     </dd>
   </div>
