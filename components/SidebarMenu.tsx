@@ -13,6 +13,8 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
+  const brandClassName = 'absolute left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ledger-green'
+  const brandContent = <><Logo className="h-10 w-10 shrink-0" /><span className="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ledger-text sm:text-xl">PlaENC{pathname !== '/' && <span className="block font-sans text-xs font-medium tracking-normal text-ledger-muted lg:hidden">Ir al resumen</span>}</span></>
   const navItems = isAdmin ? [...NAV_ITEMS, { href: '/admin', label: 'Administración' }] : NAV_ITEMS
 
   const closeMenu = useCallback(() => {
@@ -84,15 +86,9 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
             <path d="M3 5h12M3 9h12M3 13h12" strokeLinecap="round" />
           </svg>
         </button>
-        <Link href="/" aria-label="Ir al resumen" className="mx-auto flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ledger-green lg:absolute lg:left-1/2 lg:-translate-x-1/2">
-          <Logo className="h-10 w-10 shrink-0" />
-          <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ledger-text sm:text-xl">
-            PlaENC
-            <span className="block font-sans text-xs font-medium tracking-normal text-ledger-muted lg:hidden">Ir al resumen</span>
-          </span>
-        </Link>
-        <div className="ml-auto flex items-center gap-2">
-          <span className="hidden text-xs font-semibold text-ledger-muted sm:inline">Espacio personal</span>
+        {pathname === '/' ? <span className={brandClassName}>{brandContent}</span> : <Link href="/" aria-label="Ir al resumen" className={brandClassName}>{brandContent}</Link>}
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
+          <span className="text-xs font-semibold text-ledger-muted">Espacio personal</span>
           <SignOutButton />
         </div>
       </div>

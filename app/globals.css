@@ -612,3 +612,11 @@ a { color: inherit; text-decoration: none; }
 .budget-spending__data-row dt { font-weight:650; }
 @media(min-width:768px) { .budget-spending__explorer { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
 @media(max-width:480px) { .origin-dashboard__actions a { flex:1 1 140px; } }
+.category-purpose-option { display:flex; align-items:flex-start; gap:.75rem; padding:1rem; border:1px solid rgb(var(--line)); border-radius:.75rem; cursor:pointer; min-width:0; }
+.category-purpose-option > input { flex-shrink:0; }
+.category-purpose-option strong { display:block; font-size:.875rem; color:rgb(var(--ink)); }
+.category-purpose-option span span { display:block; margin-top:.3rem; font-size:.8rem; line-height:1.6; color:rgb(var(--muted)); overflow-wrap:anywhere; }
+.category-purpose-option:has(:checked) { border-color:rgb(var(--pine)); background:rgb(var(--paper)); }
+.category-purpose-option:focus-within { outline:2px solid rgb(var(--pine)); outline-offset:3px; }
+.category-purpose-option.is-unavailable { cursor:default; background:rgb(var(--canvas)); }
+.category-purpose-option:not(.is-unavailable):hover { border-color:rgb(var(--pine)); }

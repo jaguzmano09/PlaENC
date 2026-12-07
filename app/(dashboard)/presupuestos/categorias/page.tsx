@@ -6,7 +6,7 @@ import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
 import { MonthSelector } from '@/components/MonthSelector'
 import { getCategoryLocationBudgets } from '@/lib/data/category-location-budgets'
 import { formatMoney } from '@/lib/finance/currency'
-import { createCategory } from '@/lib/actions/rules'
+import { CategoryCreator, CategoryDescriptionEditor } from '@/components/categories/CategoryCreator'
 
 const inputClass = 'input mt-1 w-20'
 
@@ -21,7 +21,7 @@ export default async function PresupuestoCategoriasPage({
 
   const supabase = await createClient()
   const [{ data: categories }, { data: budgets }, { data: accounts }] = await Promise.all([
-    supabase.from('categories').select('id, name, is_active').order('name'),
+    supabase.from('categories').select('id, name, description, is_active').order('name'),
     supabase.from('category_budgets').select('category_id, alert_threshold_percent').eq('period_month', periodMonth),
     supabase.from('accounts').select('currency_code'),
   ])
@@ -49,14 +49,7 @@ export default async function PresupuestoCategoriasPage({
           <summary className="cursor-pointer font-serif text-xl text-ledger-text">
             {(categories ?? []).filter((category) => category.is_active).length === 0 ? 'Crea tu primera categoría' : 'Crear otra categoría'}
           </summary>
-          <p className="mt-1 text-sm leading-6 text-ledger-muted">Las categorías permiten asignar ingresos y habilitar gastos en sus cuentas o bolsillos.</p>
-          <form action={createCategory} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label htmlFor="first-category-name" className="text-xs font-medium text-ledger-muted">Nombre de la categoría</label>
-              <input id="first-category-name" name="name" required maxLength={80} autoComplete="off" className={`${inputClass} !mt-1 w-full`} placeholder="Ej. Mercado" />
-            </div>
-            <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
-          </form>
+          <CategoryCreator existingNames={(categories ?? []).map((category) => category.name)} redirectTo={`/presupuestos/categorias?month=${yearMonth}`} />
       </details>
 
       <div className="surface-card mt-7 overflow-hidden">
@@ -94,6 +87,8 @@ export default async function PresupuestoCategoriasPage({
                 </div>
               </div>
               <div className="p-5">
+                <p className="text-sm leading-6 text-ledger-muted">{category.description ?? 'Aún no has definido para qué usarás esta categoría.'}</p>
+                <CategoryDescriptionEditor categoryId={category.id} description={category.description} redirectTo={`/presupuestos/categorias?month=${yearMonth}`} />
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-ledger-line/60" role="progressbar" aria-label={`Uso del presupuesto de ${category.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
                   <div
                     className={`h-full rounded-full ${isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-500' : 'bg-ledger-green'}`}

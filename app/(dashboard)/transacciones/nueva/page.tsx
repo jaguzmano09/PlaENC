@@ -3,7 +3,7 @@ import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { getExpenseLocationStatusesWithYield } from '@/lib/data/expense-location-status'
 import { todayInBogota, yearMonthToDate } from '@/lib/date-utils'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
-import { createCategory } from '@/lib/actions/rules'
+import { CategoryCreator } from '@/components/categories/CategoryCreator'
 import { NuevaTransaccionForm } from './NuevaTransaccionForm'
 
 export default async function NuevaTransaccionPage({
@@ -40,15 +40,7 @@ export default async function NuevaTransaccionPage({
       {(categories ?? []).length === 0 && (
         <section aria-labelledby="create-category-title" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <h2 id="create-category-title" className="font-serif text-xl text-ledger-text">Crea una categoría antes de registrar</h2>
-          <p className="mt-1 text-sm leading-6 text-ledger-muted">Las categorías permiten financiar una cuenta o bolsillo y controlar sus gastos.</p>
-          <form action={createCategory} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label htmlFor="new-category-name" className="text-xs font-medium text-ledger-muted">Nombre de la categoría</label>
-              <input id="new-category-name" name="name" required maxLength={80} autoComplete="off" className="input mt-1 w-full" placeholder="Ej. Mercado" />
-            </div>
-            <input type="hidden" name="redirect_to" value={purchase_draft_id ? `/transacciones/nueva?purchase_draft_id=${encodeURIComponent(purchase_draft_id)}` : '/transacciones/nueva'} />
-            <button type="submit" className="btn btn-primary shrink-0">Crear categoría</button>
-          </form>
+          <CategoryCreator redirectTo={purchase_draft_id ? `/transacciones/nueva?purchase_draft_id=${encodeURIComponent(purchase_draft_id)}` : '/transacciones/nueva'} />
         </section>
       )}
       <NuevaTransaccionForm

@@ -4,17 +4,22 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
+function categoryReturnPath(formData: FormData) {
+  const requested = String(formData.get('redirect_to') ?? '')
+  const transaction = requested.match(/^\/transacciones\/nueva(?:\?purchase_draft_id=([0-9a-f-]{36}))?$/i)
+  if (transaction) return `/transacciones/nueva${transaction[1] ? `?purchase_draft_id=${encodeURIComponent(transaction[1])}` : ''}`
+  const budget = requested.match(/^\/presupuestos\/categorias\?month=(\d{4}-(?:0[1-9]|1[0-2]))$/)
+  return budget ? `/presupuestos/categorias?month=${budget[1]}` : '/presupuestos/categorias'
+}
+
 export async function createCategory(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const name = String(formData.get('name') ?? '').trim()
-  const redirectTo = String(formData.get('redirect_to') ?? '/presupuestos/categorias')
-  const transactionReturn = redirectTo.match(/^\/transacciones\/nueva(?:\?purchase_draft_id=([0-9a-f-]{36}))?$/i)
-  const safeRedirectTo = transactionReturn
-    ? `/transacciones/nueva${transactionReturn[1] ? `?purchase_draft_id=${encodeURIComponent(transactionReturn[1])}` : ''}`
-    : '/presupuestos/categorias'
+  const description = String(formData.get('description') ?? '').trim()
+  const safeRedirectTo = categoryReturnPath(formData)
   const errorParameter = safeRedirectTo.startsWith('/transacciones/nueva') ? 'category_error' : 'error'
   const fail = (message: string): never => {
     redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + `${errorParameter}=` + encodeURIComponent(message))
@@ -22,6 +27,7 @@ export async function createCategory(formData: FormData) {
   if (!name || name.length > 80) {
     fail('Escribe un nombre de categoría de hasta 80 caracteres.')
   }
+  if (!description || description.length > 300) fail('Escribe una explicación de uso de hasta 300 caracteres.')
 
   const { data: categories, error: categoriesError } = await supabase
     .from('categories')
@@ -37,6 +43,7 @@ export async function createCategory(formData: FormData) {
   const { error } = await supabase.from('categories').insert({
     user_id: user.id,
     name,
+    description: description || null,
     is_active: true,
   })
   if (error) {
@@ -49,6 +56,23 @@ export async function createCategory(formData: FormData) {
   revalidatePath('/cuentas')
   revalidatePath('/')
   redirect(safeRedirectTo + (safeRedirectTo.includes('?') ? '&' : '?') + 'success=' + encodeURIComponent(`Categoría «${name}» creada.`))
+}
+
+export async function updateCategoryDescription(formData: FormData) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const returnPath = categoryReturnPath(formData)
+  const fail = (message: string): never => redirect(returnPath + (returnPath.includes('?') ? '&' : '?') + 'error=' + encodeURIComponent(message))
+  const id = String(formData.get('category_id') ?? '')
+  const description = String(formData.get('description') ?? '').trim()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !description || description.length > 300) {
+    fail('Escribe una explicación de uso de hasta 300 caracteres.')
+  }
+  const { data, error } = await supabase.from('categories').update({ description }).eq('id', id).eq('user_id', user.id).select('id').maybeSingle()
+  if (error || !data) fail('No pudimos guardar la explicación. Inténtalo de nuevo.')
+  revalidatePath('/presupuestos/categorias')
+  redirect(returnPath + (returnPath.includes('?') ? '&' : '?') + 'success=' + encodeURIComponent('Explicación de la categoría actualizada.'))
 }
 
 export async function createRule(formData: FormData) {
