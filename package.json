@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint app components lib src",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --experimental-strip-types --test components/dashboard/group-accounts.test.ts lib/date-utils.test.ts lib/finance/transfer.test.ts lib/finance/validate-transaction.test.ts lib/ocr/document-kind.test.ts lib/ocr/image-signature.test.ts lib/ocr/parse.test.ts lib/ocr/review-metrics.test.ts lib/ocr/select-result.test.ts lib/yield-calculation.test.ts lib/gmail/client.test.ts lib/site-origin.test.ts",
+    "test:unit": "node --experimental-strip-types --test \"components/**/*.test.ts\" \"lib/**/*.test.ts\"",
     "test:ocr:images": "node --experimental-strip-types scripts/evaluate-ocr.mjs",
     "test:ocr:cord": "node --experimental-strip-types scripts/evaluate-ocr-cord.mjs",
     "verify:foundation": "node scripts/verify-foundation.cjs"

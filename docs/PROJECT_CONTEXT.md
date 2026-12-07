@@ -14,6 +14,8 @@ Confirmed audience: individuals in Colombia, COP, America/Bogota. The owner chos
 
 ## Effective stack
 
+P2 verification resumed after the owner accepted the current design. `npm run test:unit` now discovers all test files under `lib/` and `components/` instead of maintaining an incomplete file list. The 67-test suite includes actual monthly/category aggregation with synthetic query responses (pagination, review-state/date exclusion, separate USDC/COP transfer amounts, daily pocket yield and signed carry). No hosted data or financial formulas changed. These checks do not establish real database isolation, trigger behavior, concurrency or persisted rollover correctness; see the P2 evidence in ROADMAP.md.
+
 - Next.js App Router: package.json declares ^15.5.21; the installed build identifies 15.5.28. Older documents still say 14.
 - React 18.3, strict TypeScript, Tailwind 3.4.
 - Supabase Auth/Postgres/RLS with JS and SSR SDKs. Browser, session server, and service-role clients use generated `Database` types. `@supabase/ssr` is pinned to 0.12.7 after 0.5.2 caused `never`-typed query results against the current SDK. Middleware remains untyped because it uses Auth and consent queries only; type inference through this middleware adapter produced query-builder errors with the generated database definition.

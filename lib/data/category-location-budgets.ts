@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/server'
-import { calculateAvailableBalance } from '@/lib/finance/available'
+import { calculateAvailableBalance } from '../finance/available.ts'
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>
 

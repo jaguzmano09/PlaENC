@@ -1,9 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
-import { calculateDailyYield } from '@/lib/yield-calculation'
-import { todayInBogota } from '@/lib/date-utils'
-import { applyTransferDelta } from '@/lib/finance/transfer'
-import { calculateAvailableBalance } from '@/lib/finance/available'
-import { summarizeDashboardExpenses } from '@/lib/data/dashboard-charts'
+import type { createClient } from '@/lib/supabase/server'
+import { calculateDailyYield } from '../yield-calculation.ts'
+import { todayInBogota } from '../date-utils.ts'
+import { applyTransferDelta } from '../finance/transfer.ts'
+import { calculateAvailableBalance } from '../finance/available.ts'
+import { summarizeDashboardExpenses } from './dashboard-charts.ts'
 
 type DashboardClient = Awaited<ReturnType<typeof createClient>>
 
