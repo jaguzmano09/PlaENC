@@ -14,6 +14,8 @@ Confirmed audience: individuals in Colombia, COP, America/Bogota. The owner chos
 
 ## Effective stack
 
+A bounded hosted SQL probe (`scripts/verify-financial-persistence.sql`) passed sequential trigger, native-currency, duplicate-submission, rollover-assignment and scoped owner-isolation checks using only synthetic financial fixtures. Every write rolled back; follow-up counts found no retained probe accounts, pockets or categories. Auth users were not created or changed. This does not close concurrent-session, Auth/API, export/deletion or complete month-end verification; detailed evidence is in ROADMAP.md.
+
 P2 verification resumed after the owner accepted the current design. `npm run test:unit` now discovers all test files under `lib/` and `components/` instead of maintaining an incomplete file list. The 67-test suite includes actual monthly/category aggregation with synthetic query responses (pagination, review-state/date exclusion, separate USDC/COP transfer amounts, daily pocket yield and signed carry). No hosted data or financial formulas changed. These checks do not establish real database isolation, trigger behavior, concurrency or persisted rollover correctness; see the P2 evidence in ROADMAP.md.
 
 - Next.js App Router: package.json declares ^15.5.21; the installed build identifies 15.5.28. Older documents still say 14.
