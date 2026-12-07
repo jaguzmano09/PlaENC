@@ -1,4 +1,4 @@
-﻿# Project memory
+# Project memory
 
 Exploration date: 2026-11-11. Findings concern local source. No financial records or secret values were inspected. Subsequent authorized remote privacy remediations are recorded in the relevant migration notes and roadmap.
 
@@ -39,6 +39,8 @@ Confirmed audience: individuals in Colombia, COP, America/Bogota. The owner chos
 - The dashboard's foreign-currency accounts appear in a dedicated nested disclosure with a descriptive heading and account count. Assigned categories are shown in both the per-currency overview and each individual account. Each account keeps the period result in its original currency visually primary and presents its COP conversion separately as a dated daily reference estimate. These are presentation changes; financial calculations and stored data are unchanged. See [DESIGN.md](../DESIGN.md).
 - The authenticated mobile navigation is `components/SidebarMenu.tsx`; the unused legacy `MobileNav` implementation was removed. The drawer uses the shared navigation list, dynamic viewport sizing, safe-area padding, background scroll lock, focus trapping, Escape/backdrop close, and focus return.
 - The drawer overlay is portaled into `document.body` to escape the workspace header's stacking context. The shared shell explicitly preserves sticky-header positioning and elevation. Local Chromium checks at 390×844 and 320×568 used the real React drawer with synthetic workspace content: hit testing confirmed panel/backdrop coverage over elevated content; Escape, backdrop dismissal, focus return, scroll lock/restoration and short-viewport internal scrolling passed. This was not an authenticated production or real-device check.
+
+The dashboard now combines location-category spending distribution and destination detail in `components/dashboard/budget-spending-chart.tsx`, using the existing category-location budget and destination summaries. It compares period budget against confirmed spending, retains zero-spending budgets and unassigned spending, and makes pie selection persistent and keyboard-accessible through category buttons. This grouping uses the category currently assigned to the money's location, rather than historical transaction category labels. Daily expense charts remain transaction-based. No financial formulas or database records were changed. The initial COP summary exposes budget minus spending plus net adjustments separately from monthly income. Primary actions precede the summary; the shared header links directly to the summary at mobile widths and exposes `SignOutButton` with pending feedback at all widths. Local synthetic browser checks and their limits are recorded in [DESIGN.md](../DESIGN.md).
 
 ## Route map
 

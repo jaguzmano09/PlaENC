@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
 import AccountLedger from '@/components/dashboard/account-ledger'
+import BudgetSpendingChart from '@/components/dashboard/budget-spending-chart'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -108,9 +109,6 @@ export default async function DashboardHomePage({
     const name = String(index + 1).padStart(2, '0')
     return { name, value: dailyTotals.get(name) ?? 0, average: dailyAverage }
   })
-  const categoryExpenses = Array.from(summary.expenseCharts.categories, ([id, value]) => ({ name: categoryNameById.get(id) ?? 'Sin categoría', value })).sort((a, b) => b.value - a.value)
-  const leadingExpense = categoryExpenses[0]
-  const confirmedExpenseTotal = categoryExpenses.reduce((total, category) => total + category.value, 0)
   const accountsWithMovement = (accounts ?? []).filter((account) => {
     const accountSummary = summary.accountById.get(account.id)
     return accountSummary
@@ -166,9 +164,10 @@ export default async function DashboardHomePage({
       return aPriority - bPriority || (a.percent ?? 0) - (b.percent ?? 0)
     })[0]
   const quickActions = [
-    { href: `/transacciones?period=${selectedPeriod}`, label: 'Movimientos' },
-    { href: `/presupuestos/categorias?month=${selectedPeriod}`, label: `Presupuestos · ${categoryBudgetsWithActivity.length}` },
+    { href: '/transacciones/nueva', label: 'Registrar movimiento' },
     { href: '/transacciones/ocr', label: 'Registrar factura' },
+    { href: `/transacciones?period=${selectedPeriod}`, label: 'Ver movimientos' },
+    { href: `/presupuestos/categorias?month=${selectedPeriod}`, label: `Presupuestos · ${categoryBudgetsWithActivity.length}` },
     { href: '/revision', label: pendingCount > 0 ? `Revisión · ${pendingCount} por revisar` : 'Revisión' },
   ]
   const dashboardDestinations = [
@@ -238,23 +237,28 @@ export default async function DashboardHomePage({
       }
     }),
   ]
-  const destinationExpenses = dashboardDestinations
-    .filter((destination) => destination.spent > 0)
-    .map((destination) => ({
-      name: [
-        destination.accountName,
-        destination.isPocket ? destination.name : null,
-        destination.categoryName ? `· ${destination.categoryName}` : '· Sin categoría',
-        !destination.isActive ? '· Inactiva' : null,
-      ].filter(Boolean).join(' / '),
-      value: destination.spent,
-      isActive: destination.isActive,
-      hasActivity: destination.hasActivity,
-      hasBudget: destination.hasBudget,
-    }))
-    .sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity)
-      || Number(b.isActive) - Number(a.isActive)
-      || b.value - a.value)
+  const chartDestination = (destination: typeof dashboardDestinations[number]) => ({
+    id: destination.id,
+    name: (destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name) + (!destination.isActive ? ' · Inactivo' : ''),
+    spent: destination.spent,
+    available: destination.available,
+  })
+  const unassignedDestinations = dashboardDestinations.filter((destination) => !destination.categoryId && destination.spent > 0)
+  const spendingChartData = [
+    ...categoryBudgetsWithActivity.map((budget) => ({
+      id: budget.category_id,
+      name: categoryNameById.get(budget.category_id) ?? 'Categoría',
+      budget: dashboardDestinations.some((destination) => destination.categoryId === budget.category_id && destination.hasBudget) ? budget.budget : null,
+      spent: budget.spent,
+      available: budget.available,
+      destinations: dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).map(chartDestination),
+    })).sort((a, b) => b.spent - a.spent || (b.budget ?? 0) - (a.budget ?? 0)),
+    ...(unassignedDestinations.length ? [{
+      id: 'unassigned', name: 'Sin categoría asignada', budget: null, available: null,
+      spent: unassignedDestinations.reduce((sum, destination) => sum + destination.spent, 0),
+      destinations: unassignedDestinations.map(chartDestination),
+    }] : []),
+  ]
   const activePeriodDestinations = dashboardDestinations
     .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasBudget))
     .sort((a, b) => Number(b.hasActivity) - Number(a.hasActivity)
@@ -284,26 +288,36 @@ export default async function DashboardHomePage({
             <button type="submit" className="btn btn-secondary">Aplicar</button>
             {selectedPeriod !== currentYearMonth() && <Link href="/" className="btn btn-secondary">Mes actual</Link>}
           </form>
-          <Link href="/transacciones/nueva" className="btn btn-primary">Registrar movimiento</Link>
         </div>
         <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="finca" /></div>
       </header>
 
+      <nav aria-label="Accesos principales" className="origin-dashboard__actions">
+        {quickActions.map((action) => (
+          <Link key={action.href} href={action.href}>{action.label}</Link>
+        ))}
+      </nav>
+
       <section aria-label="Resumen financiero del período" className={`origin-dashboard__summary${foreignTotals.length ? " has-currencies" : ""}`}>
         <div className="origin-dashboard__available">
           <div>
-            <p className="text-sm font-semibold text-white/85">Disponible por presupuesto · COP</p>
+            <h2 className="text-base font-semibold text-white">Lo que queda en tus presupuestos</h2>
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
+            <p className="mt-2 text-sm text-white/85">COP · {formatYearMonth(selectedPeriod)}</p>
+          </div>
+          <div className="dashboard-balance-equation" aria-label="Composición del disponible">
+            <span>Presupuesto<strong>{formatCOP(categoryBudgetStats.total)}</strong></span>
+            <span>− Gastos<strong>{formatCOP(categoryBudgetStats.spent)}</strong></span>
+            <span>+ Ajustes netos<strong>{formatCOP(categoryBudgetStats.available - categoryBudgetStats.total + categoryBudgetStats.spent)}</strong></span>
           </div>
           <p className="max-w-sm text-sm leading-6 text-white/80">
-            Incluye rendimientos estimados cuando aplica. No es un saldo bancario verificado.
+            Los ajustes incluyen transferencias, ahorro y rendimiento estimado. No es un saldo bancario verificado.
           </p>
         </div>
         <dl className="origin-dashboard__period-ledger">
-          <div><dt>Presupuesto por categoría</dt><dd>{formatCOP(categoryBudgetStats.total)}</dd></div>
-          <div><dt>Gastos confirmados</dt><dd>{formatCOP(categoryBudgetStats.spent)}</dd></div>
           <div><dt>Ingresos confirmados · COP</dt><dd>{formatCOP(summary.totals.ingreso)}</dd></div>
-          <div className="origin-dashboard__period-note"><dt>Tu mes, sin perder el contexto</dt><dd>Presupuesto, ingresos y disponible son lecturas distintas. <a href="#dashboard-calculation">Consulta cómo se calcula ↓</a></dd></div>
+          <div><dt>Categorías con actividad o presupuesto</dt><dd>{categoryBudgetsWithActivity.length}</dd></div>
+          <div className="origin-dashboard__period-note"><dt>¿Cómo leer este resumen?</dt><dd>El disponible reúne tus cuentas y bolsillos COP con categoría. El presupuesto incluye la asignación y el sobrante anterior. Los ingresos son movimientos del mes; no se suman otra vez al disponible. <a href="#dashboard-calculation">Ver el cálculo completo</a></dd></div>
         </dl>
         {foreignTotals.length > 0 && (
           <div className="origin-dashboard__currencies">
@@ -398,36 +412,17 @@ export default async function DashboardHomePage({
         <summary className="origin-dashboard__section-heading">
           <div>
             <h2 id="expense-charts-title">Así se movió tu mes</h2>
-            <p>Ritmo diario, concentración por categoría y destino del gasto confirmado en COP.</p>
+            <p>Tus gastos frente al presupuesto y las cuentas o bolsillos que los respaldan. COP · Período seleccionado.</p>
           </div>
           <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
         <span className="context-chevron" aria-hidden="true" /></summary>
         <div className="dashboard-section__body">
-        {leadingExpense && (
-          <p className="origin-dashboard__leading-expense">
-            <strong>{leadingExpense.name}</strong> concentra {confirmedExpenseTotal > 0 ? Math.round(leadingExpense.value / confirmedExpenseTotal * 100) : 0}% de los gastos confirmados en categorías ({formatCOP(leadingExpense.value)}).
-          </p>
-        )}
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por día; los días sin gasto se conservan en cero. La línea marca el promedio diario del período." data={dailyTotals.size ? dailyExpenses : []} />
-          <ChartCard title="Distribución por categoría" description="Cada porción representa una categoría; consulta su monto y porcentaje en la leyenda." data={categoryExpenses} variant="donut" />
-          <ChartCard
-            title="Gastos por destino"
-            description="Sigue el recorrido: cuenta o bolsillo y su categoría. Cada gasto aparece una sola vez."
-            data={destinationExpenses}
-            variant="hierarchy"
-            itemLabel="destino"
-            itemLabelPlural="destinos"
-            dataLabel="Gastos confirmados por cuenta, bolsillo y categoría"
-          />
+          <BudgetSpendingChart categories={spendingChartData} />
         </div>
       </div></details>
 
-      <nav aria-label="Accesos principales" className="origin-dashboard__actions">
-        {quickActions.map((action) => (
-          <Link key={action.href} href={action.href}>{action.label}</Link>
-        ))}
-      </nav>
 
       <div className="context-collections">
       <details open aria-labelledby="destinations-title" className="origin-dashboard__destinations dashboard-section">

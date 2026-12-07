@@ -2,7 +2,8 @@
 import { Logo } from '@/components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { signOut } from '@/lib/actions/auth'
+import { SignOutButton } from '@/components/SignOutButton'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAV_ITEMS } from '@/lib/nav-items'
 
@@ -83,14 +84,16 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
             <path d="M3 5h12M3 9h12M3 13h12" strokeLinecap="round" />
           </svg>
         </button>
-        <span className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2">
+        <Link href="/" aria-label="Ir al resumen" className="mx-auto flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ledger-green lg:absolute lg:left-1/2 lg:-translate-x-1/2">
           <Logo className="h-10 w-10 shrink-0" />
           <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ledger-text sm:text-xl">
             PlaENC
+            <span className="block font-sans text-xs font-medium tracking-normal text-ledger-muted lg:hidden">Ir al resumen</span>
           </span>
-        </span>
-        <div className="ml-auto hidden items-center gap-2 sm:flex">
-          <span className="text-xs font-semibold text-ledger-muted">Espacio personal</span>
+        </Link>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="hidden text-xs font-semibold text-ledger-muted sm:inline">Espacio personal</span>
+          <SignOutButton />
         </div>
       </div>
       <nav aria-label="Navegación principal" className="mx-auto hidden max-w-7xl items-center gap-1 overflow-x-auto px-6 pb-3 lg:flex lg:px-8">
@@ -161,11 +164,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
 
             <div className="mt-auto border-t border-black/10 pt-4">
               {userEmail && <p className="truncate text-xs text-ledger-muted">{userEmail}</p>}
-              <form action={signOut}>
-                <button className="btn-link mt-2 inline-flex min-h-11 items-center px-0 text-ledger-green hover:bg-transparent hover:underline">
-                  Salir
-                </button>
-              </form>
+              <div className="mt-2"><SignOutButton /></div>
             </div>
           </div>
       </div>, document.body)}
