@@ -1,6 +1,7 @@
 'use client'
 import { Logo } from '@/components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { signOut } from '@/lib/actions/auth'
 import { usePathname } from 'next/navigation'
 import { NAV_ITEMS } from '@/lib/nav-items'
@@ -112,7 +113,8 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
         })}
       </nav>
 
-      <div hidden={!open} className="primary-navigation-backdrop fixed inset-0 z-[60] bg-black/35" onClick={closeMenu}>
+      {open && createPortal(
+      <div className="primary-navigation-backdrop fixed inset-0 z-[60] bg-black/35" onClick={closeMenu}>
           <div
             ref={dialogRef}
             id="primary-navigation-drawer"
@@ -166,7 +168,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
               </form>
             </div>
           </div>
-      </div>
+      </div>, document.body)}
     </header>
   )
 }

@@ -510,6 +510,7 @@ a { color: inherit; text-decoration: none; }
 /* A second scene creates page atmosphere without competing with content. */
 .coffee-page-shell { position: relative; isolation: isolate; }
 .coffee-page-shell > main, .coffee-page-shell > header, .coffee-page-shell > footer { position: relative; z-index: 1; }
+.coffee-page-shell > header.sticky { position: sticky; z-index: 50; }
 .coffee-page-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .2; }
 .coffee-page-backdrop img { position: absolute; width: min(95vw, 85rem); max-width: none; height: auto; right: -5vw; bottom: -8vh; mix-blend-mode: multiply; mask-image: linear-gradient(to bottom, transparent, black 30%); }
 .dashboard-section { padding: 0; border: 1px solid var(--origin-line); border-radius: 1rem; background: rgb(var(--canvas)); overflow: hidden; }

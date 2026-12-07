@@ -16,6 +16,7 @@ Status: owner-approved colored-pencil coffee illustrations integrated on 2026-12
 - CSS variables in `app/globals.css` define paper, warm canvas, ink, moss, pine, roast, harvest, line, and muted roles. Prefer these semantic tokens over local hex colors.
 - Use `WorkspacePageHeader` for workspace page titles, descriptions, controls, and optional context. Keep the dashboard's financial masthead specialized. Consent and irreversible-action screens may keep their distinct structure while using the same type and surface tokens.
 - The authenticated mobile navigation uses one responsive drawer. Keep its panel within the dynamic viewport, respect device safe areas, prevent the page behind it from scrolling, preserve Escape/backdrop dismissal and focus return, and keep all actions touch-sized.
+- Render the mobile overlay through a portal into `document.body`, outside workspace stacking contexts. Preserve the sticky header above page content; increasing a nested drawer's z-index cannot escape its parent's stacking context.
 - Public entry pages lead with a direct product promise and primary action, without a decorative eyebrow or false status indicator. Mark illustrative financial content clearly and use one deliberate elevation layer around its example.
 - Keep static information panels visually still; reserve hover changes for actual controls. Primary actions use a clear solid fill without decorative elevation.
 - Do not use status dots or badges unless the interface has a real, current status to report.
