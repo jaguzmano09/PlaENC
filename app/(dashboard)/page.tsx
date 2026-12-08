@@ -8,6 +8,7 @@ import { formatMoney } from '@/lib/finance/currency'
 import { calculateAvailableBalance } from '@/lib/finance/available'
 import { getDashboardAccountAmounts } from '@/lib/finance/dashboard-account'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
+import { groupCurrencyBudgetsByCategory } from '@/lib/data/dashboard-currency-budgets'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
@@ -143,20 +144,21 @@ export default async function DashboardHomePage({
     const accountsInCurrency = foreignAccounts.filter((account) => account.currency_code === currency)
     const accountIds = new Set(accountsInCurrency.map((account) => account.id))
     const currencyWallets = ((walletsData ?? []) as DashboardWallet[]).filter((wallet) => accountIds.has(wallet.account_id))
-    const budgets = accountsInCurrency.flatMap((account) => {
+    const locations = accountsInCurrency.flatMap((account) => {
       const currencySummary = foreignSummaries.get(currency)
       if (account.has_wallets) return currencyWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => {
         const row = currencySummary?.walletBudgets.find((candidate) => candidate.wallet_id === wallet.id)
         const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
         const spent = currencySummary?.gastoByWallet.get(wallet.id) ?? 0
-        return { id: wallet.id, name: wallet.name, category: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
+        return { id: wallet.id, name: wallet.name, categoryId: wallet.category_id, category: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
       })
       const row = currencySummary?.walletBudgets.find((candidate) => candidate.account_id === account.id)
       const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
       const accountSummary = currencySummary?.accountById.get(account.id)
-      return [{ id: account.id, name: account.name, category: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
+      return [{ id: account.id, name: account.name, categoryId: account.category_id, category: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
     })
-    return { currency, budget: budgets.reduce((sum, item) => sum + item.budget, 0), spent: budgets.reduce((sum, item) => sum + item.spent, 0), available: budgets.reduce((sum, item) => sum + item.available, 0), locations: budgets }
+    const categories = groupCurrencyBudgetsByCategory(locations)
+    return { currency, budget: locations.reduce((sum, item) => sum + item.budget, 0), spent: locations.reduce((sum, item) => sum + item.spent, 0), available: locations.reduce((sum, item) => sum + item.available, 0), categories }
   }).filter((item) => item.budget !== 0 || item.spent !== 0 || item.available !== 0)
   const categoryBudgetsWithActivity = Array.from(locationBudgetsByCategory.entries())
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)

@@ -5,6 +5,7 @@ import { updateCategoryBudgetThreshold } from '@/lib/actions/budgets'
 import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
 import { MonthSelector } from '@/components/MonthSelector'
 import { getCategoryLocationBudgets } from '@/lib/data/category-location-budgets'
+import { shouldShowCategoryInCurrency } from '@/lib/data/category-currency-visibility'
 import { formatMoney } from '@/lib/finance/currency'
 import { CategoryCreator, CategoryDescriptionEditor } from '@/components/categories/CategoryCreator'
 
@@ -31,8 +32,9 @@ export default async function PresupuestoCategoriasPage({
     return [currency, await getCategoryLocationBudgets(supabase, periodMonth, summaryPromise, currency)] as const
   }))
   const locationBudgetsByCurrency = new Map(allocations)
+  const categoryCurrencyAllocations = currencies.flatMap((currency) => Array.from(locationBudgetsByCurrency.get(currency)?.keys() ?? []).map((categoryId) => ({ categoryId, currency })))
   const visibleEntries = currencies.flatMap((currency) => (categories ?? [])
-    .filter((category) => locationBudgetsByCurrency.get(currency)?.has(category.id) || (currency === 'COP' && category.is_active))
+    .filter((category) => shouldShowCategoryInCurrency(category.id, currency, category.is_active, categoryCurrencyAllocations))
     .map((category) => ({ category, currency, allocation: locationBudgetsByCurrency.get(currency)?.get(category.id) })))
   const budgetByCategory = new Map((budgets ?? []).map((b) => [b.category_id, b]))
 

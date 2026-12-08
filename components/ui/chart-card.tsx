@@ -1,6 +1,7 @@
 'use client'
 
-import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useState } from 'react'
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMoney } from '@/lib/finance/currency'
 
 type ChartPoint = { name: string; value: number; isActive?: boolean; hasActivity?: boolean }
@@ -30,6 +31,7 @@ function formatCompact(value: number) {
 }
 
 export default function ChartCard({ title, description, data, variant = 'bars', itemLabel, itemLabelPlural, dataLabel, currencySeries = [] }: ChartCardProps) {
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const total = data.reduce((sum, item) => sum + item.value, 0)
   const isDonut = variant === 'donut'
   const isHierarchy = variant === 'hierarchy'
@@ -38,8 +40,15 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
   const pluralLabel = itemLabelPlural ?? (isDonut || isRanking ? 'categorías' : 'días')
   const sparseDays = !isDonut && !isRanking && data.length <= 3
   const maximum = Math.max(...data.map((item) => item.value), 0)
-  const highestDay = !isDonut && !isRanking ? data.find((item) => item.value === maximum) : undefined
-  const average = data.length ? total / data.length : 0
+  const daysWithSpending = currencySeries.flatMap((series) => series.data.filter((item) => item.value > 0).map((item) => item.name))
+  const mostRecentDayWithSpending = daysWithSpending.sort().at(-1)
+  const effectiveSelectedDay = selectedDay && data.some((item) => item.name === selectedDay)
+    ? selectedDay
+    : mostRecentDayWithSpending ?? data.at(-1)?.name ?? ''
+  const selectedDayValues = currencySeries.length
+    ? currencySeries.map((series) => ({ currency: series.currency, value: series.data.find((item) => item.name === effectiveSelectedDay)?.value ?? 0, color: series.color }))
+    : [{ currency: 'COP', value: data.find((item) => item.name === effectiveSelectedDay)?.value ?? 0, color: '#4c6636' }]
+  const selectedDayHasSpending = selectedDayValues.some((item) => item.value > 0)
   const rankedData = data.map((item) => {
     return { ...item, share: total > 0 ? item.value / total * 100 : 0 }
   })
@@ -117,11 +126,15 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
         </>
       ) : (
         <>
-          {currencySeries.length > 1 ? <div className="context-chart__daily-summary"><div><span>Total gastado · COP</span><strong>{formatCOP(currencySeries.find((series) => series.currency === 'COP')?.data.reduce((sum, item) => sum + item.value, 0) ?? 0)}</strong></div></div> : <div className="context-chart__daily-summary">
-            <div><span>Total gastado · COP</span><strong>{formatCOP(total)}</strong></div>
-            {highestDay && <div><span>Mayor gasto diario · COP</span><strong>{formatCOP(highestDay.value)}</strong><small>Día {highestDay.name}{data.filter((item) => item.value === maximum).length > 1 ? ' (uno de varios)' : ''}</small></div>}
-            {data.length > 3 && <div><span>Promedio por día · COP</span><strong>{formatCOP(average)}</strong></div>}
-          </div>}
+          <div className="context-chart__daily-summary" aria-live="polite">
+            <div>
+              <label htmlFor="chart-selected-day" className="block text-xs text-ledger-muted">Consulta los gastos de un día</label>
+              <select id="chart-selected-day" className="input mt-1 min-h-10 w-full max-w-36" value={effectiveSelectedDay} onChange={(event) => setSelectedDay(event.target.value)}>
+                {data.map((item) => <option key={item.name} value={item.name}>Día {item.name}</option>)}
+              </select>
+            </div>
+            {selectedDayHasSpending ? <dl className="space-y-2">{selectedDayValues.map((item) => <div key={item.currency} className="flex items-center justify-between gap-2 border-b border-ledger-line/60 pb-2 last:border-0 last:pb-0"><dt className="flex items-center gap-2 text-xs text-ledger-muted"><i aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />{item.currency}</dt><dd className="text-right text-sm font-semibold tabular-nums text-ledger-text">{formatCurrency(item.value, item.currency)}</dd></div>)}</dl> : <p className="col-span-full rounded-lg border border-ledger-line bg-ledger-paper/50 px-3 py-2 text-sm text-ledger-muted">Sin gastos confirmados este día. Elige otra fecha para consultar los movimientos del período.</p>}
+          </div>
           {!sparseDays && (currencySeries.length > 1 ? <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ledger-muted" aria-label="Leyenda del gráfico">{currencySeries.map((series) => <span key={series.currency} className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: series.color }} />{series.currency}</span>)}</div> : <div className="context-chart__legend" aria-label="Leyenda del gráfico"><span><i aria-hidden="true" />Gasto del día</span><span><i aria-hidden="true" />Promedio del período</span></div>)}
           <p className="context-chart__axis-note">{currencySeries.length ? 'Cada moneda usa su propia escala. Compara días dentro de una misma moneda; no compares la altura entre monedas.' : 'Montos en COP. Consulta cada día para ver el valor exacto; cero indica que no hay gasto confirmado.'}</p>
           {sparseDays ? (
@@ -143,18 +156,19 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
           ) : (
             <div className="context-chart__plot" aria-label="Gastos confirmados por día del período">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 6 }}>
+                <ComposedChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 6 }} onClick={(state) => { if (state?.activeLabel) setSelectedDay(String(state.activeLabel)) }}>
                   <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="2 5" />
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />
                   {currencySeries.length > 1 ? currencySeries.map((series, index) => <YAxis key={series.currency} yAxisId={series.currency} orientation={index === 0 ? 'left' : 'right'} width={index === 0 ? 52 : 48} tick={{ fontSize: 10, fill: series.color }} tickLine={false} axisLine={false} tickFormatter={formatCompact} domain={[0, (maximum: number) => maximum * 1.15]} />) : <YAxis width={52} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={formatCompact} />}
                   <Tooltip formatter={(value, name) => { const currency = currencySeries.find((series) => name === series.currency)?.currency; return [formatCurrency(Number(value), currency ?? 'COP'), `Gasto · ${String(name)}`] }} labelFormatter={(label) => `Día ${String(label)}`} contentStyle={{ borderColor: '#d8d0c2', borderRadius: 10, fontSize: 12 }} />
+                  {effectiveSelectedDay && <ReferenceLine x={effectiveSelectedDay} stroke="#8a5738" strokeDasharray="3 4" strokeWidth={1.5} />}
                   {currencySeries.length ? currencySeries.map((series) => <Bar key={series.currency} yAxisId={currencySeries.length > 1 ? series.currency : undefined} dataKey={(point) => series.data.find((item) => item.name === point.name)?.value ?? 0} name={series.currency} fill={series.color} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />) : <Bar dataKey="value" name="Gasto confirmado" fill="rgb(var(--moss))" radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />}
                   {currencySeries.length <= 1 && <Line type="monotone" dataKey="average" name="Promedio diario del período" stroke="#8a5738" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
-          {currencySeries.length > 1 && <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Totales y promedio diario por moneda">{currencySeries.map((series) => <li key={series.currency} className="flex items-center justify-between gap-3 rounded-lg border border-ledger-line/70 bg-white/70 px-3 py-2 text-sm"><span className="flex items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color }} /><span><span className="block">Gasto · {series.currency}</span><span className="block text-xs text-ledger-muted">Promedio diario del período</span></span></span><strong className="text-right tabular-nums">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0), series.currency)}<span className="block text-xs font-normal text-ledger-muted">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0) / Math.max(series.data.length, 1), series.currency)}</span></strong></li>)}</ul>}
+          {currencySeries.length > 0 && <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Totales y promedio diario por moneda">{currencySeries.map((series) => <li key={series.currency} className="flex items-center justify-between gap-3 rounded-lg border border-ledger-line/70 bg-white/70 px-3 py-2 text-sm"><span className="flex items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color }} /><span><span className="block">Total del período · {series.currency}</span><span className="block text-xs text-ledger-muted">Promedio diario del período</span></span></span><strong className="text-right tabular-nums">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0), series.currency)}<span className="block text-xs font-normal text-ledger-muted">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0) / Math.max(series.data.length, 1), series.currency)}</span></strong></li>)}</ul>}
           {!sparseDays && (
             <details className="mt-3 text-sm text-ledger-muted">
               <summary className="cursor-pointer text-ledger-green underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ledger-green">Ver datos del gráfico</summary>
