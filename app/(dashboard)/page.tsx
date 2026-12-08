@@ -74,6 +74,7 @@ export default async function DashboardHomePage({
   const foreignAccounts = (foreignAccountsData ?? []) as DashboardAccount[]
   const foreignCurrencies = Array.from(new Set(foreignAccounts.map((account) => account.currency_code)))
   const foreignSummaries = new Map(await Promise.all(foreignCurrencies.map(async (currency) => [currency, await getMonthSummary(supabase, monthStart, currency)] as const)))
+  const currencySummaries = new Map<string, Awaited<typeof summaryPromise>>([['COP', summary], ...Array.from(foreignSummaries.entries())])
   const foreignCopRates = await getDailyCopReferenceRates(foreignCurrencies, todayInBogota())
   const foreignTotals = foreignCurrencies.map((currency) => {
     const currencyAccounts = foreignAccounts.filter((account) => account.currency_code === currency)
@@ -109,6 +110,18 @@ export default async function DashboardHomePage({
     const name = String(index + 1).padStart(2, '0')
     return { name, value: dailyTotals.get(name) ?? 0, average: dailyAverage }
   })
+  const dailyExpenseSeries = Array.from(currencySummaries.entries()).map(([currency, currencySummary]) => {
+    const totals = currencySummary.dailyExpensesByCurrency.get(currency) ?? new Map<string, number>()
+    const average = Array.from(totals.values()).reduce((sum, value) => sum + value, 0) / daysInSelectedPeriod
+    return {
+      currency,
+      color: currency === 'COP' ? '#4c6636' : ({ USD: '#8a5738', USDC: '#637b88' } as Record<string, string>)[currency] ?? '#a47838',
+      data: Array.from({ length: daysInSelectedPeriod }, (_, index) => {
+        const name = String(index + 1).padStart(2, '0')
+        return { name, value: totals.get(`${selectedPeriod}-${name}`) ?? 0, average }
+      }),
+    }
+  }).filter((series) => series.data.some((day) => day.value > 0) || series.currency === 'COP')
   const accountsWithMovement = (accounts ?? []).filter((account) => {
     const accountSummary = summary.accountById.get(account.id)
     return accountSummary
@@ -126,6 +139,25 @@ export default async function DashboardHomePage({
     (totals, budget) => ({ total: totals.total + budget.budget, spent: totals.spent + budget.spent, available: totals.available + budget.available }),
     { total: 0, spent: 0, available: 0 },
   )
+  const foreignBudgetSummaries = foreignCurrencies.map((currency) => {
+    const accountsInCurrency = foreignAccounts.filter((account) => account.currency_code === currency)
+    const accountIds = new Set(accountsInCurrency.map((account) => account.id))
+    const currencyWallets = ((walletsData ?? []) as DashboardWallet[]).filter((wallet) => accountIds.has(wallet.account_id))
+    const budgets = accountsInCurrency.flatMap((account) => {
+      const currencySummary = foreignSummaries.get(currency)
+      if (account.has_wallets) return currencyWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => {
+        const row = currencySummary?.walletBudgets.find((candidate) => candidate.wallet_id === wallet.id)
+        const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
+        const spent = currencySummary?.gastoByWallet.get(wallet.id) ?? 0
+        return { id: wallet.id, name: wallet.name, category: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
+      })
+      const row = currencySummary?.walletBudgets.find((candidate) => candidate.account_id === account.id)
+      const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
+      const accountSummary = currencySummary?.accountById.get(account.id)
+      return [{ id: account.id, name: account.name, category: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
+    })
+    return { currency, budget: budgets.reduce((sum, item) => sum + item.budget, 0), spent: budgets.reduce((sum, item) => sum + item.spent, 0), available: budgets.reduce((sum, item) => sum + item.available, 0), locations: budgets }
+  }).filter((item) => item.budget !== 0 || item.spent !== 0 || item.available !== 0)
   const categoryBudgetsWithActivity = Array.from(locationBudgetsByCategory.entries())
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)
     .map(([category_id, values]) => ({ category_id, ...values, alert_threshold_percent: categoryBudgetById.get(category_id)?.alert_threshold_percent ?? null }))
@@ -418,8 +450,8 @@ export default async function DashboardHomePage({
         <span className="context-chevron" aria-hidden="true" /></summary>
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
-          <ChartCard title="Ritmo diario" description="Gastos confirmados por día; los días sin gasto se conservan en cero. La línea marca el promedio diario del período." data={dailyTotals.size ? dailyExpenses : []} />
-          <BudgetSpendingChart categories={spendingChartData} />
+          <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
+          <BudgetSpendingChart categories={spendingChartData} currencyBudgets={foreignBudgetSummaries} />
         </div>
       </div></details>
 

@@ -3,7 +3,7 @@ import { calculateDailyYield } from '../yield-calculation.ts'
 import { todayInBogota } from '../date-utils.ts'
 import { applyTransferDelta } from '../finance/transfer.ts'
 import { calculateAvailableBalance } from '../finance/available.ts'
-import { summarizeDashboardExpenses } from './dashboard-charts.ts'
+import { summarizeDashboardExpenses, summarizeDailyExpensesByCurrency } from './dashboard-charts.ts'
 
 type DashboardClient = Awaited<ReturnType<typeof createClient>>
 
@@ -87,7 +87,9 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
       supabase
         .from('wallet_budgets')
         .select('account_id, wallet_id, assigned_amount, rollover_amount, total_budget')
-        .eq('period_month', monthStart),
+        .eq('period_month', monthStart)
+        .order('id')
+        .range(0, 499),
       supabase.from('wallets').select('id, account_id'),
       supabase.from('yield_configs').select('id, account_id, wallet_id, start_date, is_active'),
       supabase.from('yield_rates').select('config_id, ea_percent, valid_from').order('valid_from'),
@@ -99,6 +101,17 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
   if (yieldConfigsError) throw yieldConfigsError
   if (yieldRatesError) throw yieldRatesError
 
+  const budgetsByCurrency = [...(accountBudgets ?? [])]
+  const queryBudgetPage = (from: number) => supabase.from('wallet_budgets').select('account_id, wallet_id, assigned_amount, rollover_amount, total_budget').eq('period_month', monthStart).order('id').range(from, from + 499)
+  let budgetFrom = budgetsByCurrency.length
+  let hasBudgetPage = budgetsByCurrency.length === 500
+  while (hasBudgetPage) {
+    const page = await queryBudgetPage(budgetFrom)
+    if (page.error) throw page.error
+    budgetsByCurrency.push(...(page.data ?? []))
+    hasBudgetPage = (page.data ?? []).length === 500
+    budgetFrom += 500
+  }
   const totals = emptyTotals()
   let rolloverTotal = 0
   const gastoByCategory = new Map<string, number>()
@@ -115,8 +128,29 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
   const yieldByAccount = new Map<string, number>()
   const accountIdByWalletId = new Map((wallets ?? []).map((wallet) => [wallet.id, wallet.account_id]))
   const currencyByAccountId = new Map((accounts ?? []).map((account) => [account.id, account.currency_code]))
+  const dailyExpensesByCurrency = summarizeDailyExpensesByCurrency(
+    transactions.map((transaction) => {
+      const sourceCurrency = currencyByAccountId.get(transaction.account_id)
+      const destinationCurrency = transaction.destination_account_id
+        ? currencyByAccountId.get(transaction.destination_account_id)
+        : undefined
+      return {
+        ...transaction,
+        amount: transaction.type === 'Gasto' && destinationCurrency === currencyCode && sourceCurrency !== currencyCode
+          ? transaction.destination_amount ?? transaction.amount
+          : transaction.amount,
+        account_id: transaction.type === 'Gasto' && destinationCurrency === currencyCode && sourceCurrency !== currencyCode
+          ? transaction.destination_account_id!
+          : transaction.account_id,
+        currency_code: transaction.type === 'Gasto' && destinationCurrency === currencyCode && sourceCurrency !== currencyCode
+          ? destinationCurrency
+          : sourceCurrency ?? '',
+      }
+    }),
+    currencyByAccountId,
+  )
 
-  for (const budget of accountBudgets ?? []) {
+  for (const budget of budgetsByCurrency) {
     const accountId = budget.account_id ?? accountIdByWalletId.get(budget.wallet_id ?? '')
     if (!accountId || currencyByAccountId.get(accountId) !== currencyCode) continue
 
@@ -251,7 +285,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
     if (!targetId) continue
     const targetAccountId = config.account_id ?? accountIdByWalletId.get(config.wallet_id ?? '')
     if (!targetAccountId || currencyByAccountId.get(targetAccountId) !== currencyCode) continue
-    const budget = (accountBudgets ?? []).find((row) =>
+    const budget = budgetsByCurrency.find((row) =>
       config.wallet_id ? row.wallet_id === config.wallet_id : row.account_id === config.account_id,
     )
     const openingBalance = Number(budget?.rollover_amount ?? 0)
@@ -303,7 +337,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
   const netTransfers = Array.from(accountById.values()).reduce((net, account) => net + account.transferIn - account.transferOut, 0)
   const balance = totals.ingreso + totals.ahorro + rolloverTotal + totalYield - totals.gasto - totals.inversion + netTransfers
   const expenseCharts = summarizeDashboardExpenses(transactions, new Set((accounts ?? []).filter((account) => account.currency_code === currencyCode).map((account) => account.id)))
-  return { totals, rolloverTotal, totalYield, yieldByWallet, yieldByAccount, balance, balanceByWallet, walletIdsWithMovement, gastoByCategory, gastoNormalByCategory, ahorroIngresoByCategory, ahorroRetiroByCategory, gastoByWallet, savingsByWallet, transferByWallet, accountById, expenseCharts }
+  return { totals, rolloverTotal, totalYield, yieldByWallet, yieldByAccount, balance, balanceByWallet, walletIdsWithMovement, gastoByCategory, gastoNormalByCategory, ahorroIngresoByCategory, ahorroRetiroByCategory, gastoByWallet, savingsByWallet, transferByWallet, accountById, expenseCharts, dailyExpensesByCurrency, walletBudgets: budgetsByCurrency }
 }
 
 export async function getPendingReviewCount(supabase: DashboardClient) {

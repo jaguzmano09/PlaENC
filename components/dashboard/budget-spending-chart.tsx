@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { formatMoney } from '@/lib/finance/currency'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 export type BudgetSpendingCategory = {
@@ -12,11 +13,13 @@ export type BudgetSpendingCategory = {
   destinations: { id: string; name: string; spent: number; available: number | null }[]
 }
 
+type CurrencyBudget = { currency: string; budget: number; spent: number; available: number; locations: { id: string; name: string; category: string; budget: number; spent: number; available: number }[] }
+
 const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
-const money = (value: number) => value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+const money = (value: number) => formatMoney(value, 'COP')
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ categories }: { categories: BudgetSpendingCategory[] }) {
+export default function BudgetSpendingChart({ categories, currencyBudgets = [] }: { categories: BudgetSpendingCategory[]; currencyBudgets?: CurrencyBudget[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const detailId = useId()
   const selected = categories.find((category) => category.id === selectedId) ?? categories[0]
@@ -77,5 +80,18 @@ export default function BudgetSpendingChart({ categories }: { categories: Budget
       </div>
       <details className="context-chart__data"><summary>Ver todos los valores de presupuesto y gasto</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)}</dd></div>)}</dl></details>
     </>}
+    {currencyBudgets.length > 0 && <section className="mt-6 border-t border-ledger-line pt-5" aria-labelledby="foreign-budget-title">
+      <h4 id="foreign-budget-title" className="text-sm font-semibold text-ledger-text">Presupuestos en otras monedas</h4>
+      <p className="mt-1 text-xs leading-5 text-ledger-muted">Cada moneda se muestra por separado, en su unidad original. No se suma al presupuesto COP.</p>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">{currencyBudgets.map((group) => {
+        const money = (value: number) => formatMoney(value, group.currency)
+        const max = Math.max(0, ...group.locations.flatMap((location) => [location.budget, location.spent]))
+        return <section key={group.currency} className="rounded-xl border border-ledger-line bg-white/65 p-4" aria-label={`Presupuestos ${group.currency}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h5 className="font-semibold text-ledger-text">{group.currency}</h5><span className="text-xs text-ledger-muted">{group.locations.length} {group.locations.length === 1 ? 'destino' : 'destinos'}</span></div>
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><dt className="text-ledger-muted">Presupuesto</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.budget)}</dd></div><div><dt className="text-ledger-muted">Gastado</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.spent)}</dd></div><div><dt className="text-ledger-muted">Disponible</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.available)}</dd></div></dl>
+          <ul className="mt-4 space-y-3">{group.locations.map((location) => <li key={location.id} className="border-t border-ledger-line/70 pt-3"><div className="flex justify-between gap-3 text-xs"><span className="min-w-0"><strong className="block break-words text-ledger-text">{location.name}</strong><span className="text-ledger-muted">{location.category}</span></span><span className="shrink-0 text-right tabular-nums"><strong className="block">{money(location.spent)}</strong><span className="text-ledger-muted">de {money(location.budget)}</span></span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/5" aria-hidden="true"><div className="h-full rounded-full bg-ledger-green" style={{ width: `${max > 0 ? Math.min(location.spent / max * 100, 100) : 0}%` }} /></div><p className="mt-1 text-right text-[11px] text-ledger-muted">Disponible {money(location.available)}</p></li>)}</ul>
+        </section>
+      })}</div>
+    </section>}
   </article>
 }

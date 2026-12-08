@@ -52,6 +52,22 @@ test('monthly aggregation reads every transaction page and excludes other dates 
   assert.equal(summary.expenseCharts.daily.get('2026-11-10'), 5010)
 })
 
+test('daily spending totals stay in each account currency and exclude transfers', async () => {
+  const db = client({
+    accounts: [{ id: 'cop', currency_code: 'COP' }, { id: 'usd', currency_code: 'USD' }],
+    wallet_budgets: [],
+    transactions: [
+      transaction('cop-expense', { amount: 3000 }),
+      transaction('usd-expense', { account_id: 'usd', amount: 12 }),
+      transaction('conversion-expense', { type: 'Transferencia', account_id: 'cop', amount: 54000, destination_account_id: 'usd', destination_amount: 12 }),
+    ],
+  })
+  const summary = await getMonthSummary(db, '2026-11-01', 'COP')
+  const foreign = await getMonthSummary(db, '2026-11-01', 'USD')
+  assert.equal(summary.dailyExpensesByCurrency.get('COP')?.get('2026-11-10'), 3000)
+  assert.equal(foreign.dailyExpensesByCurrency.get('USD')?.get('2026-11-10'), 12)
+})
+
 test('cross-currency transfer reconciles account and category ledgers without adding units', async () => {
   const db = client({
     accounts: [
