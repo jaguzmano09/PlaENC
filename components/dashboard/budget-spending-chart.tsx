@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import Link from 'next/link'
 import { formatMoney } from '@/lib/finance/currency'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
@@ -10,27 +11,36 @@ export type BudgetSpendingCategory = {
   budget: number | null
   spent: number
   available: number | null
-  destinations: { id: string; name: string; spent: number; available: number | null }[]
+  alertThreshold?: number | null
+  adjustments?: { assigned: number; rollover: number; savingsNet: number; transfers: number; yieldAmount: number }
+  destinations: { id: string; name: string; budget: number | null; spent: number; available: number | null }[]
 }
 
-type CurrencyBudget = { currency: string; budget: number; spent: number; available: number; categories: { id: string; name: string; budget: number; spent: number; available: number; locations: { id: string; name: string; category: string; budget: number; spent: number; available: number }[] }[] }
+export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpendingCategory[] }
 
 const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
-const money = (value: number) => formatMoney(value, 'COP')
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ categories }: { categories: BudgetSpendingCategory[] }) {
+export default function BudgetSpendingChart({ currencies }: { currencies: BudgetSpendingCurrency[] }) {
+  const [chosenCurrency, setChosenCurrency] = useState('COP')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const detailId = useId()
+  const active = currencies.find((group) => group.currency === chosenCurrency) ?? currencies[0]
+  const categories = active?.categories ?? []
+  const currency = active?.currency ?? 'COP'
+  const money = (value: number) => formatMoney(value, currency)
   const selected = categories.find((category) => category.id === selectedId) ?? categories[0]
   const total = categories.reduce((sum, category) => sum + category.spent, 0)
   const slices = categories.filter((category) => category.spent > 0)
   const color = (id: string) => palette[Math.max(0, categories.findIndex((category) => category.id === id)) % palette.length]
+  const spentPercent = selected && selected.budget !== null && selected.budget > 0 ? selected.spent / selected.budget * 100 : null
+  const alertThreshold = selected?.alertThreshold ?? 80
 
   return <article className="budget-spending">
-    <h3 className="text-base font-semibold text-ledger-text">Del presupuesto al gasto</h3>
-    <p className="mt-1 text-sm text-ledger-muted">Compara lo presupuestado con lo gastado y elige una categoría para ver de dónde salió el dinero. Solo COP.</p>
-    {!selected ? <p className="py-8 text-sm text-ledger-muted">Aún no hay presupuestos ni gastos en cuentas o bolsillos para este período.</p> : <>
+    <div className="budget-spending__heading"><div><h3 className="text-base font-semibold text-ledger-text">Del presupuesto al gasto</h3><p className="mt-1 text-sm text-ledger-muted">Compara tus categorías y elige una para conocer sus destinos y el disponible.</p></div><span className="budget-spending__unit">{currency} · Período seleccionado</span></div>
+    {currencies.length > 1 && <div className="budget-spending__currencies" role="group" aria-label="Moneda del presupuesto">{currencies.map((group) => <button type="button" key={group.currency} aria-pressed={currency === group.currency} onClick={() => { setChosenCurrency(group.currency); setSelectedId(null) }}><strong><i aria-hidden="true" style={{ backgroundColor: group.currency === 'COP' ? '#4c6636' : group.currency === 'USD' ? '#8a5738' : group.currency === 'USDC' ? '#637b88' : '#a47838' }} />{group.currency}</strong><span>Presupuesto {formatMoney(group.categories.reduce((sum, item) => sum + (item.budget ?? 0), 0), group.currency)}</span><span>Gasto {formatMoney(group.categories.reduce((sum, item) => sum + item.spent, 0), group.currency)}</span></button>)}</div>}
+    <p className="budget-spending__currency-note">Cada moneda conserva su unidad original. Las barras y porcentajes comparan categorías solo dentro de {currency}.</p>
+    {!selected ? <div className="py-8 text-sm text-ledger-muted"><p>Aún no hay presupuestos ni gastos en cuentas o bolsillos en {currency} para este período.</p><Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-ledger-green underline underline-offset-4" href="/transacciones/nueva">Registrar movimiento</Link></div> : <>
       <div className="budget-spending__legend"><span><i />Presupuesto del período</span><span><i />Gasto confirmado</span></div>
       <div style={{ height: Math.max(180, categories.length * 56), width: '100%' }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
@@ -46,7 +56,7 @@ export default function BudgetSpendingChart({ categories }: { categories: Budget
       </div>
       <div className="budget-spending__explorer">
         <div>
-          {total > 0 ? <div className="budget-spending__pie" aria-label="Distribución del gasto; selecciona una categoría en el listado para consultar sus datos">
+          {total > 0 ? <div className="budget-spending__pie" aria-label={`Distribución del gasto en ${currency}; selecciona una categoría en el listado para consultar sus datos`}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart accessibilityLayer={false}>
                 <Pie data={slices} dataKey="spent" nameKey="name" innerRadius="58%" outerRadius="86%" paddingAngle={2} isAnimationActive={false} onClick={(_, index) => setSelectedId(slices[index].id)}>
@@ -54,48 +64,33 @@ export default function BudgetSpendingChart({ categories }: { categories: Budget
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
-            <div className="budget-spending__pie-total"><span>Gasto total</span><strong>{money(total)}</strong></div>
-          </div> : <p className="py-6 text-sm text-ledger-muted">Hay presupuesto, pero aún no hay gastos confirmados para distribuir.</p>}
+            <div className="budget-spending__pie-total"><span>Gasto total · {currency}</span><strong>{money(total)}</strong></div>
+          </div> : <p className="py-6 text-sm text-ledger-muted">Hay presupuesto, pero aún no hay gastos confirmados para distribuir en {currency}.</p>}
           <p className="text-sm text-ledger-muted">Selecciona una categoría</p>
           <a href={`#${detailId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-ledger-green underline underline-offset-4">Ver detalle de {selected.name}</a>
           <ul className="budget-spending__choices">
             {categories.map((category) => <li key={category.id}><button type="button" aria-pressed={selected.id === category.id} aria-controls={detailId} onClick={() => setSelectedId(category.id)}><span><i style={{ background: color(category.id) }} />{category.name}</span><span>{money(category.spent)} · {total > 0 ? (category.spent / total * 100).toFixed(1) : '0'}%</span></button></li>)}
           </ul>
         </div>
-        <section id={detailId} className="budget-spending__detail" aria-label="Detalle de la categoría seleccionada">
+        <section id={detailId} className="budget-spending__detail" aria-label={`Detalle de la categoría seleccionada en ${currency}`}>
           <div aria-live="polite" aria-atomic="true">
             <h4>{selected.name}</h4>
-            <p className="mt-1 text-sm text-ledger-muted">{total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto mostrado</p>
+            <p className="mt-1 text-sm text-ledger-muted">{total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en {currency}</p>
             <dl className="budget-spending__metrics">
               <div><dt>Presupuesto del período</dt><dd>{selected.budget === null ? 'Sin presupuesto' : money(selected.budget)}</dd></div>
               <div><dt>Gasto confirmado</dt><dd>{money(selected.spent)}</dd></div>
               <div><dt>Disponible actual del período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
             </dl>
-            {selected.budget !== null && selected.spent > selected.budget && <p className="budget-spending__warning">El gasto supera el presupuesto por {money(selected.spent - selected.budget)}.</p>}
+            {selected.available !== null && selected.available < 0 && <p className="budget-spending__warning">Disponible negativo: {money(Math.abs(selected.available))} por cubrir.</p>}
+            {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% del presupuesto; queda {money(selected.available)} disponible.</p>}
           </div>
+          {selected.adjustments && <details className="budget-spending__breakdown"><summary>Cómo se compone el disponible</summary><dl className="budget-spending__metrics"><div><dt>Asignado este mes</dt><dd>{money(selected.adjustments.assigned)}</dd></div><div><dt>{selected.adjustments.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'}</dt><dd>{money(selected.adjustments.rollover)}</dd></div><div><dt>Gasto confirmado</dt><dd>− {money(selected.spent)}</dd></div><div><dt>Ajustes de ahorro</dt><dd>{money(selected.adjustments.savingsNet)}</dd></div><div><dt>Transferencias netas</dt><dd>{money(selected.adjustments.transfers)}</dd></div><div><dt>Rendimiento estimado</dt><dd>{money(selected.adjustments.yieldAmount)}</dd></div></dl></details>}
           <h5 className="mt-5 font-semibold">Cuentas y bolsillos de esta categoría</h5>
-          <ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><strong>{destination.name}</strong><span>Gastado: {money(destination.spent)}</span><span>Disponible: {destination.available === null ? 'Sin presupuesto' : money(destination.available)}</span></li>)}</ul>
-          <p className="mt-4 text-xs leading-5 text-ledger-muted">La agrupación usa la categoría asignada a cada cuenta o bolsillo, igual que tus presupuestos. El disponible también incluye transferencias, ajustes de ahorro y rendimiento estimado; no siempre es presupuesto menos gasto.</p>
+          <ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><strong>{destination.name}</strong><span>Presupuesto: {destination.budget === null ? 'Sin presupuesto' : money(destination.budget)}</span><span>Gastado: {money(destination.spent)}</span><span>Disponible: {destination.available === null ? 'Sin presupuesto' : money(destination.available)}</span></li>)}</ul>
+          <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible también puede incluir transferencias, ajustes de ahorro y rendimiento estimado; no siempre es presupuesto menos gasto.</p>
         </section>
       </div>
-      <details className="context-chart__data"><summary>Ver todos los valores de presupuesto y gasto</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)}</dd></div>)}</dl></details>
+      <details className="context-chart__data"><summary>Ver todos los valores · {currency}</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)} · Disponible: {category.available === null ? 'Sin presupuesto' : money(category.available)}</dd></div>)}</dl></details>
     </>}
   </article>
-}
-
-export function ForeignCurrencyBudgets({ currencyBudgets }: { currencyBudgets: CurrencyBudget[] }) {
-  if (currencyBudgets.length === 0) return null
-  return <section className="mt-6 border-t border-ledger-line pt-5" aria-labelledby="foreign-budget-title">
-      <h4 id="foreign-budget-title" className="text-sm font-semibold text-ledger-text">Presupuestos en otras monedas</h4>
-      <p className="mt-1 text-xs leading-5 text-ledger-muted">Cada moneda se muestra por separado, en su unidad original. No se suma al presupuesto COP.</p>
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">{currencyBudgets.map((group) => {
-        const money = (value: number) => formatMoney(value, group.currency)
-        const locationCount = group.categories.reduce((sum, category) => sum + category.locations.length, 0)
-        return <section key={group.currency} className="rounded-xl border border-ledger-line bg-white/65 p-4" aria-label={`Presupuestos ${group.currency}`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h5 className="font-semibold text-ledger-text">{group.currency}</h5><span className="text-xs text-ledger-muted">{group.categories.length} {group.categories.length === 1 ? 'categoría' : 'categorías'} · {locationCount} {locationCount === 1 ? 'cuenta o bolsillo' : 'cuentas o bolsillos'}</span></div>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><dt className="text-ledger-muted">Presupuesto</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.budget)}</dd></div><div><dt className="text-ledger-muted">Gastado</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.spent)}</dd></div><div><dt className="text-ledger-muted">Disponible</dt><dd className="mt-1 break-words font-semibold tabular-nums">{money(group.available)}</dd></div></dl>
-          <ul className="mt-4 space-y-3">{group.categories.map((category) => <li key={category.id} className="border-t border-ledger-line/70 pt-3"><div className="flex flex-wrap items-start justify-between gap-3 text-xs"><span className="min-w-0"><strong className="block break-words text-ledger-text">{category.name}</strong><span className="text-ledger-muted">{category.locations.length} {category.locations.length === 1 ? 'cuenta o bolsillo' : 'cuentas o bolsillos'}</span></span><span className="shrink-0 text-right tabular-nums"><strong className="block">{money(category.spent)} gastado</strong><span className="text-ledger-muted">de {money(category.budget)}</span></span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/5" aria-hidden="true"><div className="h-full rounded-full bg-ledger-green" style={{ width: `${category.budget > 0 ? Math.min(category.spent / category.budget * 100, 100) : 0}%` }} /></div><p className="mt-1 text-right text-[11px] text-ledger-muted">Disponible {money(category.available)}</p><details className="mt-2 text-xs text-ledger-muted"><summary className="min-h-9 cursor-pointer py-2 text-ledger-green underline underline-offset-2">Ver cuentas y bolsillos</summary><ul className="space-y-2 pb-2">{category.locations.map((location) => <li key={location.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-ledger-line/50 pt-2"><span>{location.name}</span><span className="tabular-nums">{money(location.spent)} gastado · {money(location.budget)} presupuestado</span></li>)}</ul></details></li>)}</ul>
-        </section>
-      })}</div>
-    </section>
 }

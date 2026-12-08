@@ -9,11 +9,10 @@ import { calculateAvailableBalance } from '@/lib/finance/available'
 import { getDashboardAccountAmounts } from '@/lib/finance/dashboard-account'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { groupCurrencyBudgetsByCategory } from '@/lib/data/dashboard-currency-budgets'
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
 import AccountLedger from '@/components/dashboard/account-ledger'
-import BudgetSpendingChart, { ForeignCurrencyBudgets } from '@/components/dashboard/budget-spending-chart'
+import BudgetSpendingChart, { type BudgetSpendingCurrency } from '@/components/dashboard/budget-spending-chart'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -161,16 +160,26 @@ export default async function DashboardHomePage({
         const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
         const spent = currencySummary?.gastoByWallet.get(wallet.id) ?? 0
         const categoryId = monthlyLocationCategories.get(`wallet:${wallet.id}`) ?? null
-        return { id: wallet.id, name: wallet.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
+        const savingsNet = currencySummary?.savingsByWallet.get(wallet.id) ?? 0
+        const transfers = currencySummary?.transferByWallet.get(wallet.id) ?? 0
+        const yieldAmount = currencySummary?.yieldByWallet.get(wallet.id) ?? 0
+        return { id: wallet.id, name: wallet.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + savingsNet + transfers + yieldAmount, assigned: Number(row?.assigned_amount ?? 0), rollover: Number(row?.rollover_amount ?? 0), savingsNet, transfers, yieldAmount }
       })
       const row = currencySummary?.walletBudgets.find((candidate) => candidate.account_id === account.id)
       const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
       const accountSummary = currencySummary?.accountById.get(account.id)
       const categoryId = monthlyLocationCategories.get(`account:${account.id}`) ?? null
-      return [{ id: account.id, name: account.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
+      const savingsNet = accountSummary?.savingsNet ?? 0
+      const transfers = (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0)
+      const yieldAmount = currencySummary?.yieldByAccount.get(account.id) ?? 0
+      return [{ id: account.id, name: account.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + savingsNet + transfers + yieldAmount, assigned: Number(row?.assigned_amount ?? 0), rollover: Number(row?.rollover_amount ?? 0), savingsNet, transfers, yieldAmount }]
     })
     const categories = groupCurrencyBudgetsByCategory(locations)
-    return { currency, budget: locations.reduce((sum, item) => sum + item.budget, 0), spent: locations.reduce((sum, item) => sum + item.spent, 0), available: locations.reduce((sum, item) => sum + item.available, 0), categories }
+    const withAdjustments = categories.map((category) => {
+      const sources = locations.filter((location) => (location.categoryId ?? 'unassigned') === category.id)
+      return { ...category, adjustments: sources.reduce((totals, location) => ({ assigned: totals.assigned + location.assigned, rollover: totals.rollover + location.rollover, savingsNet: totals.savingsNet + location.savingsNet, transfers: totals.transfers + location.transfers, yieldAmount: totals.yieldAmount + location.yieldAmount }), { assigned: 0, rollover: 0, savingsNet: 0, transfers: 0, yieldAmount: 0 }) }
+    })
+    return { currency, budget: locations.reduce((sum, item) => sum + item.budget, 0), spent: locations.reduce((sum, item) => sum + item.spent, 0), available: locations.reduce((sum, item) => sum + item.available, 0), categories: withAdjustments }
   }).filter((item) => item.budget !== 0 || item.spent !== 0 || item.available !== 0)
   const categoryBudgetsWithActivity = Array.from(locationBudgetsByCategory.entries())
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)
@@ -286,6 +295,7 @@ export default async function DashboardHomePage({
   const chartDestination = (destination: typeof dashboardDestinations[number]) => ({
     id: destination.id,
     name: (destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name) + (!destination.isActive ? ' · Inactivo' : ''),
+    budget: destination.hasBudget ? destination.assigned + destination.rollover : null,
     spent: destination.spent,
     available: destination.available,
   })
@@ -297,13 +307,30 @@ export default async function DashboardHomePage({
       budget: dashboardDestinations.some((destination) => destination.categoryId === budget.category_id && destination.hasBudget) ? budget.budget : null,
       spent: budget.spent,
       available: budget.available,
+      alertThreshold: budget.alert_threshold_percent,
+      adjustments: { assigned: budget.assigned, rollover: budget.rollover, savingsNet: budget.savingsNet, transfers: budget.transferMovement, yieldAmount: budget.yieldAmount },
       destinations: dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).map(chartDestination),
     })).sort((a, b) => b.spent - a.spent || (b.budget ?? 0) - (a.budget ?? 0)),
     ...(unassignedDestinations.length ? [{
-      id: 'unassigned', name: 'Sin categoría asignada', budget: null, available: null,
+      id: 'unassigned', name: 'Sin categoría asignada', budget: null, available: null, alertThreshold: null, adjustments: undefined,
       spent: unassignedDestinations.reduce((sum, destination) => sum + destination.spent, 0),
       destinations: unassignedDestinations.map(chartDestination),
     }] : []),
+  ]
+  const budgetChartCurrencies: BudgetSpendingCurrency[] = [
+    { currency: 'COP', categories: spendingChartData },
+    ...foreignBudgetSummaries.map((group) => ({
+      currency: group.currency,
+      categories: group.categories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        budget: category.budget,
+        spent: category.spent,
+        available: category.available,
+        adjustments: category.adjustments,
+        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, budget: location.budget, spent: location.spent, available: location.available })),
+      })).sort((a, b) => b.spent - a.spent || b.budget - a.budget),
+    })),
   ]
   const activePeriodDestinations = dashboardDestinations
     .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasBudget))
@@ -464,14 +491,14 @@ export default async function DashboardHomePage({
         <summary className="origin-dashboard__section-heading">
           <div>
             <h2 id="expense-charts-title">Así se movió tu mes</h2>
-            <p>Tus gastos frente al presupuesto y las cuentas o bolsillos que los respaldan. COP · Período seleccionado.</p>
+            <p>Tus gastos frente al presupuesto y las cuentas o bolsillos que los respaldan. Cada moneda conserva su unidad.</p>
           </div>
           <Link href={'/transacciones?period=' + selectedPeriod} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver movimientos</Link>
         <span className="context-chevron" aria-hidden="true" /></summary>
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
-          <BudgetSpendingChart categories={spendingChartData} />
+          <BudgetSpendingChart currencies={budgetChartCurrencies} />
         </div>
       </div></details>
 
@@ -516,49 +543,6 @@ export default async function DashboardHomePage({
         )}
       </div></details>
 
-      <details open aria-labelledby="category-budget-title" className="origin-dashboard__budget-section dashboard-section">
-        <summary className="origin-dashboard__section-heading">
-          <div>
-            <p className="context-kicker">02 / Cómo va lo planeado</p>
-            <h2 id="category-budget-title">Presupuestos por categoría</h2>
-            <p>Consumo a la vista. Su composición, al desplegar.</p>
-          </div>
-          <Link href={'/presupuestos/categorias?month=' + selectedPeriod} className="context-text-link">Administrar →</Link>
-        <span className="context-chevron" aria-hidden="true" /></summary>
-        <div className="dashboard-section__body">
-        <p className="context-collection-caption"><span>{categoryBudgetsWithActivity.length} categorías con actividad o presupuesto</span><span>COP · Mes seleccionado</span></p>
-        {categoryBudgetsWithActivity.length > 0 ? (
-          <div className="origin-dashboard__budget-list">
-            {[...categoryBudgetsWithActivity].sort((a, b) => {
-              const priority = (item: typeof a) => item.available < 0 ? 0 : item.budget > 0 && item.spent / item.budget * 100 >= Number(item.alert_threshold_percent ?? 80) ? 1 : 2
-              return priority(a) - priority(b) || (categoryNameById.get(a.category_id) ?? '').localeCompare(categoryNameById.get(b.category_id) ?? '', 'es-CO')
-            }).map((budget) => (
-              <BudgetCard
-                key={budget.category_id}
-                label={categoryNameById.get(budget.category_id) ?? 'Categoría'}
-                spent={budget.spent}
-                total={budget.budget}
-                available={budget.available}
-                alertThreshold={budget.alert_threshold_percent ? Number(budget.alert_threshold_percent) : undefined}
-              >
-                <BudgetMetric label="Asignado" value={budget.assigned} />
-                <BudgetMetric label={budget.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'} value={budget.rollover} />
-                <BudgetMetric label="Transferencias netas" value={budget.transferMovement} />
-                <BudgetMetric label="Rendimiento estimado" value={budget.yieldAmount} positive />
-                <div className="context-category-sources"><dt>Destinos de esta categoría</dt><dd><ul>{dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).sort((a, b) => Number(b.isActive && b.hasActivity) - Number(a.isActive && a.hasActivity) || Number(b.isActive && b.hasBudget) - Number(a.isActive && a.hasBudget) || Number(b.hasActivity) - Number(a.hasActivity)).map((destination) => <li key={destination.id}><span>{destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name}{!destination.isActive && ' · Inactivo'}</span><span>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</span></li>)}</ul></dd></div>
-              </BudgetCard>
-            ))}
-          </div>
-        ) : (
-          <div className="origin-dashboard__empty">
-            <h3>Aún no hay presupuestos por categoría para este período</h3>
-            <p>Un ingreso confirmado puede asignar la categoría del destino; después puedes configurar el presupuesto mensual.</p>
-            <Link href="/transacciones/nueva" className="btn btn-primary btn-sm mt-4">Registrar ingreso</Link>
-          </div>
-        )}
-        <ForeignCurrencyBudgets currencyBudgets={foreignBudgetSummaries} />
-      </div></details>
-
       </div>
 
       <details id="dashboard-calculation" className="origin-dashboard__calculation">
@@ -587,40 +571,6 @@ function SummaryStat({ label, value }: { label: string; value: number }) {
     <div className="min-w-0">
       <dt className="text-xs leading-5 text-ledger-muted">{label}</dt>
       <dd className="mt-1 break-words text-base font-semibold tabular-nums tracking-tight text-ledger-text sm:text-lg">{formatCOP(value)}</dd>
-    </div>
-  )
-}
-
-function BudgetCard({ label, sublabel, spent, total, available, alertThreshold, children }: {
-  label: string; sublabel?: string; spent: number; total: number; available: number; alertThreshold?: number; children?: ReactNode
-}) {
-  const rawPercent = total > 0 ? (spent / total) * 100 : 0
-  const percent = Math.min(Math.max(rawPercent, 0), 100)
-  const isOverThreshold = alertThreshold !== undefined && total > 0 && rawPercent >= alertThreshold
-  const isOverBudget = available < 0
-  const tone = isOverBudget ? 'bg-red-700' : isOverThreshold ? 'bg-amber-600' : 'bg-ledger-green'
-
-  return (
-    <details className={`context-budget${isOverBudget ? ' is-over-budget' : isOverThreshold ? ' is-near-limit' : ''}`}>
-      <summary>
-        <span className="context-budget__identity"><strong>{label}</strong><span>{isOverBudget ? 'Presupuesto superado' : isOverThreshold ? `Umbral del ${alertThreshold}% alcanzado` : `${rawPercent.toFixed(0)}% utilizado`}</span></span>
-        <span className="context-budget__meter"><span className="context-meter" aria-hidden="true"><span className={tone} style={{ width: `${percent}%` }} /></span><small>{formatCOP(spent)} de {formatCOP(total)}</small></span>
-        <span className={`context-budget__amount${isOverBudget ? ' is-negative' : ''}`}><small>Disponible</small><strong>{formatCOP(available)}</strong></span>
-        <span className="context-chevron" aria-hidden="true" />
-      </summary>
-      <div className="context-budget__body">
-        <p className="context-helper">{rawPercent.toFixed(0)}% utilizado · {formatCOP(spent)} de {formatCOP(total)}{sublabel ? ` · Cuenta: ${sublabel}` : ''}</p>
-        <dl className="context-facts">{children}</dl>
-      </div>
-    </details>
-  )
-}
-
-function BudgetMetric({ label, value, positive = false }: { label: string; value: number; positive?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-ledger-muted">{label}</dt>
-      <dd className={`mt-1 break-words text-sm font-medium tabular-nums ${positive ? 'text-ledger-green' : 'text-ledger-text'}`}>{formatCOP(value)}</dd>
     </div>
   )
 }
