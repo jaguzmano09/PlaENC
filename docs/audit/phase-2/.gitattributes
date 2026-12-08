@@ -1,5 +1,0 @@
-# Preserve delivered assets as binary; PDF whitespace is part of its format.
-*.pdf binary
-*.jpg binary
-*.png binary
-*.zip binary
