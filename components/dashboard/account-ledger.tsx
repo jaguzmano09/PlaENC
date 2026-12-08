@@ -9,8 +9,8 @@ export default function AccountLedger({ accounts, destinations, period }: {
   period: string
 }) {
   const groups = groupDashboardAccounts(accounts, destinations)
-  const relevant = groups.filter((group) => group.is_active && group.relevant)
-  const quiet = groups.filter((group) => !group.is_active || !group.relevant)
+  const relevant = groups.filter((group) => group.activePeriodActivity)
+  const quiet = groups.filter((group) => !group.activePeriodActivity)
 
   function renderAccount(group: (typeof groups)[number], index: number) {
     return (
@@ -32,7 +32,7 @@ export default function AccountLedger({ accounts, destinations, period }: {
           {group.destinations.length ? (
             <ul className="context-pocket-list">
               {group.destinations.map((destination) => (
-                <li key={destination.id}>
+                <li id={`destino-${destination.id}`} className="scroll-mt-6" key={destination.id}>
                   <div className="context-pocket__heading">
                     <div><span className="context-label">{destination.isPocket ? 'Bolsillo' : 'Destino'}</span><h3>{destination.name}</h3><p>{destination.categoryName ?? 'Sin categoría asignada'}</p></div>
                     <div className={`context-pocket__amount${destination.available !== null && destination.available < 0 ? ' is-negative' : ''}`}><span className="context-label">Disponible presupuestal</span><strong>{destination.available === null ? 'Sin presupuesto' : money(destination.available)}</strong></div>
@@ -58,10 +58,10 @@ export default function AccountLedger({ accounts, destinations, period }: {
 
   return (
     <div className="context-account-ledger">
-      <p className="context-collection-caption"><span>{relevant.length} {relevant.length === 1 ? 'cuenta con movimientos o presupuesto' : 'cuentas con movimientos o presupuesto'}</span><span>COP · Mes seleccionado</span></p>
+      <p className="context-collection-caption"><span>{relevant.length} {relevant.length === 1 ? 'cuenta con movimientos o asignaciones este mes' : 'cuentas con movimientos o asignaciones este mes'}</span><span>COP · Mes seleccionado</span></p>
       {relevant.map(renderAccount)}
-      {!relevant.length && <p className="context-helper py-4">No hay movimientos ni presupuesto registrado en estas cuentas para el mes seleccionado.</p>}
-      {quiet.length > 0 && <details className="context-secondary-disclosure"><summary>Otras cuentas · {quiet.length}<span className="context-chevron" aria-hidden="true" /></summary><div>{quiet.map((group, index) => renderAccount(group, relevant.length + index))}</div></details>}
+      {!relevant.length && <p className="context-helper py-4">No hay movimientos ni asignaciones nuevas en COP este mes. Puedes consultar las cuentas con saldo heredado o histórico abajo.</p>}
+      {quiet.length > 0 && <details className="context-secondary-disclosure context-secondary-disclosure--quiet"><summary><span>Sin actividad este mes · {quiet.length} {quiet.length === 1 ? 'cuenta' : 'cuentas'}</span><span className="context-chevron" aria-hidden="true" /></summary><div>{quiet.map((group, index) => renderAccount(group, relevant.length + index))}</div></details>}
       <p className="context-helper mt-3">Incluye destinos inactivos con histórico. El disponible puede incluir rendimientos estimados; no es un saldo bancario verificado.</p>
     </div>
   )

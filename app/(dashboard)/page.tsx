@@ -251,10 +251,11 @@ export default async function DashboardHomePage({
         spent: accountSummary?.gasto ?? 0,
         yieldAmount: summary.yieldByAccount.get(account.id) ?? 0,
         hasBudget,
+        hasPeriodAssignment: Number(budget?.assigned_amount ?? 0) !== 0,
         hasActivity: Boolean(accountSummary && (
           accountSummary.ingreso > 0 || accountSummary.gasto > 0 || accountSummary.ahorro !== 0
           || accountSummary.inversion > 0 || accountSummary.transferencia > 0
-          || accountSummary.transferIn > 0 || accountSummary.transferOut > 0 || accountSummary.rollover !== 0
+          || accountSummary.transferIn > 0 || accountSummary.transferOut > 0
         )),
         isPocket: false,
         isActive: account.is_active,
@@ -286,6 +287,7 @@ export default async function DashboardHomePage({
         spent,
         yieldAmount,
         hasBudget,
+        hasPeriodAssignment: Number(budget?.assigned_amount ?? 0) !== 0,
         hasActivity: summary.walletIdsWithMovement.has(wallet.id),
         isPocket: true,
         isActive: Boolean(accountActiveById.get(wallet.account_id) && wallet.is_active),
@@ -294,7 +296,10 @@ export default async function DashboardHomePage({
   ]
   const chartDestination = (destination: typeof dashboardDestinations[number]) => ({
     id: destination.id,
-    name: (destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name) + (!destination.isActive ? ' · Inactivo' : ''),
+    name: destination.name,
+    accountName: destination.accountName,
+    isPocket: destination.isPocket,
+    isActive: destination.isActive,
     accountId: destination.accountId,
   })
   const unassignedDestinations = dashboardDestinations.filter((destination) => !destination.categoryId && destination.spent > 0)
@@ -326,22 +331,34 @@ export default async function DashboardHomePage({
         spent: category.spent,
         available: category.available,
         adjustments: category.adjustments,
-        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, accountId: allWallets.find((wallet) => wallet.id === location.id)?.account_id ?? location.id })),
+        destinations: category.locations.map((location) => {
+          const wallet = allWallets.find((candidate) => candidate.id === location.id)
+          const account = foreignAccounts.find((candidate) => candidate.id === (wallet?.account_id ?? location.id))
+          return { id: location.id, name: location.name, accountName: account?.name ?? location.name, accountId: account?.id ?? location.id, isPocket: Boolean(wallet), isActive: Boolean(account?.is_active && (!wallet || wallet.is_active)) }
+        }),
       })).sort((a, b) => b.spent - a.spent || b.budget - a.budget),
     })),
   ]
   const activePeriodDestinations = dashboardDestinations
-    .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasBudget))
+    .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasPeriodAssignment))
     .sort((a, b) => Number(b.hasActivity) - Number(a.hasActivity)
-      || Number(b.hasBudget) - Number(a.hasBudget)
+      || Number(b.hasPeriodAssignment) - Number(a.hasPeriodAssignment)
       || (b.available ?? -Infinity) - (a.available ?? -Infinity))
   const foreignAccountRows = foreignAccounts.map((account) => {
+    const currencySummary = foreignSummaries.get(account.currency_code)
+    const periodEntry = currencySummary?.accountById.get(account.id)
+    const hasMovement = Boolean(periodEntry && (periodEntry.ingreso > 0 || periodEntry.gasto > 0 || periodEntry.ahorro !== 0 || periodEntry.inversion > 0 || periodEntry.transferencia > 0 || periodEntry.transferIn > 0 || periodEntry.transferOut > 0))
+    const accountWalletIds = new Set(allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => wallet.id))
+    const hasAssignment = currencySummary?.walletBudgets.some((budget) => (budget.account_id === account.id || (budget.wallet_id && accountWalletIds.has(budget.wallet_id))) && Number(budget.assigned_amount ?? 0) !== 0) ?? false
+    const activeThisPeriod = account.is_active && (hasMovement || hasAssignment)
     const categoryLabels = account.has_wallets
       ? allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => monthlyLocationCategories.get(`wallet:${wallet.id}`)).filter((id): id is string => Boolean(id))
       : [monthlyLocationCategories.get(`account:${account.id}`)].filter((id): id is string => Boolean(id))
     const categoryLabel = Array.from(new Set(categoryLabels.map((id) => categoryNameById.get(id) ?? 'Categoría'))).join(', ') || null
     return {
     account: { ...account, category_id: categoryLabels[0] ?? null },
+    activeThisPeriod,
+    pockets: allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => ({ id: wallet.id, name: wallet.name })),
     categoryLabel,
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
     rate: foreignCopRates[account.currency_code],
@@ -432,14 +449,14 @@ export default async function DashboardHomePage({
           <div className="origin-dashboard__section-heading">
             <div>
               <h2 id="active-destinations-title">Dónde se movió tu dinero</h2>
-              <p>Cuentas y bolsillos activos con movimientos o presupuesto en este período.</p>
+              <p>Cuentas y bolsillos con movimientos o asignaciones nuevas en este período.</p>
             </div>
             <a href="#destinations-title" className="context-text-link">Ver todos</a>
           </div>
           <ul className="origin-dashboard__active-list">
             {activePeriodDestinations.slice(0, 3).map((destination) => (
               <li key={destination.id}>
-                <span><strong>{destination.isPocket ? destination.accountName + ' / ' + destination.name : destination.name}</strong><small>{destination.categoryName ?? 'Sin categoría asignada'} · {destination.hasActivity ? 'Con movimientos' : 'Con presupuesto'}</small></span>
+                <span><strong>{destination.isPocket ? destination.accountName + ' / ' + destination.name : destination.name}</strong><small>{destination.categoryName ?? 'Sin categoría asignada'} · {destination.hasActivity ? 'Con movimientos' : 'Con asignación nueva'}</small></span>
                 <span className="origin-dashboard__active-amount"><small>Disponible presupuestal</small><strong>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</strong></span>
               </li>
             ))}
@@ -532,11 +549,11 @@ export default async function DashboardHomePage({
             <div id="foreign-account-list" className="foreign-accounts__content">
               <p className="context-helper">El saldo corresponde al período seleccionado. La conversión a COP usa una tasa diaria de referencia y es estimada.</p>
               <ul className="origin-dashboard__foreign-list">
-              {foreignAccountRows.filter(({ account }) => account.is_active).map(({ account, balance, rate, categoryLabel }) => (
-                <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />
+              {foreignAccountRows.filter(({ activeThisPeriod }) => activeThisPeriod).map(({ account, balance, rate, categoryLabel, pockets }) => (
+                <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} pockets={pockets} />
               ))}
               </ul>
-              {foreignAccountRows.some(({ account }) => !account.is_active) && <details className="context-secondary-disclosure"><summary>Cuentas inactivas · {foreignAccountRows.filter(({ account }) => !account.is_active).length}<span className="context-chevron" aria-hidden="true" /></summary><ul className="origin-dashboard__foreign-list px-3">{foreignAccountRows.filter(({ account }) => !account.is_active).map(({ account, balance, rate, categoryLabel }) => <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />)}</ul></details>}
+              {foreignAccountRows.some(({ activeThisPeriod }) => !activeThisPeriod) && <details className="context-secondary-disclosure context-secondary-disclosure--quiet"><summary><span>Sin actividad este mes · {foreignAccountRows.filter(({ activeThisPeriod }) => !activeThisPeriod).length} {foreignAccountRows.filter(({ activeThisPeriod }) => !activeThisPeriod).length === 1 ? 'cuenta' : 'cuentas'}</span><span className="context-chevron" aria-hidden="true" /></summary><ul className="origin-dashboard__foreign-list px-3">{foreignAccountRows.filter(({ activeThisPeriod }) => !activeThisPeriod).map(({ account, balance, rate, categoryLabel, pockets }) => <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} pockets={pockets} />)}</ul></details>}
             </div>
           </details>
         )}

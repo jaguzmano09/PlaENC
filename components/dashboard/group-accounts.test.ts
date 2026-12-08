@@ -4,7 +4,7 @@ import { groupDashboardAccounts, type DashboardDestination } from './group-accou
 
 const account = (id: string, is_active = true) => ({ id, name: id, is_active, has_wallets: true })
 const destination = (accountId: string, available: number | null, extra: Partial<DashboardDestination> = {}): DashboardDestination => ({
-  id: accountId, accountId, name: 'Pocket', accountName: accountId, categoryId: null, categoryName: null, available, assigned: 0, rollover: 0, spent: 0, yieldAmount: 0, hasBudget: false, hasActivity: false, isPocket: true, isActive: true, ...extra,
+  id: accountId, accountId, name: 'Pocket', accountName: accountId, categoryId: null, categoryName: null, available, assigned: 0, rollover: 0, spent: 0, yieldAmount: 0, hasBudget: false, hasActivity: false, hasPeriodAssignment: false, isPocket: true, isActive: true, ...extra,
 })
 
 test('funded quiet accounts and inactive historical accounts precede unused accounts', () => {
@@ -26,4 +26,15 @@ test('missing allocation stays distinct from zero and mixed allocations are disc
   assert.equal(grouped[0].partial, true)
   assert.equal(grouped[0].relevant, true)
   assert.equal(grouped[1].available, null)
+})
+
+test('rollover alone does not make an account active in the selected month', () => {
+  const grouped = groupDashboardAccounts([account('rollover'), account('assigned'), account('movement')], [
+    destination('rollover', 100, { hasBudget: true, rollover: 100 }),
+    destination('assigned', 50, { hasBudget: true, hasPeriodAssignment: true, assigned: 50 }),
+    destination('movement', 20, { hasActivity: true }),
+  ])
+  assert.equal(grouped.find((group) => group.id === 'rollover')?.activePeriodActivity, false)
+  assert.equal(grouped.find((group) => group.id === 'assigned')?.activePeriodActivity, true)
+  assert.equal(grouped.find((group) => group.id === 'movement')?.activePeriodActivity, true)
 })

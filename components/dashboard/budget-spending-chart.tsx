@@ -13,7 +13,7 @@ export type BudgetSpendingCategory = {
   available: number | null
   alertThreshold?: number | null
   adjustments?: { assigned: number; rollover: number; savingsNet: number; transfers: number; yieldAmount: number }
-  destinations: { id: string; name: string; accountId: string }[]
+  destinations: { id: string; name: string; accountName: string; accountId: string; isPocket: boolean; isActive: boolean }[]
 }
 
 export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpendingCategory[] }
@@ -35,9 +35,13 @@ export default function BudgetSpendingChart({ currencies }: { currencies: Budget
   const color = (id: string) => palette[Math.max(0, categories.findIndex((category) => category.id === id)) % palette.length]
   const spentPercent = selected && selected.budget !== null && selected.budget > 0 ? selected.spent / selected.budget * 100 : null
   const alertThreshold = selected?.alertThreshold ?? 80
-  const revealAccount = (accountId: string) => {
-    const target = document.getElementById(`${currency === 'COP' ? 'cuenta' : 'cuenta-extranjera'}-${accountId}`)
+  const destinationAnchor = (destination: BudgetSpendingCategory['destinations'][number]) => currency === 'COP'
+    ? destination.isPocket ? `destino-${destination.id}` : `cuenta-${destination.accountId}`
+    : destination.isPocket ? `destino-extranjero-${destination.id}` : `cuenta-extranjera-${destination.accountId}`
+  const revealAccount = (anchor: string) => {
+    const target = document.getElementById(anchor)
     if (!target) return
+    if (target instanceof HTMLDetailsElement) target.open = true
     let parent = target.parentElement
     while (parent) {
       if (parent instanceof HTMLDetailsElement) parent.open = true
@@ -95,7 +99,7 @@ export default function BudgetSpendingChart({ currencies }: { currencies: Budget
             {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% del presupuesto; queda {money(selected.available)} disponible.</p>}
           </div>
           {selected.adjustments && <details className="budget-spending__breakdown"><summary>Cómo se compone el disponible</summary><dl className="budget-spending__metrics"><div><dt>Asignado este mes</dt><dd>{money(selected.adjustments.assigned)}</dd></div><div><dt>{selected.adjustments.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'}</dt><dd>{money(selected.adjustments.rollover)}</dd></div><div><dt>Gasto confirmado</dt><dd>− {money(selected.spent)}</dd></div><div><dt>Ajustes de ahorro</dt><dd>{money(selected.adjustments.savingsNet)}</dd></div><div><dt>Transferencias netas</dt><dd>{money(selected.adjustments.transfers)}</dd></div><div><dt>Rendimiento estimado</dt><dd>{money(selected.adjustments.yieldAmount)}</dd></div></dl></details>}
-          {selected.destinations.length > 0 && <div className="budget-spending__destinations"><p>Asignada a {selected.destinations.length === 1 ? 'este destino' : 'estos destinos'}</p><ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><Link href={`#${currency === 'COP' ? 'cuenta' : 'cuenta-extranjera'}-${encodeURIComponent(destination.accountId)}`} onClick={() => revealAccount(destination.accountId)}>{destination.name} →</Link></li>)}</ul></div>}
+          {selected.destinations.length > 0 && <div className="budget-spending__destinations"><p className="budget-spending__destination-heading">{selected.destinations.length === 1 ? 'Dónde está asignada' : 'Dónde está asignada esta categoría'}</p><ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><Link href={`#${destinationAnchor(destination)}`} onClick={() => revealAccount(destinationAnchor(destination))} aria-label={`Ver ${destination.isPocket ? `bolsillo ${destination.name} en ${destination.accountName}` : `cuenta ${destination.name}`} en el resumen`}><span className="budget-spending__source-name">{destination.isPocket ? <><small>{destination.accountName}</small><strong>{destination.name}</strong></> : <strong>{destination.name}</strong>}{!destination.isActive && <small>Inactiva</small>}</span><span className="budget-spending__source-action">Ver {destination.isPocket ? 'bolsillo' : 'cuenta'}</span></Link></li>)}</ul></div>}
           <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible incluye asignaciones, movimientos y ajustes del destino.</p>
         </section>
       </div>

@@ -12,6 +12,7 @@ export type DashboardDestination = {
   yieldAmount: number
   hasBudget: boolean
   hasActivity: boolean
+  hasPeriodAssignment: boolean
   isPocket: boolean
   isActive: boolean
 }
@@ -34,7 +35,7 @@ export function groupDashboardAccounts(accounts: Account[], destinations: Dashbo
       destinations: children,
       available,
       partial: funded.length > 0 && funded.length < children.length,
-      activePeriodActivity: account.is_active && children.some((destination) => destination.isActive && destination.hasActivity),
+      activePeriodActivity: account.is_active && children.some((destination) => destination.isActive && (destination.hasActivity || destination.hasPeriodAssignment)),
       relevant: children.some((destination) => destination.hasActivity || destination.hasBudget || (destination.available !== null && destination.available !== 0)),
     }
   }).sort((a, b) => Number(b.relevant) - Number(a.relevant)
