@@ -25,6 +25,7 @@ export function NuevaTransaccionForm({
   wallets,
   error,
   initialValues,
+  initialType = 'Gasto',
   currentPeriodMonth,
   locationStatuses: initialLocationStatuses,
   purchaseDraftId,
@@ -35,6 +36,7 @@ export function NuevaTransaccionForm({
   wallets: Wallet[]
   error?: string
   initialValues?: { occurredAt?: string; description?: string; amount?: string }
+  initialType?: typeof TYPES[number]
   currentPeriodMonth: string
   locationStatuses: ExpenseLocationStatusWithYield[]
   purchaseDraftId?: string
@@ -51,7 +53,7 @@ export function NuevaTransaccionForm({
     const day = String(today.getDate()).padStart(2, '0')
     return initialValues?.occurredAt || `${year}-${month}-${day}`
   })
-  const [type, setType] = useState<typeof TYPES[number]>('Gasto')
+  const [type, setType] = useState<typeof TYPES[number]>(initialType)
   const [savingsOperation, setSavingsOperation] = useState<'ingreso' | 'retiro'>('ingreso')
   const [categoryId, setCategoryId] = useState('')
   const [reassignSourceCategory, setReassignSourceCategory] = useState(false)

@@ -29,6 +29,10 @@ Source: owner feedback, roadmap v2, and repository assessment. This brief does n
 | D19 | Product language should be financially precise while remaining calm, empathetic, and nonjudgmental. | Owner feedback on tone |
 | D20 | Explore a read-only conversational financial assistant as a product opportunity. It is not approved for implementation or external-model processing; privacy, evidence, and free-resource constraints apply. | Owner proposal and current free-only/privacy requirements |
 | D21 | Allow personal accounts in currencies other than COP, independent of provider. A cross-currency transfer must show the relationship between the debited and received amounts so a P2P exchange can be checked. | Owner's Airtm example and explicit clarification that the feature must support any account in another currency |
+| D22 | Improve first-use usability so a new member can understand and complete core tasks without relying on prior knowledge of PlaENC. Sequence: UX foundations first, then recurring payments, then the investment portfolio; each new feature must include its own user-experience work. | Owner's roadmap feedback on new-user usability and confirmed sequence |
+| D23 | Recurring-payment tracking should support any kind of recurring obligation and scale across recurrence schedules. Each occurrence may have any actual amount; a suggested/fixed amount is optional. Marking an occurrence paid opens a prefilled expense transaction for user review and confirmation; it must not silently create a confirmed movement. The dashboard should show whether the obligation was paid in the current period. | Owner confirmed broad recurring-payment scope, flexible amounts, and the proposed transaction-based payment flow |
+| D24 | The investment portfolio should aim to cover available asset classes and multiple brokers, adding broker integrations incrementally. The owner prefers reducing manual entry; unsupported assets/brokers must be clearly identified rather than blocking supported portfolio data. No provider, MCP, or external processing path is approved yet. | Owner confirmed broad asset/broker scope and incremental rollout; provider research remains open |
+| D25 | New and expanded features must be adapted to the agreed user-experience direction, with clarity and usability treated as delivery criteria rather than follow-up polish. | Owner's explicit sequencing and UX feedback |
 
 ### Identity direction update — 2026-12-04
 
@@ -103,7 +107,7 @@ Still open: public access policy, support capacity/contact, exact retention sche
 | P0.2 | Confirmed | D02 |
 | P0.3 | Partially confirmed | D03, D09, and current scope table; feature-specific public-readiness gates remain |
 | P0.4 | Partially confirmed | D13–D15 establish transfer, savings, yield, rollover, and overspend semantics; opening balance/history cutoff, savings-goal representation, product-specific yield terms, and rounding remain to specify. See FINANCIAL_MODEL_PROPOSAL.md. |
-| P0.5 | In review | Identity requirements above; final constraints/name unconfirmed |
+| P0.5 | In review | Identity requirements above; see later roadmap/design evidence |
 | P0.6 | In review | Operating assumptions above; budget/capacity not invented |
 | P0.7 | Confirmed | D10 and three journey definitions above |
 | P0.8 | Principle confirmed; policy pending | D07, D11 and PRIVACY_DATA_MAP.md; Gemini/PaddleOCR are source-level outbound paths but no provider is approved/configuration-verified for personal data; default-off gates were added |

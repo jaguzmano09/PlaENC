@@ -13,6 +13,7 @@ import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
 import AccountLedger from '@/components/dashboard/account-ledger'
 import BudgetSpendingChart, { type BudgetSpendingCurrency } from '@/components/dashboard/budget-spending-chart'
+import { FirstUseGuide } from '@/components/dashboard/FirstUseGuide'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -55,6 +56,8 @@ export default async function DashboardHomePage({
     pendingCount,
     locationBudgetsByCategory,
     monthlyLocationCategories,
+    { data: firstConfirmedIncome, error: firstIncomeError },
+    { data: firstConfirmedExpense, error: firstExpenseError },
   ] = await Promise.all([
     supabase.from('categories').select('id, name'),
     supabase.from('wallets').select('id, name, account_id, category_id, is_active, accounts(name)'),
@@ -67,6 +70,8 @@ export default async function DashboardHomePage({
     getPendingReviewCount(supabase),
     categoryLocationBudgetsPromise,
     getMonthLocationCategories(supabase, monthStart),
+    supabase.from('transactions').select('id').eq('status', 'confirmada').eq('type', 'Ingreso').limit(1).maybeSingle(),
+    supabase.from('transactions').select('id').eq('status', 'confirmada').eq('type', 'Gasto').limit(1).maybeSingle(),
   ])
 
   const categories = categoriesData as DashboardCategory[] | null
@@ -385,6 +390,12 @@ export default async function DashboardHomePage({
         </div>
         <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="finca" /></div>
       </header>
+
+      <FirstUseGuide
+        hasAccount={allCopAccounts.length + foreignAccounts.length > 0}
+        hasIncome={!firstIncomeError && Boolean(firstConfirmedIncome)}
+        hasExpense={Boolean(firstIncomeError || firstExpenseError || firstConfirmedExpense)}
+      />
 
       <nav aria-label="Accesos principales" className="origin-dashboard__actions">
         {quickActions.map((action) => (
