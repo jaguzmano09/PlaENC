@@ -73,6 +73,11 @@ export async function GET(request: NextRequest) {
     return internalErrorResponse()
   }
 
+  const { data: rolloverCategories, error: rolloverCategoriesError } = await supabase.rpc('get_month_location_categories_for_rollover', {
+    p_period_month: currentMonth,
+  })
+  if (rolloverCategoriesError) return internalErrorResponse()
+
   type RolloverBudget = {
     id: string
     user_id: string
@@ -94,8 +99,10 @@ export async function GET(request: NextRequest) {
   ]
   const currencyByAccountId = new Map((accounts ?? []).map((account) => [account.id, account.currency_code]))
   const accountIdByWalletId = new Map((wallets ?? []).map((wallet) => [wallet.id, wallet.account_id]))
-  const categoryIdByAccountId = new Map((accounts ?? []).map((account) => [account.id, account.category_id]))
-  const categoryIdByWalletId = new Map((wallets ?? []).map((wallet) => [wallet.id, wallet.category_id]))
+  const categoryIdByLocation = new Map((rolloverCategories ?? []).map((location) => [
+    `${location.user_id}:${location.location_type}:${location.location_id}`,
+    location.category_id,
+  ]))
 
   for (const destination of destinations) {
     const key = `${destination.user_id}:${destination.wallet_id ?? `account:${destination.account_id}`}`
@@ -223,8 +230,8 @@ export async function GET(request: NextRequest) {
     const budgetAccountId = budget.account_id ?? accountIdByWalletId.get(budget.wallet_id ?? '')
     const isCopBudget = budgetAccountId ? currencyByAccountId.get(budgetAccountId) === 'COP' : false
     const configuredCategoryId = budget.wallet_id
-      ? categoryIdByWalletId.get(budget.wallet_id) ?? null
-      : categoryIdByAccountId.get(budget.account_id ?? '') ?? null
+      ? categoryIdByLocation.get(`${budget.user_id}:wallet:${budget.wallet_id}`) ?? null
+      : categoryIdByLocation.get(`${budget.user_id}:account:${budget.account_id ?? ''}`) ?? null
     const previousReview = (currentReviews ?? []).find((review) => review.source_budget_id === budget.id)
     const categoryId = configuredCategoryId ?? (previousReview?.status === 'assigned' ? previousReview.category_id : null)
 

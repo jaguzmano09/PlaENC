@@ -114,15 +114,18 @@ export function EditTransaccionForm({
   )
   const sourceWallet = wallets.find((wallet) => wallet.id === walletId && wallet.account_id === accountId)
   const destinationWallet = wallets.find((wallet) => wallet.id === destinationWalletId && wallet.account_id === destinationAccountId)
-  const sourceCategoryId = sourceWallet
-    ? sourceWallet.category_id ?? ''
-    : selectedAccount?.has_wallets ? '' : selectedAccount?.category_id ?? ''
-  const destinationCategoryId = destinationWallet
-    ? destinationWallet.category_id ?? ''
-    : destinationAccount?.has_wallets ? '' : destinationAccount?.category_id ?? ''
   const selectedLocationStatus = sourceWallet
     ? statusByTarget.get(`wallet:${sourceWallet.id}`)
     : selectedAccount?.has_wallets ? undefined : statusByTarget.get(`account:${accountId}`)
+  const selectedDestinationLocationStatus = destinationWallet
+    ? statusByTarget.get(`wallet:${destinationWallet.id}`)
+    : destinationAccount?.has_wallets ? undefined : statusByTarget.get(`account:${destinationAccountId}`)
+  const sourceCategoryId = sourceWallet
+    ? selectedLocationStatus ? selectedLocationStatus.category_id ?? '' : sourceWallet.category_id ?? ''
+    : selectedAccount?.has_wallets ? '' : selectedLocationStatus ? selectedLocationStatus.category_id ?? '' : selectedAccount?.category_id ?? ''
+  const destinationCategoryId = destinationWallet
+    ? selectedDestinationLocationStatus ? selectedDestinationLocationStatus.category_id ?? '' : destinationWallet.category_id ?? ''
+    : destinationAccount?.has_wallets ? '' : selectedDestinationLocationStatus ? selectedDestinationLocationStatus.category_id ?? '' : destinationAccount?.category_id ?? ''
   const sourceCategoryForSubmission = type === 'Gasto'
     ? sourceCategoryId
     : type === 'Ingreso' || type === 'Transferencia' ? sourceCategoryId || categoryId : categoryId

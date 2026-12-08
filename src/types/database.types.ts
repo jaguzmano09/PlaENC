@@ -1192,6 +1192,14 @@ export type Database = {
           transfer_out: number
         }[]
       }
+      get_month_location_categories: {
+        Args: { p_period_month: string }
+        Returns: { account_id: string; category_id: string | null; location_id: string; location_type: string }[]
+      }
+      get_month_location_categories_for_rollover: {
+        Args: { p_period_month: string }
+        Returns: { category_id: string | null; location_id: string; location_type: string; user_id: string }[]
+      }
       confirm_shopping_purchase: {
         Args: {
           p_account_id: string

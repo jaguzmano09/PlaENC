@@ -65,6 +65,16 @@ Each category belongs to a user. Historical categories `Dining Out`,
 `Transportation`, and `Education` are remapped to `Other` during historical
 migration.
 
+Account and pocket category assignments are period-scoped. A category can be
+assigned to multiple locations in one month. At the next month boundary, the
+most recently assigned location for each category is the default; a member can
+choose another assignment while recording income or a transfer. A location
+cannot change categories for a month after it has confirmed movements in that
+month. Transaction category snapshots and prior-period mappings remain intact.
+Categories are not deleted when assignments change. Assignment recency is
+ordered by a database sequence, so transactions with equal timestamps still
+produce one deterministic next-month default.
+
 Categorization combines:
 
 1. Known rules from `categorization_rules`.

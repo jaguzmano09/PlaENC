@@ -12,6 +12,8 @@ declare
   v_source uuid := gen_random_uuid();
   v_destination uuid := gen_random_uuid();
   v_empty uuid := gen_random_uuid();
+  v_latest_a uuid := gen_random_uuid();
+  v_latest_b uuid := gen_random_uuid();
   v_foreign uuid := gen_random_uuid();
   v_pocket_account uuid := gen_random_uuid();
   v_pocket uuid := gen_random_uuid();
@@ -39,6 +41,8 @@ begin
     (v_source, v_owner, 'Persistence probe ' || v_source, 'COP', false),
     (v_destination, v_owner, 'Persistence probe ' || v_destination, 'COP', false),
     (v_empty, v_owner, 'Persistence probe ' || v_empty, 'COP', false),
+    (v_latest_a, v_owner, 'Persistence probe ' || v_latest_a, 'COP', false),
+    (v_latest_b, v_owner, 'Persistence probe ' || v_latest_b, 'COP', false),
     (v_foreign, v_owner, 'Persistence probe ' || v_foreign, 'USDC', false),
     (v_pocket_account, v_owner, 'Persistence probe ' || v_pocket_account, 'COP', true);
   insert into public.wallets(id, user_id, account_id, name)
@@ -70,9 +74,34 @@ begin
   update public.transactions set status = 'confirmada' where id = v_income;
   select assigned_amount, id into v_amount, v_budget from public.wallet_budgets where account_id = v_source and period_month = '2026-11-01';
   if v_amount is distinct from 20000::numeric then raise exception 'Income budget synchronization failed'; end if;
-  if not exists(select 1 from public.accounts where id = v_source and category_id = v_category_a) then
+  if public.get_effective_location_category(v_owner, v_source, null, '2026-11-01') is distinct from v_category_a then
     raise exception 'Income category inheritance failed';
   end if;
+  if exists(select 1 from public.accounts where id = v_source and category_id is not null) then
+    raise exception 'Monthly assignment unexpectedly changed the legacy account category';
+  end if;
+
+  -- Same-transaction timestamps must not make next month's default ambiguous.
+  insert into public.transactions(user_id, occurred_at, type, status, account_id, category_id, amount)
+    values
+      (v_owner, '2026-12-10', 'Ingreso', 'confirmada', v_latest_a, v_category_a, 100),
+      (v_owner, '2026-12-10', 'Ingreso', 'confirmada', v_latest_b, v_category_a, 100);
+  if public.get_effective_location_category(v_owner, v_latest_a, null, '2026-12-01') is distinct from v_category_a
+    or public.get_effective_location_category(v_owner, v_latest_b, null, '2026-12-01') is distinct from v_category_a then
+    raise exception 'A category could not group multiple locations within one month';
+  end if;
+  if public.get_effective_location_category(v_owner, v_latest_a, null, '2027-01-01') is not null
+    or public.get_effective_location_category(v_owner, v_latest_b, null, '2027-01-01') is distinct from v_category_a then
+    raise exception 'The latest monthly category assignment was not inherited deterministically';
+  end if;
+
+  v_rejected := false;
+  begin
+    insert into public.transactions(user_id, occurred_at, type, status, account_id, category_id, amount)
+      values(v_owner, '2026-11-12', 'Ingreso', 'confirmada', v_source, v_category_b, 1);
+  exception when raise_exception then v_rejected := true;
+  end;
+  if not v_rejected then raise exception 'A location with confirmed movements was reassigned'; end if;
 
   insert into public.transactions(user_id, occurred_at, type, status, account_id, category_id, amount)
     values(v_owner, '2026-11-10', 'Ingreso', 'confirmada', v_destination, v_category_b, 15000);
@@ -106,7 +135,8 @@ begin
 
   insert into public.transactions(user_id, occurred_at, type, status, account_id, wallet_id, category_id, amount)
     values(v_owner, '2026-11-10', 'Ingreso', 'confirmada', v_pocket_account, v_pocket, v_category_a, 100);
-  if not exists(select 1 from public.wallets where id = v_pocket and category_id = v_category_a)
+  if public.get_effective_location_category(v_owner, v_pocket_account, v_pocket, '2026-11-01') is distinct from v_category_a
+    or exists(select 1 from public.wallets where id = v_pocket and category_id is not null)
     or exists(select 1 from public.accounts where id = v_pocket_account and category_id is not null) then
     raise exception 'Pocket category was not isolated from its parent';
   end if;
@@ -119,6 +149,13 @@ begin
   exception when raise_exception then v_rejected := true;
   end;
   if not v_rejected then raise exception 'Mismatched pocket/account was accepted'; end if;
+  v_rejected := false;
+  begin
+    insert into public.location_category_assignments(user_id, period_month, account_id, category_id)
+      values(v_owner, '2026-12-01', v_empty, v_category_a);
+  exception when insufficient_privilege then v_rejected := true;
+  end;
+  if not v_rejected then raise exception 'Authenticated direct category mapping write was accepted'; end if;
   v_rejected := false;
   begin
     insert into public.transactions(user_id, occurred_at, type, status, account_id, category_id, amount)
@@ -159,7 +196,9 @@ begin
   if exists(select 1 from public.accounts where id in (v_source, v_destination, v_empty))
     or exists(select 1 from public.transactions where id in (v_income, v_transfer))
     or exists(select 1 from public.wallet_budgets where id = v_budget)
-    or exists(select 1 from public.budget_rollover_reviews where id = v_review) then
+    or exists(select 1 from public.budget_rollover_reviews where id = v_review)
+    or exists(select 1 from public.location_category_assignments
+      where account_id in (v_source, v_latest_a, v_latest_b, v_pocket_account)) then
     raise exception 'Cross-owner fixture read was allowed';
   end if;
   update public.transactions set amount = 1 where id = v_transfer;

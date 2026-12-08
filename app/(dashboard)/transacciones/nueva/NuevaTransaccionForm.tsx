@@ -54,11 +54,13 @@ export function NuevaTransaccionForm({
   const [type, setType] = useState<typeof TYPES[number]>('Gasto')
   const [savingsOperation, setSavingsOperation] = useState<'ingreso' | 'retiro'>('ingreso')
   const [categoryId, setCategoryId] = useState('')
+  const [reassignSourceCategory, setReassignSourceCategory] = useState(false)
   const [accountId, setAccountId] = useState(selectableAccounts[0]?.id ?? '')
   const [walletId, setWalletId] = useState('')
   const [destinationAccountId, setDestinationAccountId] = useState(selectableAccounts[1]?.id ?? selectableAccounts[0]?.id ?? '')
   const [destinationWalletId, setDestinationWalletId] = useState('')
   const [destinationCategoryChoice, setDestinationCategoryChoice] = useState('')
+  const [reassignDestinationCategory, setReassignDestinationCategory] = useState(false)
   const [description, setDescription] = useState(initialValues?.description ?? '')
   const [amount, setAmount] = useState(initialValues?.amount ?? '')
   const [destinationAmount, setDestinationAmount] = useState('')
@@ -118,22 +120,32 @@ export function NuevaTransaccionForm({
   const destinationWalletName = wallets.find((w) => w.id === destinationWalletId)?.name
   const sourceWallet = wallets.find((wallet) => wallet.id === walletId && wallet.account_id === accountId)
   const destinationWallet = wallets.find((wallet) => wallet.id === destinationWalletId && wallet.account_id === destinationAccountId)
-  const assignedSourceCategoryId = sourceWallet
-    ? sourceWallet.category_id ?? ''
-    : selectedAccount?.has_wallets ? '' : selectedAccount?.category_id ?? ''
-  const assignedDestinationCategoryId = destinationWallet
-    ? destinationWallet.category_id ?? ''
-    : destinationAccount?.has_wallets ? '' : destinationAccount?.category_id ?? ''
   const selectedLocationStatus = sourceWallet
     ? statusByTarget.get(`wallet:${sourceWallet.id}`)
     : selectedAccount?.has_wallets ? undefined : statusByTarget.get(`account:${accountId}`)
   const selectedDestinationLocationStatus = destinationWallet
     ? statusByTarget.get(`wallet:${destinationWallet.id}`)
     : destinationAccount?.has_wallets ? undefined : statusByTarget.get(`account:${destinationAccountId}`)
+  const sourceLegacyCategoryId = sourceWallet
+    ? sourceWallet.category_id ?? ''
+    : selectedAccount?.has_wallets ? '' : selectedAccount?.category_id ?? ''
+  const destinationLegacyCategoryId = destinationWallet
+    ? destinationWallet.category_id ?? ''
+    : destinationAccount?.has_wallets ? '' : destinationAccount?.category_id ?? ''
+  const assignedSourceCategoryId = statusesMatchSelectedPeriod && !isLoadingStatuses && !statusLoadFailed && selectedLocationStatus
+    ? selectedLocationStatus.category_id ?? ''
+    : sourceLegacyCategoryId
+  const assignedDestinationCategoryId = statusesMatchSelectedPeriod && !isLoadingStatuses && !statusLoadFailed && selectedDestinationLocationStatus
+    ? selectedDestinationLocationStatus.category_id ?? ''
+    : destinationLegacyCategoryId
   const sourceCategoryForSubmission = type === 'Gasto'
     ? assignedSourceCategoryId
-    : type === 'Transferencia' || type === 'Ingreso' ? assignedSourceCategoryId || categoryId : categoryId
-  const destinationCategoryForSubmission = assignedDestinationCategoryId || destinationCategoryChoice
+    : type === 'Transferencia' || type === 'Ingreso'
+      ? reassignSourceCategory || !assignedSourceCategoryId ? categoryId || assignedSourceCategoryId : assignedSourceCategoryId
+      : categoryId
+  const destinationCategoryForSubmission = reassignDestinationCategory || !assignedDestinationCategoryId
+    ? destinationCategoryChoice || assignedDestinationCategoryId
+    : assignedDestinationCategoryId
   const transferBlockReason = type === 'Transferencia' ? getTransferLocationError(
     { accountId, walletId, hasWallets: selectedAccount?.has_wallets ?? false },
     { accountId: destinationAccountId, walletId: destinationWalletId, hasWallets: destinationAccount?.has_wallets ?? false },
@@ -209,7 +221,7 @@ export function NuevaTransaccionForm({
             <p className="workspace-form-section__description">Elige dónde está el dinero. La categoría asignada determina qué presupuesto se afecta.</p>
           <div>
             <label htmlFor="transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
-            <select id="transaction-account" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setDestinationAmount('') }} required className={inputClass}>
+            <select id="transaction-account" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setReassignSourceCategory(false); setDestinationAmount('') }} required className={inputClass}>
               {selectableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency_code}</option>)}
             </select>
           </div>
@@ -217,7 +229,7 @@ export function NuevaTransaccionForm({
           {selectedAccount?.has_wallets && (
             <div>
               <label htmlFor="transaction-wallet" className="block text-sm text-ledger-text">Bolsillo</label>
-              <select id="transaction-wallet" value={walletId} onChange={(e) => { setWalletId(e.target.value); setCategoryId('') }} required className={inputClass}>
+              <select id="transaction-wallet" value={walletId} onChange={(e) => { setWalletId(e.target.value); setCategoryId(''); setReassignSourceCategory(false) }} required className={inputClass}>
                 <option value="">— Elige uno —</option>
                 {walletsForAccount.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
               </select>
@@ -232,15 +244,20 @@ export function NuevaTransaccionForm({
             {type === 'Gasto' ? (
               <input id="transaction-category" readOnly aria-readonly="true" value={selectedLocationStatus?.category_name ?? 'Sin categoría asignada'} className={`${inputClass} cursor-default bg-black/[0.03] text-ledger-muted`} />
             ) : (
-              <select id="transaction-category" value={type === 'Transferencia' || type === 'Ingreso' ? assignedSourceCategoryId || categoryId : categoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && !assignedSourceCategoryId)} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId} className={inputClass}>
+            <>
+            {(type === 'Ingreso' || type === 'Transferencia') && !!assignedSourceCategoryId && <label className="mt-2 flex min-h-10 items-center gap-2 text-xs text-ledger-muted">
+              <input type="checkbox" checked={reassignSourceCategory} onChange={(event) => setReassignSourceCategory(event.target.checked)} />
+              Cambiar categoría de esta ubicación para {formatYearMonth(selectedPeriodMonth.slice(0, 7))}
+            </label>}
+            <select id="transaction-category" value={(type === 'Transferencia' || type === 'Ingreso') && !reassignSourceCategory ? assignedSourceCategoryId : categoryId || assignedSourceCategoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && (!assignedSourceCategoryId || reassignSourceCategory))} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId && !reassignSourceCategory} className={inputClass}>
                 <option value="">— Selecciona una categoría —</option>
                 {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
+            </>
             )}
           </div>
 
-          {type === 'Ingreso' && !assignedSourceCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida se asignará a la cuenta o bolsillo al guardar este ingreso.</p>}
-          {type === 'Transferencia' && !assignedSourceCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al origen al confirmar.</p>}
+          {(type === 'Ingreso' || type === 'Transferencia') && (reassignSourceCategory || !assignedSourceCategoryId) && <p className="text-xs text-ledger-muted">La categoría quedará asignada a esta ubicación desde el mes de la transacción. Los movimientos confirmados anteriores conservan su categoría.</p>}
           {type === 'Gasto' && expenseBlockReason && <div role="alert" className="feedback feedback-warning">
             <p>{expenseBlockReason}</p>
             {statusLoadFailed && <button type="button" onClick={retryLocationStatuses} className="mt-2 font-medium underline underline-offset-2">Reintentar consulta</button>}
@@ -252,25 +269,29 @@ export function NuevaTransaccionForm({
             <p className="workspace-form-section__description">El dinero y el presupuesto se mueven a esta cuenta o bolsillo.</p>
             <div>
               <label htmlFor="transaction-destination-account" className="block text-sm text-ledger-text">Cuenta de destino</label>
-              <select id="transaction-destination-account" value={destinationAccountId} onChange={(e) => { setDestinationAccountId(e.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setDestinationAmount('') }} required className={inputClass}>
+              <select id="transaction-destination-account" value={destinationAccountId} onChange={(e) => { setDestinationAccountId(e.target.value); setDestinationWalletId(''); setDestinationCategoryChoice(''); setReassignDestinationCategory(false); setDestinationAmount('') }} required className={inputClass}>
                 {selectableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency_code}</option>)}
               </select>
             </div>
             {destinationAccount?.has_wallets && <div>
               <label htmlFor="transaction-destination-wallet" className="block text-sm text-ledger-text">Bolsillo de destino</label>
-              <select id="transaction-destination-wallet" value={destinationWalletId} onChange={(e) => { setDestinationWalletId(e.target.value); setDestinationCategoryChoice('') }} required className={inputClass}>
+              <select id="transaction-destination-wallet" value={destinationWalletId} onChange={(e) => { setDestinationWalletId(e.target.value); setDestinationCategoryChoice(''); setReassignDestinationCategory(false) }} required className={inputClass}>
                 <option value="">— Elige uno —</option>
                 {destinationWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
               </select>
             </div>}
             <div>
               <label htmlFor="transaction-destination-category" className="block text-sm text-ledger-text">Categoría de destino</label>
-              <select id="transaction-destination-category" value={assignedDestinationCategoryId || destinationCategoryChoice} onChange={(e) => setDestinationCategoryChoice(e.target.value)} required={!assignedDestinationCategoryId} disabled={!!assignedDestinationCategoryId} className={inputClass}>
+              {!!assignedDestinationCategoryId && <label className="mt-2 flex min-h-10 items-center gap-2 text-xs text-ledger-muted">
+                <input type="checkbox" checked={reassignDestinationCategory} onChange={(event) => setReassignDestinationCategory(event.target.checked)} />
+                Cambiar categoría de esta ubicación para {formatYearMonth(selectedPeriodMonth.slice(0, 7))}
+              </label>}
+              <select id="transaction-destination-category" value={reassignDestinationCategory || !assignedDestinationCategoryId ? destinationCategoryChoice || assignedDestinationCategoryId : assignedDestinationCategoryId} onChange={(e) => setDestinationCategoryChoice(e.target.value)} required={!assignedDestinationCategoryId || reassignDestinationCategory} disabled={!!assignedDestinationCategoryId && !reassignDestinationCategory} className={inputClass}>
                 <option value="">— Selecciona una categoría —</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
-            {!assignedDestinationCategoryId && <p className="text-xs text-ledger-muted">La categoría elegida quedará asignada al destino al confirmar.</p>}
+            {(reassignDestinationCategory || !assignedDestinationCategoryId) && <p className="text-xs text-ledger-muted">La categoría quedará asignada al destino desde el mes de la transacción. Los movimientos confirmados anteriores conservan su categoría.</p>}
             {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
             {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
           </fieldset>}

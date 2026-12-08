@@ -57,9 +57,14 @@ export async function confirmTransaction(formData: FormData) {
     ? await supabase.from('wallets').select('id, category_id').eq('id', wallet_id).eq('account_id', account_id).eq('user_id', user.id).eq('is_active', true).maybeSingle()
     : { data: null, error: null }
   if (walletError || (wallet_id && !wallet) || (account.has_wallets && !wallet_id)) redirect('/revision?error=location')
-  const assignedCategoryId = wallet ? wallet.category_id : account.category_id
-  if ((assignedCategoryId && assignedCategoryId !== category_id)
-    || (current.type === 'Gasto' && !assignedCategoryId)) {
+  const periodMonth = `${occurred_at.slice(0, 7)}-01`
+  const { data: locationStatuses, error: statusError } = await supabase.rpc('get_transaction_location_status', { p_period_month: periodMonth })
+  if (statusError) redirect('/revision?error=save')
+  const locationType = wallet ? 'wallet' : 'account'
+  const locationId = wallet ? wallet.id : account.id
+  const locationStatus = (locationStatuses ?? []).find((status) => status.location_type === locationType && status.location_id === locationId)
+  const assignedCategoryId = locationStatus?.category_id ?? null
+  if (current.type === 'Gasto' && (!assignedCategoryId || assignedCategoryId !== category_id)) {
     redirect('/revision?error=category')
   }
 

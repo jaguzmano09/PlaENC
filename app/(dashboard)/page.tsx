@@ -3,7 +3,7 @@ import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 import { createClient } from '@/lib/supabase/server'
 import { getMonthSummary, getPendingReviewCount } from '@/lib/data/dashboard'
 import { currentYearMonth, formatYearMonth, todayInBogota } from '@/lib/date-utils'
-import { getCategoryLocationBudgets } from '@/lib/data/category-location-budgets'
+import { getCategoryLocationBudgets, getMonthLocationCategories } from '@/lib/data/category-location-budgets'
 import { formatMoney } from '@/lib/finance/currency'
 import { calculateAvailableBalance } from '@/lib/finance/available'
 import { getDashboardAccountAmounts } from '@/lib/finance/dashboard-account'
@@ -55,6 +55,7 @@ export default async function DashboardHomePage({
     summary,
     pendingCount,
     locationBudgetsByCategory,
+    monthlyLocationCategories,
   ] = await Promise.all([
     supabase.from('categories').select('id, name'),
     supabase.from('wallets').select('id, name, account_id, category_id, is_active, accounts(name)'),
@@ -66,6 +67,7 @@ export default async function DashboardHomePage({
     summaryPromise,
     getPendingReviewCount(supabase),
     categoryLocationBudgetsPromise,
+    getMonthLocationCategories(supabase, monthStart),
   ])
 
   const categories = categoriesData as DashboardCategory[] | null
@@ -73,15 +75,23 @@ export default async function DashboardHomePage({
   const allCopAccounts = (accountsData ?? []) as DashboardAccount[]
   const accounts = allCopAccounts.filter((account) => account.is_active)
   const foreignAccounts = (foreignAccountsData ?? []) as DashboardAccount[]
+  const allWallets = (walletsData ?? []) as DashboardWallet[]
   const foreignCurrencies = Array.from(new Set(foreignAccounts.map((account) => account.currency_code)))
   const foreignSummaries = new Map(await Promise.all(foreignCurrencies.map(async (currency) => [currency, await getMonthSummary(supabase, monthStart, currency)] as const)))
   const currencySummaries = new Map<string, Awaited<typeof summaryPromise>>([['COP', summary], ...Array.from(foreignSummaries.entries())])
   const foreignCopRates = await getDailyCopReferenceRates(foreignCurrencies, todayInBogota())
   const foreignTotals = foreignCurrencies.map((currency) => {
     const currencyAccounts = foreignAccounts.filter((account) => account.currency_code === currency)
-    const categories = Array.from(new Set(currencyAccounts.map((account) =>
-      account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría asignada',
-    )))
+    const categories = Array.from(new Set(currencyAccounts.flatMap((account) => {
+      if (!account.has_wallets) {
+        const categoryId = monthlyLocationCategories.get(`account:${account.id}`)
+        return [categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría asignada']
+      }
+      return allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => {
+        const categoryId = monthlyLocationCategories.get(`wallet:${wallet.id}`)
+        return categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría asignada'
+      })
+    })))
 
     return {
       currency,
@@ -143,19 +153,21 @@ export default async function DashboardHomePage({
   const foreignBudgetSummaries = foreignCurrencies.map((currency) => {
     const accountsInCurrency = foreignAccounts.filter((account) => account.currency_code === currency)
     const accountIds = new Set(accountsInCurrency.map((account) => account.id))
-    const currencyWallets = ((walletsData ?? []) as DashboardWallet[]).filter((wallet) => accountIds.has(wallet.account_id))
+    const currencyWallets = allWallets.filter((wallet) => accountIds.has(wallet.account_id))
     const locations = accountsInCurrency.flatMap((account) => {
       const currencySummary = foreignSummaries.get(currency)
       if (account.has_wallets) return currencyWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => {
         const row = currencySummary?.walletBudgets.find((candidate) => candidate.wallet_id === wallet.id)
         const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
         const spent = currencySummary?.gastoByWallet.get(wallet.id) ?? 0
-        return { id: wallet.id, name: wallet.name, categoryId: wallet.category_id, category: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
+        const categoryId = monthlyLocationCategories.get(`wallet:${wallet.id}`) ?? null
+        return { id: wallet.id, name: wallet.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent, available: budget - spent + (currencySummary?.savingsByWallet.get(wallet.id) ?? 0) + (currencySummary?.transferByWallet.get(wallet.id) ?? 0) + (currencySummary?.yieldByWallet.get(wallet.id) ?? 0) }
       })
       const row = currencySummary?.walletBudgets.find((candidate) => candidate.account_id === account.id)
       const budget = Number(row?.total_budget ?? Number(row?.assigned_amount ?? 0) + Number(row?.rollover_amount ?? 0))
       const accountSummary = currencySummary?.accountById.get(account.id)
-      return [{ id: account.id, name: account.name, categoryId: account.category_id, category: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
+      const categoryId = monthlyLocationCategories.get(`account:${account.id}`) ?? null
+      return [{ id: account.id, name: account.name, categoryId, category: categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría', budget, spent: accountSummary?.gasto ?? 0, available: budget - (accountSummary?.gasto ?? 0) + (accountSummary?.savingsNet ?? 0) + (accountSummary?.transferIn ?? 0) - (accountSummary?.transferOut ?? 0) + (currencySummary?.yieldByAccount.get(account.id) ?? 0) }]
     })
     const categories = groupCurrencyBudgetsByCategory(locations)
     return { currency, budget: locations.reduce((sum, item) => sum + item.budget, 0), spent: locations.reduce((sum, item) => sum + item.spent, 0), available: locations.reduce((sum, item) => sum + item.available, 0), categories }
@@ -220,10 +232,10 @@ export default async function DashboardHomePage({
       return {
         id: `account-${account.id}`,
         accountId: account.id,
-        categoryId: account.category_id,
+        categoryId: monthlyLocationCategories.get(`account:${account.id}`) ?? null,
         name: account.name,
         accountName: account.name,
-        categoryName: account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : null,
+        categoryName: monthlyLocationCategories.get(`account:${account.id}`) ? categoryNameById.get(monthlyLocationCategories.get(`account:${account.id}`)!) ?? 'Categoría' : null,
         available: hasBudget ? available : null,
         assigned: Number(budget?.assigned_amount ?? 0),
         rollover: Number(budget?.rollover_amount ?? 0),
@@ -255,10 +267,10 @@ export default async function DashboardHomePage({
       return {
         id: `wallet-${wallet.id}`,
         accountId: wallet.account_id,
-        categoryId: wallet.category_id,
+        categoryId: monthlyLocationCategories.get(`wallet:${wallet.id}`) ?? null,
         name: wallet.name,
         accountName: wallet.accounts?.name ?? 'Cuenta',
-        categoryName: wallet.category_id ? categoryNameById.get(wallet.category_id) ?? 'Categoría' : null,
+        categoryName: monthlyLocationCategories.get(`wallet:${wallet.id}`) ? categoryNameById.get(monthlyLocationCategories.get(`wallet:${wallet.id}`)!) ?? 'Categoría' : null,
         available: hasBudget ? available : null,
         assigned: Number(budget?.assigned_amount ?? 0),
         rollover: Number(budget?.rollover_amount ?? 0),
@@ -298,11 +310,17 @@ export default async function DashboardHomePage({
     .sort((a, b) => Number(b.hasActivity) - Number(a.hasActivity)
       || Number(b.hasBudget) - Number(a.hasBudget)
       || (b.available ?? -Infinity) - (a.available ?? -Infinity))
-  const foreignAccountRows = foreignAccounts.map((account) => ({
-    account,
+  const foreignAccountRows = foreignAccounts.map((account) => {
+    const categoryLabels = account.has_wallets
+      ? allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => monthlyLocationCategories.get(`wallet:${wallet.id}`)).filter((id): id is string => Boolean(id))
+      : [monthlyLocationCategories.get(`account:${account.id}`)].filter((id): id is string => Boolean(id))
+    const categoryLabel = Array.from(new Set(categoryLabels.map((id) => categoryNameById.get(id) ?? 'Categoría'))).join(', ') || null
+    return {
+    account: { ...account, category_id: categoryLabels[0] ?? null },
+    categoryLabel,
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
     rate: foreignCopRates[account.currency_code],
-  }))
+  }})
 
   return (
     <div className="origin-dashboard">
@@ -489,8 +507,8 @@ export default async function DashboardHomePage({
             <div id="foreign-account-list" className="foreign-accounts__content">
               <p className="context-helper">El saldo corresponde al período seleccionado. La conversión a COP usa una tasa diaria de referencia y es estimada.</p>
               <ul className="origin-dashboard__foreign-list">
-              {foreignAccountRows.map(({ account, balance, rate }) => (
-                <ForeignAccountCard key={account.id} name={account.name} currencyCode={account.currency_code} categoryName={account.category_id ? categoryNameById.get(account.category_id) ?? 'Categoría' : null} isActive={account.is_active} balance={balance} rate={rate} />
+              {foreignAccountRows.map(({ account, balance, rate, categoryLabel }) => (
+                <ForeignAccountCard key={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />
               ))}
               </ul>
             </div>

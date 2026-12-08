@@ -38,16 +38,27 @@ function sourceLabel(source: string) {
   return 'Registro manual'
 }
 
-export function ReviewCard({ transaction, categories, accounts, wallets }: {
+export function ReviewCard({ transaction, categories, accounts, wallets, periodMonth, monthlyCategories }: {
   transaction: Transaction
   categories: Category[]
   accounts: Account[]
   wallets: Wallet[]
+  periodMonth: string
+  monthlyCategories: Array<[string, string | null]>
 }) {
+  const categoryByLocation = new Map(monthlyCategories)
+  const categoryForLocation = (accountId: string, walletId: string | null, account?: Account) => {
+    const key = `${walletId ? 'wallet' : 'account'}:${walletId ?? accountId}`
+    return categoryByLocation.has(key)
+      ? categoryByLocation.get(key) ?? null
+      : walletId
+        ? wallets.find((wallet) => wallet.id === walletId)?.category_id ?? null
+        : account?.has_wallets ? null : account?.category_id ?? null
+  }
   const initialAccount = accounts.find((account) => account.id === transaction.account_id) ?? accounts[0]
   const initialAccountId = initialAccount?.id ?? ''
   const initialWallet = wallets.find((wallet) => wallet.id === transaction.wallet_id && wallet.account_id === initialAccountId)
-  const initialAssignedCategory = initialWallet?.category_id ?? (initialAccount?.has_wallets ? null : initialAccount?.category_id)
+  const initialAssignedCategory = initialAccount ? categoryForLocation(initialAccount.id, initialWallet?.id ?? null, initialAccount) : null
   const [accountId, setAccountId] = useState(initialAccountId)
   const [walletId, setWalletId] = useState(initialWallet?.id ?? '')
   const [categoryId, setCategoryId] = useState(initialAssignedCategory
@@ -60,7 +71,15 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
   )
   const requiresWallet = Boolean(selectedAccount?.has_wallets || walletsForAccount.length > 0)
   const selectedWallet = walletsForAccount.find((wallet) => wallet.id === walletId)
-  const assignedCategoryId = requiresWallet ? selectedWallet?.category_id : selectedAccount?.category_id
+  const assignedCategoryId = selectedAccount
+    ? categoryForLocation(selectedAccount.id, requiresWallet ? selectedWallet?.id ?? null : null, selectedAccount)
+    : null
+  const [reassignCategory, setReassignCategory] = useState(false)
+  const displayedCategoryId = transaction.type === 'Gasto'
+    ? assignedCategoryId ?? ''
+    : transaction.type === 'Ingreso' && !reassignCategory
+      ? assignedCategoryId ?? ''
+      : categoryId || assignedCategoryId || ''
   const canConfirm = Boolean(accountId && (!requiresWallet || selectedWallet) && categoryId && (transaction.type !== 'Gasto' || assignedCategoryId))
   const fieldId = (name: string) => `review-${transaction.id}-${name}`
 
@@ -69,12 +88,14 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
     const hasWallets = Boolean(nextAccount?.has_wallets || wallets.some((wallet) => wallet.account_id === nextAccountId))
     setAccountId(nextAccountId)
     setWalletId('')
-    setCategoryId(hasWallets ? '' : nextAccount?.category_id ?? '')
+    setReassignCategory(false)
+    setCategoryId(hasWallets || !nextAccount ? '' : categoryForLocation(nextAccountId, null, nextAccount) ?? '')
   }
 
   function chooseWallet(nextWalletId: string) {
     setWalletId(nextWalletId)
-    setCategoryId(walletsForAccount.find((wallet) => wallet.id === nextWalletId)?.category_id ?? '')
+    setReassignCategory(false)
+    setCategoryId(categoryForLocation(accountId, nextWalletId || null, selectedAccount) ?? '')
   }
 
   return (
@@ -137,11 +158,15 @@ export function ReviewCard({ transaction, categories, accounts, wallets }: {
 
         <div>
           <label htmlFor={fieldId('category')} className="text-xs text-ledger-muted">Categoría</label>
-          <select id={fieldId('category')} name="category_id" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={Boolean(assignedCategoryId) || transaction.type === 'Gasto'} required className={inputClass}>
+          {transaction.type === 'Ingreso' && assignedCategoryId && <label className="mb-2 flex min-h-10 items-center gap-2 text-xs text-ledger-muted">
+            <input type="checkbox" checked={reassignCategory} onChange={(event) => setReassignCategory(event.target.checked)} />
+            Cambiar categoría de esta ubicación para {periodMonth.slice(0, 7)}
+          </label>}
+          <select id={fieldId('category')} name="category_id" value={displayedCategoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={(Boolean(assignedCategoryId) && (transaction.type === 'Gasto' || !reassignCategory))} required className={inputClass}>
             <option value="">Sin categoría asignada</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          {(assignedCategoryId || transaction.type === 'Gasto') && <input type="hidden" name="category_id" value={categoryId} />}
+          {(assignedCategoryId && (transaction.type === 'Gasto' || !reassignCategory)) && <input type="hidden" name="category_id" value={assignedCategoryId} />}
         </div>
 
         {requiresWallet && !selectedWallet && <p role="alert" className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Selecciona un bolsillo de {selectedAccount?.name ?? 'esta cuenta'} antes de confirmar.</p>}

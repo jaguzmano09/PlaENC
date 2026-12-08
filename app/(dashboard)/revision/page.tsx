@@ -4,6 +4,7 @@ import { ReviewCard } from './ReviewCard'
 import { resolveDuplicate } from '@/lib/actions/review'
 import { RolloverReviewCard } from './RolloverReviewCard'
 import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
+import { getMonthLocationCategories } from '@/lib/data/category-location-budgets'
 
 // Keep this shape aligned with the transaction props used by ReviewCard.
 interface PendingTransaction {
@@ -124,6 +125,12 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
   const categories = (rawCategories ?? []) as unknown as Category[]
   const accounts = (rawAccounts ?? []) as unknown as Account[]
   const wallets = (rawWallets ?? []) as unknown as Wallet[]
+  const pendingMonths = Array.from(new Set(pendientes.map((transaction) => yearMonthToDate(transaction.occurred_at.slice(0, 7)))))
+  const monthlyCategoryRows = await Promise.all(pendingMonths.map(async (periodMonth) => {
+    const categoriesByLocation = await getMonthLocationCategories(supabase, periodMonth)
+    return [periodMonth, categoriesByLocation] as const
+  }))
+  const categoryByPeriodAndLocation = new Map(monthlyCategoryRows)
   const rollovers = (rawRollovers ?? []) as Array<{
     id: string
     amount: number
@@ -198,6 +205,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
                   categories={categories}
                   accounts={accounts}
                   wallets={wallets}
+                  periodMonth={yearMonthToDate(t.occurred_at.slice(0, 7))}
+                  monthlyCategories={Array.from(categoryByPeriodAndLocation.get(yearMonthToDate(t.occurred_at.slice(0, 7)))?.entries() ?? [])}
                 />
               ))}
 

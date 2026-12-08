@@ -24,6 +24,12 @@ export type CategoryLocationBudget = {
   locations: number
 }
 
+export async function getMonthLocationCategories(supabase: SupabaseClient, periodMonth: string) {
+  const { data, error } = await supabase.rpc('get_month_location_categories', { p_period_month: periodMonth })
+  if (error) throw error
+  return new Map((data ?? []).map((location) => [`${location.location_type}:${location.location_id}`, location.category_id]))
+}
+
 /** Derives category totals from the account/pocket budgets that actually hold the allocation. */
 export async function getCategoryLocationBudgets(
   supabase: SupabaseClient,
@@ -31,10 +37,11 @@ export async function getCategoryLocationBudgets(
   summaryPromise: Promise<MonthSummary>,
   currencyCode = 'COP',
 ) {
-  const [{ data: accounts, error: accountsError }, { data: wallets, error: walletsError }, { data: budgets, error: budgetsError }, summary] = await Promise.all([
+  const [{ data: accounts, error: accountsError }, { data: wallets, error: walletsError }, { data: budgets, error: budgetsError }, categoryByLocation, summary] = await Promise.all([
     supabase.from('accounts').select('id, category_id, has_wallets, currency_code'),
     supabase.from('wallets').select('id, category_id, account_id'),
     supabase.from('wallet_budgets').select('wallet_id, account_id, assigned_amount, rollover_amount, total_budget').eq('period_month', periodMonth),
+    getMonthLocationCategories(supabase, periodMonth),
     summaryPromise,
   ])
 
@@ -83,10 +90,11 @@ export async function getCategoryLocationBudgets(
   }
 
   for (const account of accounts ?? []) {
-    if (account.currency_code !== currencyCode || account.has_wallets || !account.category_id) continue
+    const categoryId = categoryByLocation.get(`account:${account.id}`) ?? null
+    if (account.currency_code !== currencyCode || account.has_wallets || !categoryId) continue
     const accountSummary = summary.accountById.get(account.id)
     addLocation(
-      account.category_id,
+      categoryId,
       `account:${account.id}`,
       accountSummary?.gasto ?? 0,
       accountSummary?.savingsNet ?? 0,
@@ -97,8 +105,9 @@ export async function getCategoryLocationBudgets(
 
   for (const wallet of wallets ?? []) {
     if (!accountIds.has(wallet.account_id)) continue
+    const categoryId = categoryByLocation.get(`wallet:${wallet.id}`) ?? null
     addLocation(
-      wallet.category_id,
+      categoryId,
       `wallet:${wallet.id}`,
       summary.gastoByWallet.get(wallet.id) ?? 0,
       summary.savingsByWallet.get(wallet.id) ?? 0,
