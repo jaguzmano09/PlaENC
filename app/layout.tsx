@@ -29,24 +29,24 @@ export const metadata: Metadata = {
     title: 'PlaENC | Tu plata, en contexto',
     description: 'Registra tus movimientos y entiende dónde está tu plata y para qué la separaste.',
     url: 'https://plaenc.vercel.app/inicio',
-    images: [{ url: '/icons/icon-512.png?v=coffee-plant-1', width: 512, height: 512, alt: 'PlaENC' }],
+    images: [{ url: '/icons/icon-512.png?v=coffee-plant-2', width: 512, height: 512, alt: 'PlaENC' }],
   },
   twitter: {
     card: 'summary',
     title: 'PlaENC | Tu plata, en contexto',
     description: 'Registra tus movimientos y entiende dónde está tu plata y para qué la separaste.',
-    images: ['/icons/icon-512.png?v=coffee-plant-1'],
+    images: ['/icons/icon-512.png?v=coffee-plant-2'],
   },
-  manifest: '/manifest.webmanifest?v=coffee-plant-1',
+  manifest: '/manifest.webmanifest?v=coffee-plant-2',
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'PlaENC' },
   icons: {
     icon: [
-      { url: '/favicon.svg?v=coffee-plant-1', type: 'image/svg+xml' },
-      { url: '/icons/favicon-16.png?v=coffee-plant-1', sizes: '16x16', type: 'image/png' },
-      { url: '/icons/favicon-32.png?v=coffee-plant-1', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.svg?v=coffee-plant-2', type: 'image/svg+xml' },
+      { url: '/icons/favicon-16.png?v=coffee-plant-2', sizes: '16x16', type: 'image/png' },
+      { url: '/icons/favicon-32.png?v=coffee-plant-2', sizes: '32x32', type: 'image/png' },
     ],
-    shortcut: '/favicon.ico?v=coffee-plant-1',
-    apple: '/icons/apple-touch-icon.png?v=coffee-plant-1',
+    shortcut: '/favicon.ico?v=coffee-plant-2',
+    apple: '/icons/apple-touch-icon.png?v=coffee-plant-2',
   },
 }
 

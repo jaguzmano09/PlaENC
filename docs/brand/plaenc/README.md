@@ -8,7 +8,7 @@ Use **PlaENC**, expanded as **Plata en Contexto**. Pronunciation and name-cleara
 
 The canonical mark is [the coffee plant SVG](../../../public/brand/plaenc-mark.svg). Three leaf branches and distributed cherry clusters connect the current geometric visual language with the coffee-growing illustration family. Keep the mark geometric and legible at small sizes; the page illustrations carry the pencil detail.
 
-The application Logo component uses this source. Run `node scripts/generate-brand-icons.cjs` after changing it to regenerate favicon SVG/ICO, PNG favicons, Apple icon and PWA icons. Keep the maskable safe area. Metadata and manifest asset URLs use the coffee-plant version identifier to refresh cached artwork. The offline page embeds the same mark.
+The application Logo component uses this source. Run `node scripts/generate-brand-icons.cjs` after changing it to regenerate favicon SVG/ICO, PNG favicons, Apple icon and PWA icons. Keep the maskable safe area. Metadata and manifest asset URLs use the coffee-plant version identifier to refresh cached artwork. The PWA shell cache version is incremented when its offline shell changes and activation removes earlier PlaENC shell caches. The offline page embeds the same mark. Installed launchers may still require the operating system to refresh or reinstall their saved icon.
 
 ## Coffee-growing visual family
 
