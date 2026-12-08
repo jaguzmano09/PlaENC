@@ -513,7 +513,7 @@ export default async function DashboardHomePage({
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
-          <BudgetSpendingChart currencies={budgetChartCurrencies} />
+          <BudgetSpendingChart currencies={budgetChartCurrencies} period={selectedPeriod} />
         </div>
       </div></details>
 

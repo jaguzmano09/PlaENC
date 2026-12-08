@@ -21,7 +21,7 @@ export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpend
 const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ currencies }: { currencies: BudgetSpendingCurrency[] }) {
+export default function BudgetSpendingChart({ currencies, period }: { currencies: BudgetSpendingCurrency[]; period: string }) {
   const [chosenCurrency, setChosenCurrency] = useState('COP')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const detailId = useId()
@@ -98,6 +98,9 @@ export default function BudgetSpendingChart({ currencies }: { currencies: Budget
             {selected.available !== null && selected.available < 0 && <p className="budget-spending__warning">Disponible negativo: {money(Math.abs(selected.available))} por cubrir.</p>}
             {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% del presupuesto; queda {money(selected.available)} disponible.</p>}
           </div>
+          <Link className="budget-spending__budget-link" href={`/presupuestos/categorias?month=${period}#categoria-${selected.id}-${currency.toLowerCase()}`} aria-label={`Abrir el presupuesto de ${selected.name} en ${currency} para ${period}`}>
+            Abrir presupuesto de esta categoría <span aria-hidden="true">→</span>
+          </Link>
           {selected.adjustments && <details className="budget-spending__breakdown"><summary>Cómo se compone el disponible</summary><dl className="budget-spending__metrics"><div><dt>Asignado este mes</dt><dd>{money(selected.adjustments.assigned)}</dd></div><div><dt>{selected.adjustments.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'}</dt><dd>{money(selected.adjustments.rollover)}</dd></div><div><dt>Gasto confirmado</dt><dd>− {money(selected.spent)}</dd></div><div><dt>Ajustes de ahorro</dt><dd>{money(selected.adjustments.savingsNet)}</dd></div><div><dt>Transferencias netas</dt><dd>{money(selected.adjustments.transfers)}</dd></div><div><dt>Rendimiento estimado</dt><dd>{money(selected.adjustments.yieldAmount)}</dd></div></dl></details>}
           {selected.destinations.length > 0 && <div className="budget-spending__destinations"><p className="budget-spending__destination-heading">{selected.destinations.length === 1 ? 'Dónde está asignada' : 'Dónde está asignada esta categoría'}</p><ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><Link href={`#${destinationAnchor(destination)}`} onClick={() => revealAccount(destinationAnchor(destination))} aria-label={`Ver ${destination.isPocket ? `bolsillo ${destination.name} en ${destination.accountName}` : `cuenta ${destination.name}`} en el resumen`}><span className="budget-spending__source-name">{destination.isPocket ? <><small>{destination.accountName}</small><strong>{destination.name}</strong></> : <strong>{destination.name}</strong>}{!destination.isActive && <small>Inactiva</small>}</span><span className="budget-spending__source-action">Ver {destination.isPocket ? 'bolsillo' : 'cuenta'}</span></Link></li>)}</ul></div>}
           <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible incluye asignaciones, movimientos y ajustes del destino.</p>

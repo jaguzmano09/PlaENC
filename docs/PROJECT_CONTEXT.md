@@ -41,6 +41,7 @@ P2 verification resumed after the owner accepted the current design. `npm run te
 
 - Shared workspace panels use an asymmetric opacity gradient so each route's coffee-growing watermark is visible through the page surface. Financial inputs remain opaque; important figures retain a readable canvas ground. The visibility was increased after owner feedback that the earlier fade was too subtle.
 - The dashboard's foreign-currency accounts appear in a dedicated nested disclosure with a descriptive heading and account count. Assigned categories are shown in both the per-currency overview and each individual account. Each account keeps the period result in its original currency visually primary and presents its COP conversion separately as a dated daily reference estimate. These are presentation changes; financial calculations and stored data are unchanged. See [DESIGN.md](../DESIGN.md).
+- The dashboard budget/spending detail links to the matching category card on `/presupuestos/categorias` with the selected month and currency in its anchor. Account/pocket destination links remain separate and open the matching dashboard destination. The route-aware skeleton component is `components/ui/RouteLoadingScreen.tsx`; root, dashboard, auth and public loading boundaries select task-specific skeletons while the shared page layout keeps its route-specific coffee scene visible. No financial figures are fabricated in loading UI; reduced-motion users do not receive shimmer animation. See [DESIGN.md](../DESIGN.md).
 - The authenticated mobile navigation is `components/SidebarMenu.tsx`; the unused legacy `MobileNav` implementation was removed. The drawer uses the shared navigation list, dynamic viewport sizing, safe-area padding, background scroll lock, focus trapping, Escape/backdrop close, and focus return.
 - The drawer overlay is portaled into `document.body` to escape the workspace header's stacking context. The shared shell explicitly preserves sticky-header positioning and elevation. Local Chromium checks at 390×844 and 320×568 used the real React drawer with synthetic workspace content: hit testing confirmed panel/backdrop coverage over elevated content; Escape, backdrop dismissal, focus return, scroll lock/restoration and short-viewport internal scrolling passed. This was not an authenticated production or real-device check.
 
@@ -123,7 +124,7 @@ RPCs include accept_current_documents, admin_product_event_metrics, record_produ
 | Automation | lib/actions/ocr.ts, lib/ocr/*, lib/gemini/client.ts, app/api/gmail/*, lib/gmail/client.ts |
 | Shopping | lib/actions/shopping-lists.ts, app/(dashboard)/mercado/*, purchase handoff migration |
 | Security | Middleware, Supabase clients, policies/RPCs; verify deployed schema before asserting isolation |
-| Design | app/globals.css, tailwind.config.ts, components/ui, SidebarMenu, public/login views |
+| Design | app/globals.css, tailwind.config.ts, components/ui (including `RouteLoadingScreen`), `CoffeePageBackdrop`, SidebarMenu, public/login views |
 
 Compatibility exports are intentional: lib/types/database.types.ts reexports src/types/database.types.ts; lib/supabase/server.ts reexports src/lib/supabase/server.ts. The extra src directory does not itself mean there are two independent implementations.
 

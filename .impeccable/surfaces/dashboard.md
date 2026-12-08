@@ -25,6 +25,8 @@ FINISH: code-led surfaces end with a finish review and verdict; write DESIGN.md 
 - Include the assigned category names beside per-currency totals and on each foreign-currency account row, including an explicit unassigned state.
 - Make the foreign-account collection read as a distinct dashboard subsection with an informative heading, account count, and responsive native disclosure; do not style it as a subtitle.
 - Let the route illustration show through shared page-panel gradients more clearly while retaining readable contrast; keep inputs and key financial amounts on opaque or high-contrast grounds.
+- In the selected category detail, provide a direct link to the matching category budget card for the current period and selected currency. Keep destination links aimed at the specific account or pocket in the dashboard ledger.
+- Use task-shaped route loading skeletons throughout the app. Keep the route's coffee-growing scene visible as a restrained watermark, announce loading accessibly, show no fake financial values, and respect reduced-motion settings.
 - Prioritize accounts with selected-month movement or a budget; group pockets under their account and place quiet accounts in a secondary disclosure. The compact account and category summaries expose relevant labels and amounts without requiring expansion. Keep all detail accessible through native disclosures.
 - Use restrained coffee-region references: warm paper, pine, clay and contour/branch lines; reserve clear, untextured surfaces for figures and controls.
 - Cover loading, query error, empty workspace, missing category/budget, no activity, pending review, overspent category, negative available, missing FX reference, and many-account states.

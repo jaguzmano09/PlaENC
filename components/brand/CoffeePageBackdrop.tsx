@@ -5,6 +5,7 @@ import { CoffeeLandscapeArt } from './CoffeeOriginArt'
 
 const sceneByRoute = {
   '/': 'harvest',
+  '/inicio': 'finca',
   '/cuentas': 'packing',
   '/transacciones': 'history',
   '/transacciones/nueva': 'record',
@@ -18,6 +19,12 @@ const sceneByRoute = {
   '/configuracion': 'settings',
   '/admin': 'admin',
   '/eliminar-cuenta': 'exit',
+  '/cuenta-eliminada': 'exit',
+  '/terminos': 'canopy',
+  '/privacidad': 'canopy',
+  '/seguridad': 'canopy',
+  '/soporte': 'path',
+  '/consentimiento': 'settings',
   '/login': 'path',
   '/actualizar-contrasena': 'cultivation',
 } as const

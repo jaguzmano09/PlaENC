@@ -77,7 +77,7 @@ export default async function PresupuestoCategoriasPage({
           const isOverThreshold = !isOverBudget && threshold !== undefined && totalBudget > 0 && usagePercent >= threshold
 
           return (
-            <div key={`${category.id}:${currency}`} className="surface-card overflow-hidden">
+            <div id={`categoria-${category.id}-${currency.toLowerCase()}`} key={`${category.id}:${currency}`} className="surface-card scroll-mt-28 overflow-hidden">
               <div className="flex items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 p-5">
                 <div>
                   <h2 className="text-base font-semibold text-ledger-text">{category.name} <span className="text-xs font-medium text-ledger-muted">· {currency}</span>{!category.is_active && <span className="ml-2 text-xs font-normal text-ledger-muted">Archivada</span>}</h2>
