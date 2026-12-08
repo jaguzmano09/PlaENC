@@ -19,7 +19,7 @@ const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d
 const money = (value: number) => formatMoney(value, 'COP')
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ categories, currencyBudgets = [] }: { categories: BudgetSpendingCategory[]; currencyBudgets?: CurrencyBudget[] }) {
+export default function BudgetSpendingChart({ categories }: { categories: BudgetSpendingCategory[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const detailId = useId()
   const selected = categories.find((category) => category.id === selectedId) ?? categories[0]
@@ -80,7 +80,12 @@ export default function BudgetSpendingChart({ categories, currencyBudgets = [] }
       </div>
       <details className="context-chart__data"><summary>Ver todos los valores de presupuesto y gasto</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)}</dd></div>)}</dl></details>
     </>}
-    {currencyBudgets.length > 0 && <section className="mt-6 border-t border-ledger-line pt-5" aria-labelledby="foreign-budget-title">
+  </article>
+}
+
+export function ForeignCurrencyBudgets({ currencyBudgets }: { currencyBudgets: CurrencyBudget[] }) {
+  if (currencyBudgets.length === 0) return null
+  return <section className="mt-6 border-t border-ledger-line pt-5" aria-labelledby="foreign-budget-title">
       <h4 id="foreign-budget-title" className="text-sm font-semibold text-ledger-text">Presupuestos en otras monedas</h4>
       <p className="mt-1 text-xs leading-5 text-ledger-muted">Cada moneda se muestra por separado, en su unidad original. No se suma al presupuesto COP.</p>
       <div className="mt-3 grid gap-3 lg:grid-cols-2">{currencyBudgets.map((group) => {
@@ -92,6 +97,5 @@ export default function BudgetSpendingChart({ categories, currencyBudgets = [] }
           <ul className="mt-4 space-y-3">{group.categories.map((category) => <li key={category.id} className="border-t border-ledger-line/70 pt-3"><div className="flex flex-wrap items-start justify-between gap-3 text-xs"><span className="min-w-0"><strong className="block break-words text-ledger-text">{category.name}</strong><span className="text-ledger-muted">{category.locations.length} {category.locations.length === 1 ? 'cuenta o bolsillo' : 'cuentas o bolsillos'}</span></span><span className="shrink-0 text-right tabular-nums"><strong className="block">{money(category.spent)} gastado</strong><span className="text-ledger-muted">de {money(category.budget)}</span></span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/5" aria-hidden="true"><div className="h-full rounded-full bg-ledger-green" style={{ width: `${category.budget > 0 ? Math.min(category.spent / category.budget * 100, 100) : 0}%` }} /></div><p className="mt-1 text-right text-[11px] text-ledger-muted">Disponible {money(category.available)}</p><details className="mt-2 text-xs text-ledger-muted"><summary className="min-h-9 cursor-pointer py-2 text-ledger-green underline underline-offset-2">Ver cuentas y bolsillos</summary><ul className="space-y-2 pb-2">{category.locations.map((location) => <li key={location.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-ledger-line/50 pt-2"><span>{location.name}</span><span className="tabular-nums">{money(location.spent)} gastado · {money(location.budget)} presupuestado</span></li>)}</ul></details></li>)}</ul>
         </section>
       })}</div>
-    </section>}
-  </article>
+    </section>
 }

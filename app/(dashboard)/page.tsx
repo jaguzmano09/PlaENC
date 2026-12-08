@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import ChartCard from '@/components/ui/chart-card'
 import AccountLedger from '@/components/dashboard/account-ledger'
-import BudgetSpendingChart from '@/components/dashboard/budget-spending-chart'
+import BudgetSpendingChart, { ForeignCurrencyBudgets } from '@/components/dashboard/budget-spending-chart'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -453,7 +453,7 @@ export default async function DashboardHomePage({
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
-          <BudgetSpendingChart categories={spendingChartData} currencyBudgets={foreignBudgetSummaries} />
+          <BudgetSpendingChart categories={spendingChartData} />
         </div>
       </div></details>
 
@@ -538,6 +538,7 @@ export default async function DashboardHomePage({
             <Link href="/transacciones/nueva" className="btn btn-primary btn-sm mt-4">Registrar ingreso</Link>
           </div>
         )}
+        <ForeignCurrencyBudgets currencyBudgets={foreignBudgetSummaries} />
       </div></details>
 
       </div>
