@@ -136,6 +136,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
             {selectedDayHasSpending ? <dl className="space-y-2">{selectedDayValues.map((item) => <div key={item.currency} className="flex items-center justify-between gap-2 border-b border-ledger-line/60 pb-2 last:border-0 last:pb-0"><dt className="flex items-center gap-2 text-xs text-ledger-muted"><i aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />{item.currency}</dt><dd className="text-right text-sm font-semibold tabular-nums text-ledger-text">{formatCurrency(item.value, item.currency)}</dd></div>)}</dl> : <p className="col-span-full rounded-lg border border-ledger-line bg-ledger-paper/50 px-3 py-2 text-sm text-ledger-muted">Sin gastos confirmados este día. Elige otra fecha para consultar los movimientos del período.</p>}
           </div>
           {!sparseDays && (currencySeries.length > 1 ? <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ledger-muted" aria-label="Leyenda del gráfico">{currencySeries.map((series) => <span key={series.currency} className="inline-flex items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: series.color }} />{series.currency}</span>)}</div> : <div className="context-chart__legend" aria-label="Leyenda del gráfico"><span><i aria-hidden="true" />Gasto del día</span><span><i aria-hidden="true" />Promedio del período</span></div>)}
+          {!sparseDays && <p className="context-chart__mobile-hint">Desliza el gráfico para ver todos los días. También puedes elegir una fecha arriba.</p>}
           <p className="context-chart__axis-note">{currencySeries.length ? 'Cada moneda usa su propia escala. Compara días dentro de una misma moneda; no compares la altura entre monedas.' : 'Montos en COP. Consulta cada día para ver el valor exacto; cero indica que no hay gasto confirmado.'}</p>
           {sparseDays ? (
             <div className="mt-5">
@@ -154,7 +155,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
               </dl>
             </div>
           ) : (
-            <div className="context-chart__plot" aria-label="Gastos confirmados por día del período">
+            <div className="context-chart__plot-scroll" role="region" aria-label="Gastos confirmados por día del período; desliza horizontalmente para ver todos los días" tabIndex={0}><div className="context-chart__plot">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 6 }} onClick={(state) => { if (state?.activeLabel) setSelectedDay(String(state.activeLabel)) }}>
                   <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="2 5" />
@@ -166,7 +167,7 @@ export default function ChartCard({ title, description, data, variant = 'bars', 
                   {currencySeries.length <= 1 && <Line type="monotone" dataKey="average" name="Promedio diario del período" stroke="#8a5738" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />}
                 </ComposedChart>
               </ResponsiveContainer>
-            </div>
+            </div></div>
           )}
           {currencySeries.length > 0 && <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Totales y promedio diario por moneda">{currencySeries.map((series) => <li key={series.currency} className="flex items-center justify-between gap-3 rounded-lg border border-ledger-line/70 bg-white/70 px-3 py-2 text-sm"><span className="flex items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color }} /><span><span className="block">Total del período · {series.currency}</span><span className="block text-xs text-ledger-muted">Promedio diario del período</span></span></span><strong className="text-right tabular-nums">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0), series.currency)}<span className="block text-xs font-normal text-ledger-muted">{formatCurrency(series.data.reduce((sum, item) => sum + item.value, 0) / Math.max(series.data.length, 1), series.currency)}</span></strong></li>)}</ul>}
           {!sparseDays && (

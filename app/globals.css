@@ -295,6 +295,9 @@ a { color: inherit; text-decoration: none; }
 .context-chart__distribution { display: flex; height: .75rem; gap: 2px; margin-top: 1.2rem; overflow: hidden; border-radius: 2px; background: rgb(var(--paper-soft)); }
 .context-chart__distribution > span { min-width: 2px; height: 100%; }
 .context-chart__plot { height: clamp(15rem, 29vw, 21rem); margin-top: 1rem; }
+.context-chart__plot-scroll { max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+.context-chart__plot-scroll:focus-visible { outline:2px solid var(--origin-pine); outline-offset:2px; }
+.context-chart__mobile-hint { display:none; }
 .context-chart__statline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1.15rem; padding-top: .9rem; border-top: 1px solid var(--origin-line); }
 .context-chart__statline > span { display: grid; gap: .25rem; color: var(--origin-muted); font-size: .66rem; line-height: 1.4; }
 .context-chart__statline strong { color: var(--origin-pine); font-size: .85rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -302,6 +305,7 @@ a { color: inherit; text-decoration: none; }
 .context-ranking__name i { width: .55rem; height: .55rem; flex: none; border-radius: 50%; }
 .context-ranking__name em { padding: .16rem .4rem; border: 1px solid rgb(var(--harvest) / .65); border-radius: 999px; color: var(--origin-pine); font-size: .62rem; font-style: normal; white-space: nowrap; }
 .context-chart__daily-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.4rem; padding-block: .9rem; border-block: 1px solid var(--origin-line); }
+@media(max-width:640px) { .context-chart__plot-scroll .context-chart__plot { min-width:680px; height:16rem; } .context-chart__daily-summary { grid-template-columns:minmax(0,1fr); } .context-chart__mobile-hint { display:block; margin-top:.5rem; color:var(--origin-muted); font-size:.75rem; } }
 .context-chart__daily-summary > div { display: grid; align-content: start; gap: .25rem; }
 .context-chart__daily-summary span, .context-chart__daily-summary small, .context-chart__axis-note { color: var(--origin-muted); font-size: .72rem; line-height: 1.5; }
 .context-chart__daily-summary strong { color: var(--origin-pine); font-size: clamp(.95rem, 1.5vw, 1.2rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

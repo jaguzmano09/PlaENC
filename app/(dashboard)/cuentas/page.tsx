@@ -49,7 +49,7 @@ type MonthlyBudget = {
 export default async function CuentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string }>
+  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string; focus?: string }>
 }) {
   const params = await searchParams
   const yearMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : currentYearMonth()
@@ -126,6 +126,8 @@ export default async function CuentasPage({
       || Number(accountHasPeriodActivity(b)) - Number(accountHasPeriodActivity(a))
       || a.name.localeCompare(b.name, 'es-CO')
   })
+  const currentAccounts = orderedAccounts.filter((account) => account.is_active && (accountHasPeriodActivity(account) || accountHasPeriodBudget(account)))
+  const otherAccounts = orderedAccounts.filter((account) => !currentAccounts.includes(account))
 
   walletsByAccount.forEach((accountWallets, accountId) => {
     if (!accountWallets) return
@@ -140,30 +142,9 @@ export default async function CuentasPage({
     })
   })
 
-  return (
-    <div className="max-w-5xl">
-      <WorkspacePageHeader
-        title="Cuentas y bolsillos"
-        description="Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar. Disponible incluye movimientos del mes y rendimiento estimado."
-        context={<><span>{(accounts ?? []).length} cuentas registradas</span><MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" /></>}
-        actions={<Link href={`/cuentas?create=1&month=${yearMonth}#crear-cuenta`} className="btn btn-primary">Crear cuenta</Link>}
-      />
+  const renderAccount = (account: Account) => (
 
-      {params.error && <p role="alert" className="feedback feedback-error mt-5">{decodeURIComponent(params.error)}</p>}
-      {params.success && <p role="status" className="feedback feedback-success mt-5">{decodeURIComponent(params.success)}</p>}
-      {createdAccount && <p role="status" className="feedback feedback-success mt-5">
-        Cuenta «{createdAccount.name}» creada. {createdAccount.has_wallets ? 'Crea su primer bolsillo para registrar movimientos.' : 'Ya puedes registrar su primer ingreso.'}{' '}
-        <a className="font-semibold underline underline-offset-2" href={`#cuenta-${createdAccount.id}`}>Ir a la cuenta</a>
-      </p>}
-
-      {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>
-        <p className="text-xs text-ledger-muted">Activas con movimiento o presupuesto en {yearMonth}; luego, el resto de tus cuentas.</p>
-      </div>}
-
-      <div className="mt-4 space-y-5">
-        {orderedAccounts.map((account) => (
-          <section id={`cuenta-${account.id}`} key={account.id} className={`surface-card scroll-mt-6 overflow-hidden ${!account.is_active ? 'opacity-60' : ''}`}>
+          <section id={`cuenta-${account.id}`} key={account.id} className={`surface-card scroll-mt-6 overflow-hidden ${!account.is_active ? 'opacity-75' : ''}`}>
             <div className="flex flex-col items-start justify-between gap-4 border-b border-ledger-line/70 bg-ledger-paper/30 px-5 py-5 sm:flex-row sm:px-6">
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ledger-green text-lg font-semibold text-white">
@@ -206,7 +187,7 @@ export default async function CuentasPage({
                   {(walletsByAccount.get(account.id) ?? []).map((wallet) => {
                     const config = configByTarget.get(`wallet:${wallet.id}`)
                     return (
-                      <li key={wallet.id} className={`bg-white px-4 py-3 ${!wallet.is_active ? 'bg-black/[0.02]' : ''}`}>
+                      <li id={`bolsillo-${wallet.id}`} key={wallet.id} className={`bg-white px-4 py-3 ${!wallet.is_active ? 'bg-black/[0.02]' : ''}`}>
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <span className="h-2 w-2 rounded-full bg-ledger-green" />
@@ -254,7 +235,32 @@ export default async function CuentasPage({
               />
             )}
           </section>
-        ))}
+  )
+
+  return (
+    <div className="max-w-5xl">
+      <WorkspacePageHeader
+        title="Cuentas y bolsillos"
+        description="Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar. Disponible incluye movimientos del mes y rendimiento estimado."
+        context={<><span>{(accounts ?? []).length} cuentas registradas</span><MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" /></>}
+        actions={<Link href={`/cuentas?create=1&month=${yearMonth}#crear-cuenta`} className="btn btn-primary">Crear cuenta</Link>}
+      />
+
+      {params.error && <p role="alert" className="feedback feedback-error mt-5">{decodeURIComponent(params.error)}</p>}
+      {params.success && <p role="status" className="feedback feedback-success mt-5">{decodeURIComponent(params.success)}</p>}
+      {createdAccount && <p role="status" className="feedback feedback-success mt-5">
+        Cuenta «{createdAccount.name}» creada. {createdAccount.has_wallets ? 'Crea su primer bolsillo para registrar movimientos.' : 'Ya puedes registrar su primer ingreso.'}{' '}
+        <a className="font-semibold underline underline-offset-2" href={`#cuenta-${createdAccount.id}`}>Ir a la cuenta</a>
+      </p>}
+
+      {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
+        <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>
+        <p className="text-xs text-ledger-muted">Activas con movimiento o presupuesto en {yearMonth}; luego, el resto de tus cuentas.</p>
+      </div>}
+
+      <div className="mt-4 space-y-5">
+        {currentAccounts.map(renderAccount)}
+        {otherAccounts.length > 0 && <details className="panel overflow-hidden" open={otherAccounts.some((account) => account.id === params.focus || account.id === params.created)}><summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-ledger-green sm:px-6">Otras cuentas · {otherAccounts.length}<span className="ml-2 text-xs font-normal text-ledger-muted">Sin actividad ni presupuesto en este mes, o desactivadas</span></summary><div className="space-y-4 border-t border-ledger-line p-4 sm:p-5">{otherAccounts.map(renderAccount)}</div></details>}
       </div>
 
       <details id="crear-cuenta" open={(accounts ?? []).length === 0 || params.create === '1'} className="panel mt-8 overflow-hidden">

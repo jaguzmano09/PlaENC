@@ -295,9 +295,9 @@ export default async function DashboardHomePage({
   const chartDestination = (destination: typeof dashboardDestinations[number]) => ({
     id: destination.id,
     name: (destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name) + (!destination.isActive ? ' · Inactivo' : ''),
-    budget: destination.hasBudget ? destination.assigned + destination.rollover : null,
-    spent: destination.spent,
-    available: destination.available,
+    accountId: destination.accountId,
+    locationId: destination.id.replace(/^(account|wallet)-/, ''),
+    isPocket: destination.isPocket,
   })
   const unassignedDestinations = dashboardDestinations.filter((destination) => !destination.categoryId && destination.spent > 0)
   const spendingChartData = [
@@ -328,7 +328,7 @@ export default async function DashboardHomePage({
         spent: category.spent,
         available: category.available,
         adjustments: category.adjustments,
-        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, budget: location.budget, spent: location.spent, available: location.available })),
+        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, accountId: foreignAccounts.find((account) => account.id === location.id || allWallets.some((wallet) => wallet.id === location.id && wallet.account_id === account.id))?.id ?? location.id, locationId: location.id, isPocket: allWallets.some((wallet) => wallet.id === location.id) })),
       })).sort((a, b) => b.spent - a.spent || b.budget - a.budget),
     })),
   ]
@@ -498,7 +498,7 @@ export default async function DashboardHomePage({
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
-          <BudgetSpendingChart currencies={budgetChartCurrencies} />
+          <BudgetSpendingChart currencies={budgetChartCurrencies} period={selectedPeriod} />
         </div>
       </div></details>
 
