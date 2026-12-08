@@ -9,12 +9,12 @@ export default function AccountLedger({ accounts, destinations, period }: {
   period: string
 }) {
   const groups = groupDashboardAccounts(accounts, destinations)
-  const relevant = groups.filter((group) => group.relevant)
-  const quiet = groups.filter((group) => !group.relevant)
+  const relevant = groups.filter((group) => group.is_active && group.relevant)
+  const quiet = groups.filter((group) => !group.is_active || !group.relevant)
 
   function renderAccount(group: (typeof groups)[number], index: number) {
     return (
-      <details className="context-account" key={group.id}>
+      <details id={`cuenta-${group.id}`} className="context-account scroll-mt-6" key={group.id}>
         <summary>
           <span className="context-account__index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
           <span className="context-account__identity">

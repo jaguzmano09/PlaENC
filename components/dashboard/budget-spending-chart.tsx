@@ -13,7 +13,7 @@ export type BudgetSpendingCategory = {
   available: number | null
   alertThreshold?: number | null
   adjustments?: { assigned: number; rollover: number; savingsNet: number; transfers: number; yieldAmount: number }
-  destinations: { id: string; name: string; accountId: string; locationId: string; isPocket: boolean }[]
+  destinations: { id: string; name: string; accountId: string }[]
 }
 
 export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpendingCategory[] }
@@ -21,7 +21,7 @@ export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpend
 const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ currencies, period }: { currencies: BudgetSpendingCurrency[]; period: string }) {
+export default function BudgetSpendingChart({ currencies }: { currencies: BudgetSpendingCurrency[] }) {
   const [chosenCurrency, setChosenCurrency] = useState('COP')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const detailId = useId()
@@ -35,6 +35,16 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
   const color = (id: string) => palette[Math.max(0, categories.findIndex((category) => category.id === id)) % palette.length]
   const spentPercent = selected && selected.budget !== null && selected.budget > 0 ? selected.spent / selected.budget * 100 : null
   const alertThreshold = selected?.alertThreshold ?? 80
+  const revealAccount = (accountId: string) => {
+    const target = document.getElementById(`${currency === 'COP' ? 'cuenta' : 'cuenta-extranjera'}-${accountId}`)
+    if (!target) return
+    let parent = target.parentElement
+    while (parent) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true
+      parent = parent.parentElement
+    }
+    requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }))
+  }
 
   return <article className="budget-spending">
     <div className="budget-spending__heading"><div><h3 className="text-base font-semibold text-ledger-text">Del presupuesto al gasto</h3><p className="mt-1 text-sm text-ledger-muted">Compara tus categorías y elige una para conocer sus destinos y el disponible.</p></div><span className="budget-spending__unit">{currency} · Período seleccionado</span></div>
@@ -85,8 +95,8 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% del presupuesto; queda {money(selected.available)} disponible.</p>}
           </div>
           {selected.adjustments && <details className="budget-spending__breakdown"><summary>Cómo se compone el disponible</summary><dl className="budget-spending__metrics"><div><dt>Asignado este mes</dt><dd>{money(selected.adjustments.assigned)}</dd></div><div><dt>{selected.adjustments.rollover < 0 ? 'Déficit anterior' : 'Sobrante anterior'}</dt><dd>{money(selected.adjustments.rollover)}</dd></div><div><dt>Gasto confirmado</dt><dd>− {money(selected.spent)}</dd></div><div><dt>Ajustes de ahorro</dt><dd>{money(selected.adjustments.savingsNet)}</dd></div><div><dt>Transferencias netas</dt><dd>{money(selected.adjustments.transfers)}</dd></div><div><dt>Rendimiento estimado</dt><dd>{money(selected.adjustments.yieldAmount)}</dd></div></dl></details>}
-          {selected.destinations.length > 0 && <details className="budget-spending__breakdown"><summary>Ver {selected.destinations.length} {selected.destinations.length === 1 ? 'destino' : 'destinos'} de esta categoría</summary><ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><strong>{destination.name}</strong><Link href={`/cuentas?month=${encodeURIComponent(period)}&focus=${encodeURIComponent(destination.accountId)}#${destination.isPocket ? 'bolsillo' : 'cuenta'}-${encodeURIComponent(destination.locationId)}`}>Ver en Cuentas y bolsillos →</Link></li>)}</ul></details>}
-          <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible incluye asignaciones, movimientos y ajustes del destino. Su desglose está disponible en Cuentas y bolsillos.</p>
+          {selected.destinations.length > 0 && <div className="budget-spending__destinations"><p>Asignada a {selected.destinations.length === 1 ? 'este destino' : 'estos destinos'}</p><ul className="budget-spending__sources">{selected.destinations.map((destination) => <li key={destination.id}><Link href={`#${currency === 'COP' ? 'cuenta' : 'cuenta-extranjera'}-${encodeURIComponent(destination.accountId)}`} onClick={() => revealAccount(destination.accountId)}>{destination.name} →</Link></li>)}</ul></div>}
+          <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible incluye asignaciones, movimientos y ajustes del destino.</p>
         </section>
       </div>
       <details className="context-chart__data"><summary>Ver todos los valores · {currency}</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)} · Disponible: {category.available === null ? 'Sin presupuesto' : money(category.available)}</dd></div>)}</dl></details>

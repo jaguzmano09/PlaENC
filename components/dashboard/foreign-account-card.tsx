@@ -1,6 +1,7 @@
 import { formatMoney } from '@/lib/finance/currency'
 
 type ForeignAccountCardProps = {
+  id: string
   name: string
   currencyCode: string
   categoryName?: string | null
@@ -13,9 +14,9 @@ function formatCOP(value: number) {
   return value.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
 }
 
-export function ForeignAccountCard({ name, currencyCode, categoryName, isActive, balance, rate }: ForeignAccountCardProps) {
+export function ForeignAccountCard({ id, name, currencyCode, categoryName, isActive, balance, rate }: ForeignAccountCardProps) {
   return (
-    <li className="origin-dashboard__foreign-row">
+    <li id={`cuenta-extranjera-${id}`} className="origin-dashboard__foreign-row scroll-mt-6">
       <div className="foreign-account__heading"><strong>{name}</strong><span className="foreign-account__currency">{currencyCode}</span></div>
       <p className="foreign-account__context">
         <span className="foreign-account__category">Categoría: {categoryName ?? 'Sin categoría asignada'}</span>

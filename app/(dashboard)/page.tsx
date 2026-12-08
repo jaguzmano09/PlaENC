@@ -296,8 +296,6 @@ export default async function DashboardHomePage({
     id: destination.id,
     name: (destination.isPocket ? `${destination.accountName} / ${destination.name}` : destination.name) + (!destination.isActive ? ' · Inactivo' : ''),
     accountId: destination.accountId,
-    locationId: destination.id.replace(/^(account|wallet)-/, ''),
-    isPocket: destination.isPocket,
   })
   const unassignedDestinations = dashboardDestinations.filter((destination) => !destination.categoryId && destination.spent > 0)
   const spendingChartData = [
@@ -328,7 +326,7 @@ export default async function DashboardHomePage({
         spent: category.spent,
         available: category.available,
         adjustments: category.adjustments,
-        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, accountId: foreignAccounts.find((account) => account.id === location.id || allWallets.some((wallet) => wallet.id === location.id && wallet.account_id === account.id))?.id ?? location.id, locationId: location.id, isPocket: allWallets.some((wallet) => wallet.id === location.id) })),
+        destinations: category.locations.map((location) => ({ id: location.id, name: location.name, accountId: allWallets.find((wallet) => wallet.id === location.id)?.account_id ?? location.id })),
       })).sort((a, b) => b.spent - a.spent || b.budget - a.budget),
     })),
   ]
@@ -498,7 +496,7 @@ export default async function DashboardHomePage({
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
-          <BudgetSpendingChart currencies={budgetChartCurrencies} period={selectedPeriod} />
+          <BudgetSpendingChart currencies={budgetChartCurrencies} />
         </div>
       </div></details>
 
@@ -534,10 +532,11 @@ export default async function DashboardHomePage({
             <div id="foreign-account-list" className="foreign-accounts__content">
               <p className="context-helper">El saldo corresponde al período seleccionado. La conversión a COP usa una tasa diaria de referencia y es estimada.</p>
               <ul className="origin-dashboard__foreign-list">
-              {foreignAccountRows.map(({ account, balance, rate, categoryLabel }) => (
-                <ForeignAccountCard key={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />
+              {foreignAccountRows.filter(({ account }) => account.is_active).map(({ account, balance, rate, categoryLabel }) => (
+                <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />
               ))}
               </ul>
+              {foreignAccountRows.some(({ account }) => !account.is_active) && <details className="context-secondary-disclosure"><summary>Cuentas inactivas · {foreignAccountRows.filter(({ account }) => !account.is_active).length}<span className="context-chevron" aria-hidden="true" /></summary><ul className="origin-dashboard__foreign-list px-3">{foreignAccountRows.filter(({ account }) => !account.is_active).map(({ account, balance, rate, categoryLabel }) => <ForeignAccountCard key={account.id} id={account.id} name={account.name} currencyCode={account.currency_code} categoryName={categoryLabel} isActive={account.is_active} balance={balance} rate={rate} />)}</ul></details>}
             </div>
           </details>
         )}
