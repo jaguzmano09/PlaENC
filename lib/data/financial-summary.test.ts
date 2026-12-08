@@ -10,6 +10,14 @@ type Row = Record<string, unknown>
 // A query double exercises application aggregation and pagination, not database RLS.
 function client(tables: Record<string, Row[]>) {
   return {
+    rpc(name: string) {
+      assert.equal(name, 'get_month_location_categories')
+      const accounts = (tables.accounts ?? []).filter((row) => !row.has_wallets && row.category_id)
+        .map((row) => ({ location_type: 'account', location_id: row.id, category_id: row.category_id }))
+      const wallets = (tables.wallets ?? []).filter((row) => row.category_id)
+        .map((row) => ({ location_type: 'wallet', location_id: row.id, category_id: row.category_id }))
+      return Promise.resolve({ data: [...accounts, ...wallets], error: null })
+    },
     from(table: string) {
       let rows = [...(tables[table] ?? [])]
       const query = {
