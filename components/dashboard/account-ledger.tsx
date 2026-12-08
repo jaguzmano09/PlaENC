@@ -14,7 +14,7 @@ export default function AccountLedger({ accounts, destinations, period }: {
 
   function renderAccount(group: (typeof groups)[number], index: number) {
     return (
-      <details id={`cuenta-${group.id}`} className="context-account scroll-mt-6" key={group.id}>
+      <details id={`cuenta-${group.id}`} className="context-account scroll-mt-28" key={group.id}>
         <summary>
           <span className="context-account__index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
           <span className="context-account__identity">
@@ -32,7 +32,7 @@ export default function AccountLedger({ accounts, destinations, period }: {
           {group.destinations.length ? (
             <ul className="context-pocket-list">
               {group.destinations.map((destination) => (
-                <li id={`destino-${destination.id}`} className="scroll-mt-6" key={destination.id}>
+                <li id={`destino-${destination.id}`} className="scroll-mt-28" key={destination.id}>
                   <div className="context-pocket__heading">
                     <div><span className="context-label">{destination.isPocket ? 'Bolsillo' : 'Destino'}</span><h3>{destination.name}</h3><p>{destination.categoryName ?? 'Sin categoría asignada'}</p></div>
                     <div className={`context-pocket__amount${destination.available !== null && destination.available < 0 ? ' is-negative' : ''}`}><span className="context-label">Disponible presupuestal</span><strong>{destination.available === null ? 'Sin presupuesto' : money(destination.available)}</strong></div>
