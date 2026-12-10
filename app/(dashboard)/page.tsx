@@ -337,9 +337,6 @@ export default async function DashboardHomePage({
   ]
   const activePeriodDestinations = dashboardDestinations
     .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasPeriodAssignment))
-    .sort((a, b) => Number(b.hasActivity) - Number(a.hasActivity)
-      || Number(b.hasPeriodAssignment) - Number(a.hasPeriodAssignment)
-      || (b.available ?? -Infinity) - (a.available ?? -Infinity))
   const foreignAccountRows = foreignAccounts.map((account) => {
     const currencySummary = foreignSummaries.get(account.currency_code)
     const periodEntry = currencySummary?.accountById.get(account.id)
@@ -359,6 +356,7 @@ export default async function DashboardHomePage({
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
     rate: foreignCopRates[account.currency_code],
   }})
+  const activeForeignAccountCount = foreignAccountRows.filter((row) => row.activeThisPeriod).length
 
   return (
     <div className="origin-dashboard">
@@ -446,36 +444,21 @@ export default async function DashboardHomePage({
         )}
       </section>
 
-      {activePeriodDestinations.length > 0 && (
-        <section aria-labelledby="active-destinations-title" className="origin-dashboard__active-destinations">
-          <div className="origin-dashboard__section-heading">
-            <div>
-              <h2 id="active-destinations-title">Dónde se movió tu dinero</h2>
-              <p>Cuentas y bolsillos con movimientos o asignaciones nuevas en este período.</p>
-            </div>
-            <a href="#destinations-title" className="context-text-link">Ver todos</a>
-          </div>
-          <ul className="origin-dashboard__active-list">
-            {activePeriodDestinations.slice(0, 3).map((destination) => (
-              <li key={destination.id}>
-                <span><strong>{destination.isPocket ? destination.accountName + ' / ' + destination.name : destination.name}</strong><small>{destination.categoryName ?? 'Sin categoría asignada'} · {destination.hasActivity ? 'Con movimientos' : 'Con asignación nueva'}</small></span>
-                <span className="origin-dashboard__active-amount"><small>Disponible presupuestal</small><strong>{destination.available === null ? 'Sin presupuesto' : formatCOP(destination.available)}</strong></span>
-              </li>
-            ))}
-          </ul>
-          {activePeriodDestinations.length > 3 && <p className="context-helper mt-3">{activePeriodDestinations.length - 3} destinos más en el detalle de cuentas y bolsillos.</p>}
-        </section>
-      )}
-
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
-          <div>
-            <h2 id="attention-title">Alertas del período</h2>
-
-          </div>
-          {(categoryHighlight || accountHighlight) && <Link href={`/presupuestos/categorias?month=${selectedPeriod}`} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver presupuestos</Link>}
+          <h2 id="attention-title">Actividad y alertas del período</h2>
         </div>
-        <div className="origin-dashboard__attention-list">
+        <div className="origin-dashboard__attention-grid">
+          <div className="origin-dashboard__attention-group">
+            <h3>Cuentas y bolsillos</h3>
+            <p>COP · {activePeriodDestinations.length > 0
+              ? `${activePeriodDestinations.length} ${activePeriodDestinations.length === 1 ? 'cuenta o bolsillo con movimientos o asignación' : 'cuentas o bolsillos con movimientos o asignación'}`
+              : 'Sin movimientos ni asignaciones nuevas en este período.'}</p>
+            {activeForeignAccountCount > 0 && <p>Otras monedas · {activeForeignAccountCount} {activeForeignAccountCount === 1 ? 'cuenta activa' : 'cuentas activas'}.</p>}
+            <a href="#destinations-title" className="context-text-link">Ver cuentas y bolsillos</a>
+          </div>
+          <div className="origin-dashboard__attention-group origin-dashboard__attention-list">
+            <h3>Alertas de fondos</h3>
           {categoryHighlight && (
             <p className={categoryHighlight.remaining < 0 ? 'is-negative' : 'is-warning'}>
               <strong>{categoryHighlight.name}</strong>{' '}
@@ -495,6 +478,8 @@ export default async function DashboardHomePage({
           {!categoryHighlight && !accountHighlight && (
             <p className="is-clear">Sin alertas de fondos o cuentas para este período.</p>
           )}
+            {(categoryHighlight || accountHighlight) && <Link href={categoryHighlight ? `/presupuestos/categorias?month=${selectedPeriod}` : '#destinations-title'} className="context-text-link">{categoryHighlight ? 'Ver presupuestos' : 'Ver cuentas y bolsillos'}</Link>}
+          </div>
         </div>
       </section>
       {pendingCount > 0 && <section aria-labelledby="review-title" className="origin-dashboard__attention">

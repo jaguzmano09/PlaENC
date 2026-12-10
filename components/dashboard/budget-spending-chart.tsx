@@ -99,7 +99,6 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             <p className="mt-1 text-sm text-ledger-muted">{slices.length > 1 ? `${total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en ${currency}` : spentPercent !== null ? `${spentPercent.toFixed(1)}% de los fondos para gastar` : `Movimientos en ${currency}`}</p>
             <dl className="budget-spending__metrics">
               <div><dt>Fondos para gastar este período</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
-              <div><dt>Asignado + sobrante anterior</dt><dd>{selected.budget === null ? 'Sin asignación' : money(selected.budget)}</dd></div>
               <div><dt>Gasto confirmado</dt><dd>{money(selected.spent)}</dd></div>
               <div><dt>Disponible actual del período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
             </dl>
@@ -114,7 +113,7 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
           <p className="mt-4 text-xs leading-5 text-ledger-muted">El disponible incluye asignaciones, movimientos y ajustes del destino.</p>
         </section>
       </div>
-      <details className="context-chart__data"><summary>Ver todos los valores · {currency}</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Presupuesto: {category.budget === null ? 'Sin presupuesto' : money(category.budget)} · Gasto: {money(category.spent)} · Disponible: {category.available === null ? 'Sin presupuesto' : money(category.available)}</dd></div>)}</dl></details>
+      <details className="context-chart__data"><summary>Ver todos los valores · {currency}</summary><dl>{categories.map((category) => <div key={category.id} className="budget-spending__data-row"><dt>{category.name}</dt><dd>Fondos para gastar: {category.spendable === null ? 'Sin fondos calculados' : money(category.spendable)} · Gasto: {money(category.spent)} · Disponible: {category.available === null ? 'Sin presupuesto' : money(category.available)}</dd></div>)}</dl></details>
     </>}
   </article>
 }
