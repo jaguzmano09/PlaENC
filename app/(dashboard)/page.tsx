@@ -357,6 +357,22 @@ export default async function DashboardHomePage({
     rate: foreignCopRates[account.currency_code],
   }})
   const activeForeignAccountCount = foreignAccountRows.filter((row) => row.activeThisPeriod).length
+  const isCurrentPeriod = selectedPeriod === todayInBogota().slice(0, 7)
+  const copDailyFlows = summary.dailyFlowsByCurrency.get('COP')
+  const spotlightDate = isCurrentPeriod ? todayInBogota() : Array.from(copDailyFlows?.keys() ?? []).sort().at(-1)
+  const spotlightFlow = spotlightDate ? copDailyFlows?.get(spotlightDate) : null
+  const dayLabel = isCurrentPeriod ? 'Hoy' : spotlightDate ? `El ${spotlightDate.slice(8, 10)}/${spotlightDate.slice(5, 7)}` : ''
+  const leadingExpense = spotlightDate
+    ? Array.from(summary.expenseCharts.dailyCategories.get(spotlightDate) ?? []).sort((a, b) => b[1] - a[1])[0]
+    : null
+  const featuredDestination = activePeriodDestinations
+    .filter((destination) => destination.available !== null)
+    .sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0) || b.spent - a.spent)[0]
+  const periodNotices = [
+    ...(spotlightFlow?.expense ? [{ id: 'expense', title: `${dayLabel} gastaste`, value: formatCOP(spotlightFlow.expense), detail: leadingExpense ? `Principalmente en ${categoryNameById.get(leadingExpense[0]) ?? 'una categoría'}.` : 'Gastos confirmados en COP.' }] : []),
+    ...(spotlightFlow?.transferOut ? [{ id: 'transfer', title: `${dayLabel} moviste entre cuentas`, value: formatCOP(spotlightFlow.transferOut), detail: 'Salidas en COP; las transferencias no aumentan el gasto total.' }] : []),
+    ...(featuredDestination ? [{ id: 'available', title: featuredDestination.isPocket ? `${featuredDestination.accountName} / ${featuredDestination.name}` : featuredDestination.name, value: formatCOP(featuredDestination.available!), detail: 'Disponible de este período en la cuenta o bolsillo.' }] : []),
+  ]
 
   return (
     <div className="origin-dashboard">
@@ -446,19 +462,17 @@ export default async function DashboardHomePage({
 
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
-          <h2 id="attention-title">Actividad y alertas del período</h2>
+          <h2 id="attention-title">Tu período en pocas señales</h2>
         </div>
         <div className="origin-dashboard__attention-grid">
           <div className="origin-dashboard__attention-group">
-            <h3>Cuentas y bolsillos</h3>
-            <p>COP · {activePeriodDestinations.length > 0
-              ? `${activePeriodDestinations.length} ${activePeriodDestinations.length === 1 ? 'cuenta o bolsillo con movimientos o asignación' : 'cuentas o bolsillos con movimientos o asignación'}`
-              : 'Sin movimientos ni asignaciones nuevas en este período.'}</p>
-            {activeForeignAccountCount > 0 && <p>Otras monedas · {activeForeignAccountCount} {activeForeignAccountCount === 1 ? 'cuenta activa' : 'cuentas activas'}.</p>}
+            <h3>Movimientos y disponible</h3>
+            {periodNotices.length ? <ul className="origin-dashboard__notice-list">{periodNotices.map((notice) => <li key={notice.id}><span><strong>{notice.title}</strong><small>{notice.detail}</small></span><b>{notice.value}</b></li>)}</ul> : <p>Sin movimientos confirmados ni disponible asignado en COP para este período.</p>}
+            {activeForeignAccountCount > 0 && <p className="origin-dashboard__foreign-note">{activeForeignAccountCount} {activeForeignAccountCount === 1 ? 'cuenta activa' : 'cuentas activas'} en otras monedas; consulta su valor original abajo.</p>}
             <a href="#destinations-title" className="context-text-link">Ver cuentas y bolsillos</a>
           </div>
           <div className="origin-dashboard__attention-group origin-dashboard__attention-list">
-            <h3>Alertas de fondos</h3>
+            <h3>Avisos de presupuesto</h3>
           {categoryHighlight && (
             <p className={categoryHighlight.remaining < 0 ? 'is-negative' : 'is-warning'}>
               <strong>{categoryHighlight.name}</strong>{' '}

@@ -41,6 +41,7 @@ export function summarizeDailyFlowsByCurrency(transactions: FlowTransaction[], c
 
 export function summarizeDashboardExpenses(transactions: ChartTransaction[], accountIds: Set<string>) {
   const daily = new Map<string, number>()
+  const dailyCategories = new Map<string, Map<string, number>>()
   const categories = new Map<string, number>()
   for (const transaction of transactions) {
     if (transaction.type !== 'Gasto' || !accountIds.has(transaction.account_id)) continue
@@ -49,8 +50,11 @@ export function summarizeDashboardExpenses(transactions: ChartTransaction[], acc
     daily.set(date, (daily.get(date) ?? 0) + amount)
     const category = transaction.category_id ?? ''
     categories.set(category, (categories.get(category) ?? 0) + amount)
+    const byCategory = dailyCategories.get(date) ?? new Map<string, number>()
+    byCategory.set(category, (byCategory.get(category) ?? 0) + amount)
+    dailyCategories.set(date, byCategory)
   }
-  return { daily, categories }
+  return { daily, dailyCategories, categories }
 }
 
 export function summarizeDailyExpensesByCurrency(transactions: CurrencyChartTransaction[], currencyByAccount: Map<string, string>) {

@@ -443,6 +443,7 @@ export type Database = {
           name: string
           name_key: string
           observed_on: string
+          purchase_draft_id: string | null
           source: string
           store_id: string | null
           unit: string
@@ -457,6 +458,7 @@ export type Database = {
           name: string
           name_key: string
           observed_on: string
+          purchase_draft_id?: string | null
           source?: string
           store_id?: string | null
           unit: string
@@ -471,6 +473,7 @@ export type Database = {
           name?: string
           name_key?: string
           observed_on?: string
+          purchase_draft_id?: string | null
           source?: string
           store_id?: string | null
           unit?: string
@@ -478,6 +481,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "price_history_owner_draft_fkey"
+            columns: ["user_id", "purchase_draft_id"]
+            isOneToOne: false
+            referencedRelation: "shopping_purchase_drafts"
+            referencedColumns: ["user_id", "id"]
+          },
           {
             foreignKeyName: "price_history_list_id_fkey"
             columns: ["list_id"]

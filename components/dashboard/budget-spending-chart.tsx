@@ -33,6 +33,8 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
   const selected = categories.find((category) => category.id === selectedId) ?? categories[0]
   const total = categories.reduce((sum, category) => sum + category.spent, 0)
   const slices = categories.filter((category) => category.spent > 0)
+  const singleCategory = slices.length === 1 ? slices[0] : null
+  const singlePercent = singleCategory?.spendable && singleCategory.spendable > 0 ? singleCategory.spent / singleCategory.spendable * 100 : null
   const color = (id: string) => palette[Math.max(0, categories.findIndex((category) => category.id === id)) % palette.length]
   const spentPercent = selected && selected.spendable !== null && selected.spendable > 0 ? selected.spent / selected.spendable * 100 : null
   const alertThreshold = selected?.alertThreshold ?? 80
@@ -71,12 +73,11 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
       </div>
       <div className="budget-spending__explorer">
         <div>
-          {slices.length === 1 ? <div className="budget-spending__single" role="img" aria-label={`${slices[0].name}: ${money(slices[0].spent)} gastados y ${slices[0].available === null ? 'sin disponible calculado' : `${money(slices[0].available)} disponibles`}`}>
-            <p className="text-sm text-ledger-muted">Una categoría con gastos · {currency}</p>
-            <strong className="mt-2 block break-words font-serif text-2xl tabular-nums text-ledger-text">{money(slices[0].spent)}</strong>
-            <p className="mt-1 text-sm text-ledger-muted">Gastado en {slices[0].name}</p>
-            <div className="mt-4 h-3 overflow-hidden rounded-full bg-ledger-line"><span className="block h-full rounded-full bg-ledger-green" style={{ width: `${slices[0].spendable && slices[0].spendable > 0 ? Math.min(100, slices[0].spent / slices[0].spendable * 100) : 0}%` }} /></div>
-            <p className="mt-2 text-sm text-ledger-muted">{slices[0].spendable !== null ? `De ${money(slices[0].spendable)} disponibles para gastar antes de estos gastos` : 'Sin fondos calculados para comparar'}</p>
+          {singleCategory ? <div className="budget-spending__single" role="img" aria-label={`${singleCategory.name}: ${money(singleCategory.spent)} gastados y ${singleCategory.available === null ? 'sin disponible calculado' : `${money(singleCategory.available)} disponibles`}`}>
+            <p className="budget-spending__single-heading">Así va {singleCategory.name}</p>
+            <div className="budget-spending__single-ring" style={{ background: singlePercent === null ? 'var(--origin-line)' : `conic-gradient(var(--origin-pine) ${Math.max(0, Math.min(100, singlePercent))}%, var(--origin-line) 0)` }}><span><strong>{singlePercent === null ? '—' : `${singlePercent.toFixed(0)}%`}</strong><small>gastado</small></span></div>
+            <dl className="budget-spending__single-values"><div><dt>Gastado</dt><dd>{money(singleCategory.spent)}</dd></div><div><dt>{(singleCategory.available ?? 0) < 0 ? 'Por cubrir' : 'Disponible'}</dt><dd>{singleCategory.available === null ? '—' : money(Math.abs(singleCategory.available))}</dd></div></dl>
+            {singlePercent === null && <p className="mt-2 text-xs text-ledger-muted">Sin fondos calculados para comparar este gasto.</p>}
           </div> : total > 0 ? <div className="budget-spending__pie" aria-label={`Distribución del gasto en ${currency}; selecciona una categoría en el listado para consultar sus datos`}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart accessibilityLayer={false}>

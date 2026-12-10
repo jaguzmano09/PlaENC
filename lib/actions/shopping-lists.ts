@@ -201,6 +201,23 @@ export async function updateShoppingListItem(formData: FormData) {
   redirect(SHOPPING_PATH)
 }
 
+export async function saveShoppingItemPrice(formData: FormData) {
+  const { supabase } = await getUser()
+  const id = requiredText(formData, 'id')
+  const rawPrice = requiredText(formData, 'actual_unit_price')
+  const price = rawPrice === '' ? null : Number(rawPrice)
+  if (!id || (price !== null && (!Number.isFinite(price) || price < 0))) {
+    redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Ingresa un precio real válido.')}`)
+  }
+  if (!await isItemInActiveList(supabase, id)) {
+    redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('Reabre la lista antes de editar precios.')}`)
+  }
+  const { error } = await supabase.from('shopping_list_items').update({ actual_unit_price: price }).eq('id', id)
+  if (error) redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos guardar el precio real. Inténtalo de nuevo.')}`)
+  revalidatePath(SHOPPING_PATH)
+  redirect(SHOPPING_PATH)
+}
+
 export async function toggleShoppingListItem(formData: FormData) {
   const { supabase } = await getUser()
   const id = requiredText(formData, 'id')
@@ -249,7 +266,6 @@ export async function duplicateShoppingList(formData: FormData) {
     .from('shopping_list_items')
     .select('name, name_key, quantity, unit, actual_unit_price, position, notes')
     .eq('list_id', listId)
-    .eq('is_checked', false)
     .order('position')
 
   let historyQuery = supabase
@@ -313,9 +329,11 @@ export async function createShoppingPurchaseDraft(formData: FormData) {
     p_list_ids: Array.from(new Set(requestedListIds)),
   })
   if (error || !draftId) {
-    const message = error?.message.includes('No hay artículos nuevos marcados con precio real')
-      ? 'No hay artículos nuevos con precio real. Duplica la lista si quieres repetir una compra ya registrada.'
-      : 'No pudimos preparar la compra. Revisa que los artículos sigan marcados, tengan precio real y no formen parte de un gasto registrado.'
+    const message = error?.message.includes('Todos los artículos marcados necesitan precio real')
+      ? 'Falta el precio real de algún artículo marcado. Guárdalo y vuelve a preparar la compra.'
+      : error?.message.includes('Marca al menos un artículo')
+        ? 'Marca al menos un artículo antes de preparar la compra.'
+        : 'No pudimos preparar la compra. Revisa que las listas sigan activas y que todos los artículos marcados tengan precio real.'
     redirect(`${SHOPPING_PATH}?error=${encodeURIComponent(message)}`)
   }
   redirect(`/transacciones/nueva?purchase_draft_id=${draftId}`)

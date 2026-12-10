@@ -11,6 +11,7 @@ test('groups expenses by actual date and category without mixing currencies or o
     { type: 'Gasto', amount: 30, occurred_at: '2026-02-05', account_id: 'usd', category_id: 'food' },
   ], new Set(['cop']))
   assert.deepEqual(Array.from(result.daily), [['2026-02-02', 150], ['2026-02-05', 20]])
+  assert.deepEqual(Array.from(result.dailyCategories.get('2026-02-02') ?? []), [['food', 150]])
   assert.deepEqual(Array.from(result.categories), [['food', 150], ['', 20]])
 })
 
