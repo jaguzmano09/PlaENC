@@ -98,8 +98,8 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             <h4>{selected.name}</h4>
             <p className="mt-1 text-sm text-ledger-muted">{slices.length > 1 ? `${total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en ${currency}` : spentPercent !== null ? `${spentPercent.toFixed(1)}% de los fondos para gastar` : `Movimientos en ${currency}`}</p>
             <dl className="budget-spending__metrics">
-              <div><dt>Presupuesto del período</dt><dd>{selected.budget === null ? 'Sin presupuesto' : money(selected.budget)}</dd></div>
-              <div><dt>Fondos para gastar, con transferencias y ajustes</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
+              <div><dt>Fondos para gastar este período</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
+              <div><dt>Asignado + sobrante anterior</dt><dd>{selected.budget === null ? 'Sin asignación' : money(selected.budget)}</dd></div>
               <div><dt>Gasto confirmado</dt><dd>{money(selected.spent)}</dd></div>
               <div><dt>Disponible actual del período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
             </dl>
