@@ -9,6 +9,7 @@ export type BudgetSpendingCategory = {
   id: string
   name: string
   budget: number | null
+  spendable: number | null
   spent: number
   available: number | null
   alertThreshold?: number | null
@@ -33,7 +34,7 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
   const total = categories.reduce((sum, category) => sum + category.spent, 0)
   const slices = categories.filter((category) => category.spent > 0)
   const color = (id: string) => palette[Math.max(0, categories.findIndex((category) => category.id === id)) % palette.length]
-  const spentPercent = selected && selected.budget !== null && selected.budget > 0 ? selected.spent / selected.budget * 100 : null
+  const spentPercent = selected && selected.spendable !== null && selected.spendable > 0 ? selected.spent / selected.spendable * 100 : null
   const alertThreshold = selected?.alertThreshold ?? 80
   const destinationAnchor = (destination: BudgetSpendingCategory['destinations'][number]) => currency === 'COP'
     ? destination.isPocket ? `destino-${destination.id}` : `cuenta-${destination.accountId}`
@@ -52,10 +53,10 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
 
   return <article className="budget-spending">
     <div className="budget-spending__heading"><div><h3 className="text-base font-semibold text-ledger-text">Del presupuesto al gasto</h3><p className="mt-1 text-sm text-ledger-muted">Compara tus categorías y elige una para conocer sus destinos y el disponible.</p></div><span className="budget-spending__unit">{currency} · Período seleccionado</span></div>
-    {currencies.length > 1 && <div className="budget-spending__currencies" role="group" aria-label="Moneda del presupuesto">{currencies.map((group) => <button type="button" key={group.currency} aria-pressed={currency === group.currency} onClick={() => { setChosenCurrency(group.currency); setSelectedId(null) }}><strong><i aria-hidden="true" style={{ backgroundColor: group.currency === 'COP' ? '#4c6636' : group.currency === 'USD' ? '#8a5738' : group.currency === 'USDC' ? '#637b88' : '#a47838' }} />{group.currency}</strong><span>Presupuesto {formatMoney(group.categories.reduce((sum, item) => sum + (item.budget ?? 0), 0), group.currency)}</span><span>Gasto {formatMoney(group.categories.reduce((sum, item) => sum + item.spent, 0), group.currency)}</span></button>)}</div>}
+    {currencies.length > 1 && <div className="budget-spending__currencies" role="group" aria-label="Moneda del presupuesto">{currencies.map((group) => <button type="button" key={group.currency} aria-pressed={currency === group.currency} onClick={() => { setChosenCurrency(group.currency); setSelectedId(null) }}><strong><i aria-hidden="true" style={{ backgroundColor: group.currency === 'COP' ? '#4c6636' : group.currency === 'USD' ? '#8a5738' : group.currency === 'USDC' ? '#637b88' : '#a47838' }} />{group.currency}</strong><span>Fondos para gastar {formatMoney(group.categories.reduce((sum, item) => sum + (item.spendable ?? 0), 0), group.currency)}</span><span>Gasto {formatMoney(group.categories.reduce((sum, item) => sum + item.spent, 0), group.currency)}</span></button>)}</div>}
     <p className="budget-spending__currency-note">Cada moneda conserva su unidad original. Las barras y porcentajes comparan categorías solo dentro de {currency}.</p>
     {!selected ? <div className="py-8 text-sm text-ledger-muted"><p>Aún no hay presupuestos ni gastos en cuentas o bolsillos en {currency} para este período.</p><Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-ledger-green underline underline-offset-4" href="/transacciones/nueva">Registrar movimiento</Link></div> : <>
-      <div className="budget-spending__legend"><span><i />Presupuesto del período</span><span><i />Gasto confirmado</span></div>
+      <div className="budget-spending__legend"><span><i />Fondos para gastar</span><span><i />Gasto confirmado</span></div>
       <div style={{ height: Math.max(180, categories.length * 56), width: '100%' }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={categories} layout="vertical" margin={{ top: 8, right: 20, bottom: 8, left: 0 }}>
@@ -63,14 +64,20 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             <XAxis type="number" tickFormatter={compact} tick={{ fontSize: 11 }} />
             <YAxis type="category" dataKey="name" width={105} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
             <Tooltip formatter={(value, name) => [money(Number(value)), name]} contentStyle={{ background: '#fffdf7', color: '#263a2c', borderRadius: 10, fontSize: 12 }} wrapperStyle={{ zIndex: 5 }} />
-            <Bar dataKey="budget" name="Presupuesto" fill="#a47838" radius={[0, 3, 3, 0]} maxBarSize={12} isAnimationActive={false} />
+            <Bar dataKey="spendable" name="Fondos para gastar" fill="#a47838" radius={[0, 3, 3, 0]} maxBarSize={12} isAnimationActive={false} />
             <Bar dataKey="spent" name="Gasto confirmado" fill="#4c6636" radius={[0, 3, 3, 0]} maxBarSize={12} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <div className="budget-spending__explorer">
         <div>
-          {total > 0 ? <div className="budget-spending__pie" aria-label={`Distribución del gasto en ${currency}; selecciona una categoría en el listado para consultar sus datos`}>
+          {slices.length === 1 ? <div className="budget-spending__single" role="img" aria-label={`${slices[0].name}: ${money(slices[0].spent)} gastados y ${slices[0].available === null ? 'sin disponible calculado' : `${money(slices[0].available)} disponibles`}`}>
+            <p className="text-sm text-ledger-muted">Una categoría con gastos · {currency}</p>
+            <strong className="mt-2 block break-words font-serif text-2xl tabular-nums text-ledger-text">{money(slices[0].spent)}</strong>
+            <p className="mt-1 text-sm text-ledger-muted">Gastado en {slices[0].name}</p>
+            <div className="mt-4 h-3 overflow-hidden rounded-full bg-ledger-line"><span className="block h-full rounded-full bg-ledger-green" style={{ width: `${slices[0].spendable && slices[0].spendable > 0 ? Math.min(100, slices[0].spent / slices[0].spendable * 100) : 0}%` }} /></div>
+            <p className="mt-2 text-sm text-ledger-muted">{slices[0].spendable !== null ? `De ${money(slices[0].spendable)} disponibles para gastar antes de estos gastos` : 'Sin fondos calculados para comparar'}</p>
+          </div> : total > 0 ? <div className="budget-spending__pie" aria-label={`Distribución del gasto en ${currency}; selecciona una categoría en el listado para consultar sus datos`}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart accessibilityLayer={false}>
                 <Pie data={slices} dataKey="spent" nameKey="name" innerRadius="58%" outerRadius="86%" paddingAngle={2} isAnimationActive={false} onClick={(_, index) => setSelectedId(slices[index].id)}>
@@ -80,23 +87,24 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             </ResponsiveContainer>
             <div className="budget-spending__pie-total"><span>Gasto total · {currency}</span><strong>{money(total)}</strong></div>
           </div> : <p className="py-6 text-sm text-ledger-muted">Hay presupuesto, pero aún no hay gastos confirmados para distribuir en {currency}.</p>}
-          <p className="text-sm text-ledger-muted">Selecciona una categoría</p>
+          <p className="text-sm text-ledger-muted">{categories.length === 1 ? 'Detalle de la categoría' : 'Selecciona una categoría'}</p>
           <a href={`#${detailId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-ledger-green underline underline-offset-4">Ver detalle de {selected.name}</a>
           <ul className="budget-spending__choices">
-            {categories.map((category) => <li key={category.id}><button type="button" aria-pressed={selected.id === category.id} aria-controls={detailId} onClick={() => setSelectedId(category.id)}><span><i style={{ background: color(category.id) }} />{category.name}</span><span>{money(category.spent)} · {total > 0 ? (category.spent / total * 100).toFixed(1) : '0'}%</span></button></li>)}
+            {categories.map((category) => <li key={category.id}><button type="button" aria-pressed={selected.id === category.id} aria-controls={detailId} onClick={() => setSelectedId(category.id)}><span><i style={{ background: color(category.id) }} />{category.name}</span><span>{money(category.spent)}{slices.length > 1 ? ` · ${total > 0 ? (category.spent / total * 100).toFixed(1) : '0'}%` : ''}</span></button></li>)}
           </ul>
         </div>
         <section id={detailId} className="budget-spending__detail" aria-label={`Detalle de la categoría seleccionada en ${currency}`}>
           <div aria-live="polite" aria-atomic="true">
             <h4>{selected.name}</h4>
-            <p className="mt-1 text-sm text-ledger-muted">{total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en {currency}</p>
+            <p className="mt-1 text-sm text-ledger-muted">{slices.length > 1 ? `${total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en ${currency}` : spentPercent !== null ? `${spentPercent.toFixed(1)}% de los fondos para gastar` : `Movimientos en ${currency}`}</p>
             <dl className="budget-spending__metrics">
               <div><dt>Presupuesto del período</dt><dd>{selected.budget === null ? 'Sin presupuesto' : money(selected.budget)}</dd></div>
+              <div><dt>Fondos para gastar, con transferencias y ajustes</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
               <div><dt>Gasto confirmado</dt><dd>{money(selected.spent)}</dd></div>
               <div><dt>Disponible actual del período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
             </dl>
             {selected.available !== null && selected.available < 0 && <p className="budget-spending__warning">Disponible negativo: {money(Math.abs(selected.available))} por cubrir.</p>}
-            {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% del presupuesto; queda {money(selected.available)} disponible.</p>}
+            {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% de los fondos para gastar; queda {money(selected.available)} disponible.</p>}
           </div>
           <Link className="budget-spending__budget-link" href={`/presupuestos/categorias?month=${period}#categoria-${selected.id}-${currency.toLowerCase()}`} aria-label={`Abrir el presupuesto de ${selected.name} en ${currency} para ${period}`}>
             Abrir presupuesto de esta categoría <span aria-hidden="true">→</span>

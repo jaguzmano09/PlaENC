@@ -10,7 +10,7 @@ import { getDashboardAccountAmounts } from '@/lib/finance/dashboard-account'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { groupCurrencyBudgetsByCategory } from '@/lib/data/dashboard-currency-budgets'
 import Link from 'next/link'
-import ChartCard from '@/components/ui/chart-card'
+import DailyMovementChart from '@/components/dashboard/daily-movement-chart'
 import AccountLedger from '@/components/dashboard/account-ledger'
 import BudgetSpendingChart, { type BudgetSpendingCurrency } from '@/components/dashboard/budget-spending-chart'
 import { FirstUseGuide } from '@/components/dashboard/FirstUseGuide'
@@ -119,24 +119,13 @@ export default async function DashboardHomePage({
   const categoryBudgetById = new Map((categoryBudgets ?? []).map((budget) => [budget.category_id, budget]))
 
   const daysInSelectedPeriod = new Date(Number(selectedPeriod.slice(0, 4)), Number(selectedPeriod.slice(5, 7)), 0).getDate()
-  const dailyTotals = new Map(Array.from(summary.expenseCharts.daily, ([date, value]) => [date.slice(8, 10), value]))
-  const dailyAverage = Array.from(dailyTotals.values()).reduce((sum, value) => sum + value, 0) / daysInSelectedPeriod
-  const dailyExpenses = Array.from({ length: daysInSelectedPeriod }, (_, index) => {
-    const name = String(index + 1).padStart(2, '0')
-    return { name, value: dailyTotals.get(name) ?? 0, average: dailyAverage }
-  })
-  const dailyExpenseSeries = Array.from(currencySummaries.entries()).map(([currency, currencySummary]) => {
-    const totals = currencySummary.dailyExpensesByCurrency.get(currency) ?? new Map<string, number>()
-    const average = Array.from(totals.values()).reduce((sum, value) => sum + value, 0) / daysInSelectedPeriod
-    return {
-      currency,
-      color: currency === 'COP' ? '#4c6636' : ({ USD: '#8a5738', USDC: '#637b88' } as Record<string, string>)[currency] ?? '#a47838',
-      data: Array.from({ length: daysInSelectedPeriod }, (_, index) => {
-        const name = String(index + 1).padStart(2, '0')
-        return { name, value: totals.get(`${selectedPeriod}-${name}`) ?? 0, average }
-      }),
-    }
-  }).filter((series) => series.data.some((day) => day.value > 0) || series.currency === 'COP')
+  const dailyMovementSeries = Array.from(currencySummaries.entries()).map(([currency, currencySummary]) => {
+    const totals = currencySummary.dailyFlowsByCurrency.get(currency) ?? new Map()
+    return { currency, data: Array.from({ length: daysInSelectedPeriod }, (_, index) => {
+      const name = String(index + 1).padStart(2, '0')
+      return { name, ...(totals.get(`${selectedPeriod}-${name}`) ?? { expense: 0, income: 0, transferIn: 0, transferOut: 0 }) }
+    }) }
+  }).filter((series) => series.currency === 'COP' || series.data.some((day) => day.expense || day.income || day.transferIn || day.transferOut))
   const accountsWithMovement = (accounts ?? []).filter((account) => {
     const accountSummary = summary.accountById.get(account.id)
     return accountSummary
@@ -190,7 +179,7 @@ export default async function DashboardHomePage({
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)
     .map(([category_id, values]) => ({ category_id, ...values, alert_threshold_percent: categoryBudgetById.get(category_id)?.alert_threshold_percent ?? null }))
   const categoryHighlights = categoryBudgetsWithActivity.map((budget) => {
-    const total = budget.budget
+    const total = budget.spent + budget.available
     const spent = budget.spent
     return {
       name: categoryNameById.get(budget.category_id) ?? 'Categoría',
@@ -201,7 +190,7 @@ export default async function DashboardHomePage({
     }
   })
   const categoryHighlight = categoryHighlights
-    .filter((category) => category.total > 0 && (category.remaining < 0 || category.percent >= 80))
+    .filter((category) => category.remaining < 0 || (category.total > 0 && category.percent >= 80))
     .sort((a, b) => {
       const aPriority = a.remaining < 0 ? 0 : a.percent >= 80 ? 1 : 2
       const bPriority = b.remaining < 0 ? 0 : b.percent >= 80 ? 1 : 2
@@ -313,6 +302,7 @@ export default async function DashboardHomePage({
       id: budget.category_id,
       name: categoryNameById.get(budget.category_id) ?? 'Categoría',
       budget: dashboardDestinations.some((destination) => destination.categoryId === budget.category_id && destination.hasBudget) ? budget.budget : null,
+      spendable: budget.spent + budget.available,
       spent: budget.spent,
       available: budget.available,
       alertThreshold: budget.alert_threshold_percent,
@@ -320,7 +310,7 @@ export default async function DashboardHomePage({
       destinations: dashboardDestinations.filter((destination) => destination.categoryId === budget.category_id).map(chartDestination),
     })).sort((a, b) => b.spent - a.spent || (b.budget ?? 0) - (a.budget ?? 0)),
     ...(unassignedDestinations.length ? [{
-      id: 'unassigned', name: 'Sin categoría asignada', budget: null, available: null, alertThreshold: null, adjustments: undefined,
+      id: 'unassigned', name: 'Sin categoría asignada', budget: null, spendable: null, available: null, alertThreshold: null, adjustments: undefined,
       spent: unassignedDestinations.reduce((sum, destination) => sum + destination.spent, 0),
       destinations: unassignedDestinations.map(chartDestination),
     }] : []),
@@ -333,6 +323,7 @@ export default async function DashboardHomePage({
         id: category.id,
         name: category.name,
         budget: category.budget,
+        spendable: category.spent + category.available,
         spent: category.spent,
         available: category.available,
         adjustments: category.adjustments,
@@ -479,17 +470,17 @@ export default async function DashboardHomePage({
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
           <div>
-            <h2 id="attention-title">Lo que requiere atención</h2>
+            <h2 id="attention-title">Alertas del período</h2>
 
           </div>
-          <Link href="/revision" className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ir a revisión</Link>
+          {(categoryHighlight || accountHighlight) && <Link href={`/presupuestos/categorias?month=${selectedPeriod}`} className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ver presupuestos</Link>}
         </div>
         <div className="origin-dashboard__attention-list">
           {categoryHighlight && (
             <p className={categoryHighlight.remaining < 0 ? 'is-negative' : 'is-warning'}>
               <strong>{categoryHighlight.name}</strong>{' '}
               {categoryHighlight.remaining < 0
-                ? 'superó el presupuesto por ' + formatCOP(Math.abs(categoryHighlight.remaining)) + '.'
+                ? 'tiene un disponible negativo de ' + formatCOP(Math.abs(categoryHighlight.remaining)) + '.'
                 : 'lleva ' + categoryHighlight.percent.toFixed(0) + '% consumido; disponible ' + formatCOP(categoryHighlight.remaining) + '.'}
             </p>
           )}
@@ -501,17 +492,15 @@ export default async function DashboardHomePage({
                 : 'conserva ' + (accountHighlight.percent ?? 0).toFixed(0) + '% del valor calculado antes de gastos (' + formatCOP(accountHighlight.balance) + ').'}
             </p>
           )}
-          {pendingCount > 0 && (
-            <p className="is-pending">
-              <strong>{pendingCount} {pendingCount === 1 ? 'movimiento pendiente' : 'movimientos pendientes'}</strong>
-              <span> · El conteo incluye todos los períodos.</span>
-            </p>
-          )}
-          {!categoryHighlight && !accountHighlight && pendingCount === 0 && (
-            <p className="is-clear">No hay alertas presupuestales ni movimientos pendientes por revisar.</p>
+          {!categoryHighlight && !accountHighlight && (
+            <p className="is-clear">Sin alertas de fondos o cuentas para este período.</p>
           )}
         </div>
       </section>
+      {pendingCount > 0 && <section aria-labelledby="review-title" className="origin-dashboard__attention">
+        <div className="origin-dashboard__section-heading"><h2 id="review-title">Movimientos por revisar</h2><Link href="/revision" className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ir a revisión</Link></div>
+        <p className="text-sm text-ledger-muted"><strong>{pendingCount} {pendingCount === 1 ? 'movimiento pendiente' : 'movimientos pendientes'}</strong> · El conteo incluye todos los períodos.</p>
+      </section>}
 
       <details open aria-labelledby="expense-charts-title" className="origin-dashboard__charts dashboard-section">
         <summary className="origin-dashboard__section-heading">
@@ -523,7 +512,7 @@ export default async function DashboardHomePage({
         <span className="context-chevron" aria-hidden="true" /></summary>
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
-          <ChartCard title="Ritmo diario" description="Gastos confirmados por moneda. Cada moneda conserva sus propios importes y escala; los pilares comparten los días, no una unidad monetaria." data={dailyExpenseSeries.some((series) => series.data.some((day) => day.value > 0)) ? dailyExpenses : []} currencySeries={dailyExpenseSeries} />
+          <DailyMovementChart series={dailyMovementSeries} />
           <BudgetSpendingChart currencies={budgetChartCurrencies} period={selectedPeriod} />
         </div>
       </div></details>

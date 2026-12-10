@@ -3,7 +3,7 @@ import { calculateDailyYield } from '../yield-calculation.ts'
 import { todayInBogota } from '../date-utils.ts'
 import { applyTransferDelta } from '../finance/transfer.ts'
 import { calculateAvailableBalance } from '../finance/available.ts'
-import { summarizeDashboardExpenses, summarizeDailyExpensesByCurrency } from './dashboard-charts.ts'
+import { summarizeDashboardExpenses, summarizeDailyExpensesByCurrency, summarizeDailyFlowsByCurrency } from './dashboard-charts.ts'
 
 type DashboardClient = Awaited<ReturnType<typeof createClient>>
 
@@ -128,6 +128,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
   const yieldByAccount = new Map<string, number>()
   const accountIdByWalletId = new Map((wallets ?? []).map((wallet) => [wallet.id, wallet.account_id]))
   const currencyByAccountId = new Map((accounts ?? []).map((account) => [account.id, account.currency_code]))
+  const dailyFlowsByCurrency = summarizeDailyFlowsByCurrency(transactions, currencyByAccountId)
   const dailyExpensesByCurrency = summarizeDailyExpensesByCurrency(
     transactions.map((transaction) => {
       const sourceCurrency = currencyByAccountId.get(transaction.account_id)
@@ -336,7 +337,7 @@ export async function getMonthSummary(supabase: DashboardClient, monthStart: str
   const netTransfers = Array.from(accountById.values()).reduce((net, account) => net + account.transferIn - account.transferOut, 0)
   const balance = totals.ingreso + totals.ahorro + rolloverTotal + totalYield - totals.gasto - totals.inversion + netTransfers
   const expenseCharts = summarizeDashboardExpenses(transactions, new Set((accounts ?? []).filter((account) => account.currency_code === currencyCode).map((account) => account.id)))
-  return { totals, rolloverTotal, totalYield, yieldByWallet, yieldByAccount, balance, balanceByWallet, walletIdsWithMovement, gastoByCategory, gastoNormalByCategory, ahorroIngresoByCategory, ahorroRetiroByCategory, gastoByWallet, savingsByWallet, transferByWallet, accountById, expenseCharts, dailyExpensesByCurrency, walletBudgets: budgetsByCurrency }
+  return { totals, rolloverTotal, totalYield, yieldByWallet, yieldByAccount, balance, balanceByWallet, walletIdsWithMovement, gastoByCategory, gastoNormalByCategory, ahorroIngresoByCategory, ahorroRetiroByCategory, gastoByWallet, savingsByWallet, transferByWallet, accountById, expenseCharts, dailyExpensesByCurrency, dailyFlowsByCurrency, walletBudgets: budgetsByCurrency }
 }
 
 export async function getPendingReviewCount(supabase: DashboardClient) {
