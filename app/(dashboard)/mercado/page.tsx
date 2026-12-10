@@ -55,14 +55,16 @@ export default async function MercadoPage({
 }) {
   const params = await searchParams
   const supabase = await createClient()
-  const [{ data: storesData }, { data: listsData }, { data: historyData }, { data: itemNames }] = await Promise.all([
+  const [{ data: storesData }, { data: listsData }, { data: historyData }, { data: itemNames }, { data: purchasedLines, error: purchasedLinesError }] = await Promise.all([
     supabase.from('stores').select('id, name').order('name'),
     supabase.from('shopping_lists')
       .select('id, name, store_id, status, completed_at, created_at, shopping_list_items(*)')
       .order('created_at', { ascending: false }),
     supabase.from('price_history').select('id, name, name_key, store_id, unit, unit_price, observed_on').order('observed_on', { ascending: false }).limit(200),
     supabase.from('shopping_list_items').select('name, name_key, shopping_lists!inner(status, completed_at)').eq('shopping_lists.status', 'completada').order('name'),
+    supabase.from('shopping_purchase_draft_lines').select('item_id, shopping_purchase_drafts!inner(status)').eq('shopping_purchase_drafts.status', 'confirmado'),
   ])
+  if (purchasedLinesError) throw purchasedLinesError
   const stores = (storesData ?? []) as Store[]
   const lists = (listsData ?? []) as unknown as List[]
   const history = (historyData ?? []) as PriceMemory[]
@@ -102,6 +104,7 @@ export default async function MercadoPage({
         itemSuggestions={itemSuggestions}
         itemSuccess={params.success ? displayMessage(params.success) : undefined}
         itemSuccessListId={params.success_list_id}
+        purchasedItemIds={(purchasedLines ?? []).map((line) => line.item_id)}
       />
 
       <PriceMemory entries={history} stores={stores} activeLists={lists.filter((list) => list.status === 'activa').map((list) => ({ id: list.id, name: list.name }))} />

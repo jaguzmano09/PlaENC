@@ -313,7 +313,10 @@ export async function createShoppingPurchaseDraft(formData: FormData) {
     p_list_ids: Array.from(new Set(requestedListIds)),
   })
   if (error || !draftId) {
-    redirect(`${SHOPPING_PATH}?error=${encodeURIComponent('No pudimos preparar la compra. Revisa que los artículos sigan marcados, tengan precio real y no formen parte de un gasto registrado.')}`)
+    const message = error?.message.includes('No hay artículos nuevos marcados con precio real')
+      ? 'No hay artículos nuevos con precio real. Duplica la lista si quieres repetir una compra ya registrada.'
+      : 'No pudimos preparar la compra. Revisa que los artículos sigan marcados, tengan precio real y no formen parte de un gasto registrado.'
+    redirect(`${SHOPPING_PATH}?error=${encodeURIComponent(message)}`)
   }
   redirect(`/transacciones/nueva?purchase_draft_id=${draftId}`)
 }

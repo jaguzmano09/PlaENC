@@ -98,7 +98,12 @@ export async function createManualTransaction(formData: FormData) {
       p_is_necessary: is_necessary as boolean,
       p_submission_id: submission_id as string,
     })
-    if (error) redirect('/transacciones/nueva?purchase_draft_id=' + purchaseDraftId + '&error=' + encodeURIComponent('No pudimos registrar la compra. Revisa los datos e inténtalo de nuevo.'))
+    if (error) {
+      if (error.message.includes('Uno o más artículos cambiaron')) {
+        redirect('/mercado?error=' + encodeURIComponent('La lista cambió desde que preparaste la compra. Selecciona de nuevo las listas y prepara una compra actualizada.'))
+      }
+      redirect('/transacciones/nueva?purchase_draft_id=' + purchaseDraftId + '&error=' + encodeURIComponent('No pudimos registrar la compra. Verifica la cuenta, su categoría y el disponible antes de intentarlo de nuevo.'))
+    }
     revalidatePath('/transacciones')
     revalidatePath('/')
     revalidatePath('/mercado')

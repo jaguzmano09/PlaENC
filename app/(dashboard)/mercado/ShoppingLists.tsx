@@ -47,13 +47,16 @@ export function ShoppingLists({
   itemSuggestions,
   itemSuccess,
   itemSuccessListId,
+  purchasedItemIds,
 }: {
   lists: List[]
   stores: Store[]
   itemSuggestions: string[]
   itemSuccess?: string
   itemSuccessListId?: string
+  purchasedItemIds: string[]
 }) {
+  const purchasedItems = new Set(purchasedItemIds)
   const [open, setOpen] = useState<string | null>(() =>
     lists.find((list) => list.id === itemSuccessListId)?.id
       ?? lists.find((list) => list.status === 'activa')?.id
@@ -165,7 +168,11 @@ export function ShoppingLists({
       </div>
       {selectedForPurchase.size > 0 && (() => {
         const selectedHasUnsavedChanges = lists.some((list) => selectedForPurchase.has(list.id) && list.shopping_list_items.some((item) => dirtyItems[item.id]))
-        return <form action={createShoppingPurchaseDraft} className="surface-card mt-4 p-4"><p className="text-sm text-ledger-muted">Se incluirán solo artículos marcados que tengan precio real. Las listas no se completarán automáticamente.</p>{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<PendingSubmitButton pendingLabel="Preparando compra..." disabled={selectedHasUnsavedChanges || pendingToggleIds.size > 0} className="btn btn-primary mt-3 w-full sm:w-auto">Preparar compra consolidada</PendingSubmitButton></form>
+        const selectedItems = lists.filter((list) => selectedForPurchase.has(list.id)).flatMap((list) => list.shopping_list_items)
+        const eligible = selectedItems.filter((item) => isItemChecked(item) && item.actual_unit_price !== null && !purchasedItems.has(item.id))
+        const eligibleTotal = eligible.reduce((sum, item) => sum + item.quantity * (item.actual_unit_price ?? 0), 0)
+        const alreadyPurchased = selectedItems.filter((item) => isItemChecked(item) && purchasedItems.has(item.id)).length
+        return <form action={createShoppingPurchaseDraft} className="surface-card mt-4 p-4"><p className="text-sm text-ledger-muted">{eligible.length} {eligible.length === 1 ? 'artículo nuevo listo' : 'artículos nuevos listos'} para compra · {money(eligibleTotal)}. Se incluirán solo los marcados con precio real y que no tengan gasto registrado.</p>{alreadyPurchased > 0 && <p className="mt-2 text-sm text-ledger-muted">{alreadyPurchased} {alreadyPurchased === 1 ? 'artículo ya registrado queda' : 'artículos ya registrados quedan'} fuera de esta compra. Para repetir una compra, usa «Duplicar sin marcar» en la lista.</p>}{(eligible.length === 0 || eligibleTotal <= 0) && <p role="status" className="mt-2 text-sm text-amber-800">Marca artículos nuevos y guarda un precio real mayor que cero antes de preparar la compra.</p>}{selectedHasUnsavedChanges && <p role="status" className="mt-2 text-sm text-amber-800">Guarda los cambios pendientes en los artículos seleccionados antes de preparar la compra.</p>}{Array.from(selectedForPurchase).map((id) => <input key={id} type="hidden" name="list_id" value={id} />)}<PendingSubmitButton pendingLabel="Preparando compra..." disabled={eligibleTotal <= 0 || selectedHasUnsavedChanges || pendingToggleIds.size > 0} className="btn btn-primary mt-3 w-full sm:w-auto">Preparar compra consolidada</PendingSubmitButton></form>
       })()}
       <div className="mt-4 space-y-3">
       {filteredLists.map((list) => {
