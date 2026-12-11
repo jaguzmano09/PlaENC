@@ -255,6 +255,12 @@ a { color: inherit; text-decoration: none; }
 .origin-dashboard__period-ledger > div, .origin-dashboard__currency-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .7rem; border-bottom: 1px solid var(--origin-line); }
 .origin-dashboard__period-ledger dt, .origin-dashboard__currency-row dt, .origin-dashboard__currency-total span { color: var(--origin-muted); font-size: .8rem; }
 .origin-dashboard__currency-categories { display: block; margin-top: .25rem; color: var(--origin-muted); font-size: .72rem; line-height: 1.5; }
+.dashboard-activity-context { margin-top:.8rem; color:rgb(255 255 255 / .85); font-size:.78rem; line-height:1.6; }
+.dashboard-activity-context span { display:block; color:white; font-weight:650; }
+.dashboard-activity-context small { display:block; font-size:.72rem; }
+.dashboard-activity-context a, .origin-dashboard__currency-chart-link { display:inline-block; margin-top:.3rem; text-decoration:underline; text-underline-offset:3px; font-weight:650; }
+.dashboard-activity-context a { display:block; color:white; width:fit-content; }
+.origin-dashboard__currency-chart-link { color:var(--origin-pine); font-size:.75rem; }
 .origin-dashboard__period-ledger dd, .origin-dashboard__currency-row dd { font-size: 1.05rem; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .origin-dashboard__period-note { display: block !important; border: 0 !important; padding-bottom: 0 !important; }
 .origin-dashboard__period-note dt { font-weight: 650; color: var(--origin-roast); }

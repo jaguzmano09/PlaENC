@@ -14,6 +14,7 @@ import DailyMovementChart from '@/components/dashboard/daily-movement-chart'
 import AccountLedger from '@/components/dashboard/account-ledger'
 import BudgetSpendingChart, { type BudgetSpendingCurrency } from '@/components/dashboard/budget-spending-chart'
 import { FirstUseGuide } from '@/components/dashboard/FirstUseGuide'
+import ChartContextLink from '@/components/dashboard/chart-context-link'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -36,7 +37,7 @@ type AccountBudget = { account_id: string; assigned_amount: number; rollover_amo
 export default async function DashboardHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>
+  searchParams: Promise<{ period?: string; chartCurrency?: string }>
 }) {
   const filters = await searchParams
   const supabase = await createClient()
@@ -86,21 +87,8 @@ export default async function DashboardHomePage({
   const foreignCopRates = await getDailyCopReferenceRates(foreignCurrencies, todayInBogota())
   const foreignTotals = foreignCurrencies.map((currency) => {
     const currencyAccounts = foreignAccounts.filter((account) => account.currency_code === currency)
-    const categories = Array.from(new Set(currencyAccounts.flatMap((account) => {
-      if (!account.has_wallets) {
-        const categoryId = monthlyLocationCategories.get(`account:${account.id}`)
-        return [categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría asignada']
-      }
-      return allWallets.filter((wallet) => wallet.account_id === account.id).map((wallet) => {
-        const categoryId = monthlyLocationCategories.get(`wallet:${wallet.id}`)
-        return categoryId ? categoryNameById.get(categoryId) ?? 'Categoría' : 'Sin categoría asignada'
-      })
-    })))
-
     return {
       currency,
-      accountCount: currencyAccounts.length,
-      categories,
       amount: currencyAccounts.reduce(
         (total, account) => total + (foreignSummaries.get(currency)?.accountById.get(account.id)?.balance ?? 0), 0,
       ),
@@ -174,7 +162,7 @@ export default async function DashboardHomePage({
       return { ...category, adjustments: sources.reduce((totals, location) => ({ assigned: totals.assigned + location.assigned, rollover: totals.rollover + location.rollover, savingsNet: totals.savingsNet + location.savingsNet, transfers: totals.transfers + location.transfers, yieldAmount: totals.yieldAmount + location.yieldAmount }), { assigned: 0, rollover: 0, savingsNet: 0, transfers: 0, yieldAmount: 0 }) }
     })
     return { currency, budget: locations.reduce((sum, item) => sum + item.budget, 0), spent: locations.reduce((sum, item) => sum + item.spent, 0), available: locations.reduce((sum, item) => sum + item.available, 0), categories: withAdjustments }
-  }).filter((item) => item.budget !== 0 || item.spent !== 0 || item.available !== 0)
+  })
   const categoryBudgetsWithActivity = Array.from(locationBudgetsByCategory.entries())
     .filter(([, budget]) => budget.budget !== 0 || budget.spent !== 0 || budget.available !== 0)
     .map(([category_id, values]) => ({ category_id, ...values, alert_threshold_percent: categoryBudgetById.get(category_id)?.alert_threshold_percent ?? null }))
@@ -357,6 +345,53 @@ export default async function DashboardHomePage({
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
     rate: foreignCopRates[account.currency_code],
   }})
+  const activityByCurrency = new Map(Array.from(currencySummaries.entries(), ([currency, currencySummary]) => {
+    const currencyAccounts = currency === 'COP' ? allCopAccounts : foreignAccounts.filter((account) => account.currency_code === currency)
+    const activeAccountIds = new Set<string>()
+    const activeCategoryIds = new Set<string>()
+    let activePocketCount = 0
+    const rolloverOnly: string[] = []
+    for (const account of currencyAccounts) {
+      const accountSummary = currencySummary.accountById.get(account.id)
+      if (!account.has_wallets) {
+        const movement = accountSummary && (accountSummary.ingreso !== 0 || accountSummary.gasto !== 0 || accountSummary.ahorro !== 0 || accountSummary.inversion !== 0 || accountSummary.transferIn !== 0 || accountSummary.transferOut !== 0 || accountSummary.transferencia !== 0)
+        const budget = currencySummary.walletBudgets.find((item) => item.account_id === account.id && !item.wallet_id)
+        const assigned = Number(budget?.assigned_amount ?? 0) !== 0
+        const rollover = Number(budget?.rollover_amount ?? 0) !== 0
+        if (movement || assigned || rollover) {
+          if (rollover && !movement && !assigned) rolloverOnly.push(account.name)
+          activeAccountIds.add(account.id)
+          const categoryId = monthlyLocationCategories.get(`account:${account.id}`)
+          if (categoryId) activeCategoryIds.add(categoryId)
+        }
+      } else {
+        for (const wallet of allWallets.filter((item) => item.account_id === account.id)) {
+          const budget = currencySummary.walletBudgets.find((item) => item.wallet_id === wallet.id)
+          const assigned = Number(budget?.assigned_amount ?? 0) !== 0
+          const rollover = Number(budget?.rollover_amount ?? 0) !== 0
+          const movement = currencySummary.walletIdsWithMovement.has(wallet.id)
+          if (assigned || rollover || movement) {
+            if (rollover && !assigned && !movement) rolloverOnly.push(`${account.name} / ${wallet.name}`)
+            activeAccountIds.add(account.id)
+            activePocketCount++
+            const categoryId = monthlyLocationCategories.get(`wallet:${wallet.id}`)
+            if (categoryId) activeCategoryIds.add(categoryId)
+          }
+        }
+      }
+    }
+    return [currency, { categories: activeCategoryIds.size, accounts: activeAccountIds.size, pockets: activePocketCount, rolloverOnly }] as const
+  }))
+  const activityLabel = (currency: string) => {
+    const activity = activityByCurrency.get(currency)
+    if (!activity || (!activity.accounts && !activity.pockets)) return 'Sin movimientos, asignaciones ni sobrante este período.'
+    return `${activity.categories} ${activity.categories === 1 ? 'categoría' : 'categorías'} · ${activity.accounts} ${activity.accounts === 1 ? 'cuenta' : 'cuentas'} · ${activity.pockets} ${activity.pockets === 1 ? 'bolsillo' : 'bolsillos'}`
+  }
+  const rolloverActivityLabel = (currency: string) => {
+    const locations = activityByCurrency.get(currency)?.rolloverOnly ?? []
+    return locations.length ? `Solo por sobrante o déficit anterior: ${locations.join(', ')}.` : null
+  }
+  const chartCurrency = budgetChartCurrencies.some((group) => group.currency === filters.chartCurrency) ? filters.chartCurrency! : 'COP'
   const categoryDestinations = dashboardDestinations.filter((destination) => destination.categoryId === categoryHighlight?.id)
   const accountHighlight = flaggedAccounts.find((account) => {
     const destinations = dashboardDestinations.filter((destination) => destination.accountId === account.id)
@@ -404,6 +439,7 @@ export default async function DashboardHomePage({
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
             <p className="mt-2 text-sm text-white/85">COP · {formatYearMonth(selectedPeriod)}</p>
             <p className="mt-2 text-sm leading-6 text-white/85">En cuentas y bolsillos con categoría asignada.</p>
+            <p className="dashboard-activity-context"><span>Actividad del período</span> {activityLabel('COP')} {rolloverActivityLabel('COP') && <small>{rolloverActivityLabel('COP')}</small>}<ChartContextLink currency="COP" period={selectedPeriod} /></p>
           </div>
           <div className="dashboard-balance-equation" aria-label="Composición del disponible">
             <span>Presupuesto<strong>{formatCOP(categoryBudgetStats.total)}</strong></span>
@@ -428,8 +464,10 @@ export default async function DashboardHomePage({
                   <dt>
                     <span className="font-semibold text-ledger-text">{formatMoney(item.amount, item.currency)}</span>
                     <span className="origin-dashboard__currency-categories">
-                      {item.accountCount} {item.accountCount === 1 ? 'cuenta' : 'cuentas'} · {item.categories.length === 1 ? 'Categoría: ' : 'Categorías: '}{item.categories.join(' · ')}
+                      Actividad del período: {activityLabel(item.currency)}
                     </span>
+                    {rolloverActivityLabel(item.currency) && <span className="origin-dashboard__currency-categories">{rolloverActivityLabel(item.currency)}</span>}
+                    <ChartContextLink className="origin-dashboard__currency-chart-link" currency={item.currency} period={selectedPeriod} />
                     {item.rate && <span className="block text-xs text-ledger-muted">1 {item.currency} = {formatCOP(item.rate.rateToCop)} · {item.rate.rateDate}</span>}
                     {!item.rate && <span className="block text-xs text-amber-800">Sin tasa de referencia disponible</span>}
                   </dt>
@@ -478,7 +516,7 @@ export default async function DashboardHomePage({
         </div>
       </section>
 
-      <details open aria-labelledby="expense-charts-title" className="origin-dashboard__charts dashboard-section">
+      <details key={chartCurrency} open aria-labelledby="expense-charts-title" className="origin-dashboard__charts dashboard-section">
         <summary className="origin-dashboard__section-heading">
           <div>
             <h2 id="expense-charts-title">Así se movió tu mes</h2>
@@ -489,7 +527,7 @@ export default async function DashboardHomePage({
         <div className="dashboard-section__body">
         <div className="origin-dashboard__chart-grid">
           <DailyMovementChart series={dailyMovementSeries} />
-          <BudgetSpendingChart currencies={budgetChartCurrencies} period={selectedPeriod} />
+          <BudgetSpendingChart key={chartCurrency} currencies={budgetChartCurrencies} period={selectedPeriod} initialCurrency={chartCurrency} />
         </div>
       </div></details>
 

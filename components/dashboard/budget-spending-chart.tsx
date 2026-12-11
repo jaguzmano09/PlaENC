@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { formatMoney } from '@/lib/finance/currency'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -22,9 +22,20 @@ export type BudgetSpendingCurrency = { currency: string; categories: BudgetSpend
 const palette = ['#4c6636', '#8a5738', '#6f8461', '#a47838', '#637b88', '#9b6d6d', '#78816b', '#6e5c76']
 const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
-export default function BudgetSpendingChart({ currencies, period }: { currencies: BudgetSpendingCurrency[]; period: string }) {
-  const [chosenCurrency, setChosenCurrency] = useState('COP')
+export default function BudgetSpendingChart({ currencies, period, initialCurrency = 'COP' }: { currencies: BudgetSpendingCurrency[]; period: string; initialCurrency?: string }) {
+  const [chosenCurrency, setChosenCurrency] = useState(initialCurrency)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  useEffect(() => {
+    const selectCurrency = (event: Event) => {
+      const currency = (event as CustomEvent<unknown>).detail
+      if (typeof currency === 'string' && currencies.some((group) => group.currency === currency)) {
+        setChosenCurrency(currency)
+        setSelectedId(null)
+      }
+    }
+    window.addEventListener('dashboard:select-chart-currency', selectCurrency)
+    return () => window.removeEventListener('dashboard:select-chart-currency', selectCurrency)
+  }, [currencies])
   const detailId = useId()
   const active = currencies.find((group) => group.currency === chosenCurrency) ?? currencies[0]
   const categories = active?.categories ?? []
@@ -53,7 +64,7 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
     requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }))
   }
 
-  return <article className="budget-spending">
+  return <article id="budget-spending-chart" className="budget-spending">
     <div className="budget-spending__heading"><div><h3 className="text-base font-semibold text-ledger-text">Del presupuesto al gasto</h3><p className="mt-1 text-sm text-ledger-muted">Compara tus categorías y elige una para conocer sus destinos y el disponible.</p></div><span className="budget-spending__unit">{currency} · Período seleccionado</span></div>
     {currencies.length > 1 && <div className="budget-spending__currencies" role="group" aria-label="Moneda del presupuesto">{currencies.map((group) => <button type="button" key={group.currency} aria-pressed={currency === group.currency} onClick={() => { setChosenCurrency(group.currency); setSelectedId(null) }}><strong><i aria-hidden="true" style={{ backgroundColor: group.currency === 'COP' ? '#4c6636' : group.currency === 'USD' ? '#8a5738' : group.currency === 'USDC' ? '#637b88' : '#a47838' }} />{group.currency}</strong><span>Recursos del período {formatMoney(group.categories.reduce((sum, item) => sum + (item.spendable ?? 0), 0), group.currency)}</span><span>Gasto {formatMoney(group.categories.reduce((sum, item) => sum + item.spent, 0), group.currency)}</span></button>)}</div>}
     <p className="budget-spending__currency-note">Cada moneda conserva su unidad original. Los recursos incluyen lo asignado, el sobrante anterior y ajustes como transferencias y rendimiento. Las comparaciones usan solo {currency}.</p>
