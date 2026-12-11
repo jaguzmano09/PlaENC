@@ -13,6 +13,7 @@
     "test:ocr:images": "node --experimental-strip-types scripts/evaluate-ocr.mjs",
     "test:ocr:cord": "node --experimental-strip-types scripts/evaluate-ocr-cord.mjs",
     "test:ocr:compare": "node --experimental-strip-types scripts/compare-ocr-engines.mjs",
+    "test:ocr:qwen": "node --experimental-strip-types scripts/benchmark-qwen-ocr.mjs",
     "verify:foundation": "node scripts/verify-foundation.cjs"
   },
   "dependencies": {
