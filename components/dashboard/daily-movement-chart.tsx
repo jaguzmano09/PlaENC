@@ -10,9 +10,9 @@ export type DailyMovementSeries = { currency: string; data: Day[] }
 const emptyDays: Day[] = []
 
 const measures = [
-  { key: 'expense', label: 'Gastos', color: '#4c6636' },
   { key: 'income', label: 'Ingresos', color: '#a47838' },
   { key: 'transferIn', label: 'Transferencias recibidas', color: '#637b88' },
+  { key: 'expense', label: 'Gastos', color: '#4c6636' },
   { key: 'transferOut', label: 'Transferencias enviadas', color: '#9b6d6d' },
 ] as const
 
@@ -48,7 +48,7 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
         <label className="text-xs text-ledger-muted">Movimiento<select className="input mt-1 block min-h-11" value={selectedMeasure} onChange={(event) => { setSelectedMeasure(event.target.value as typeof selectedMeasure); setSelectedDay(null) }}><option value="all">Todos los movimientos</option>{measures.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <label className="text-xs text-ledger-muted">Consultar día<select className="input mt-1 block min-h-11" value={chosen?.name ?? ''} onChange={(event) => setSelectedDay(event.target.value)}>{days.map((day) => <option key={day.name} value={day.name}>Día {day.name}</option>)}</select></label>
       </div>
-      {selectedMeasure === 'all' ? <div className="daily-movement__all" aria-live="polite"><p>Día {chosen?.name} · movimientos confirmados en {currency}</p><dl>{measures.map((item) => <div key={item.key}><dt><i style={{ backgroundColor: item.color }} />{item.label}</dt><dd>{money(chosen?.[item.key] ?? 0)}</dd></div>)}</dl></div> : <>
+      {selectedMeasure === 'all' ? <div className="daily-movement__all" aria-live="polite"><p>Día {chosen?.name} · movimientos confirmados en {currency}</p><div className="daily-movement__groups"><section><h4>Entradas <strong>{money((chosen?.income ?? 0) + (chosen?.transferIn ?? 0))}</strong></h4><dl>{measures.slice(0, 2).map((item) => <div key={item.key}><dt><i style={{ backgroundColor: item.color }} />{item.label}</dt><dd>{money(chosen?.[item.key] ?? 0)}</dd></div>)}</dl></section><section><h4>Salidas <strong>{money((chosen?.expense ?? 0) + (chosen?.transferOut ?? 0))}</strong></h4><dl>{measures.slice(2).map((item) => <div key={item.key}><dt><i style={{ backgroundColor: item.color }} />{item.label}</dt><dd>{money(chosen?.[item.key] ?? 0)}</dd></div>)}</dl></section></div><p className="daily-movement__note">Las transferencias aparecen como entrada o salida de cada cuenta; no representan ingresos ni gastos de consumo.</p></div> : <>
         <div className="daily-movement__selected" aria-live="polite"><span>Día {chosen?.name} · {measure.label}</span><strong>{money(chosen?.[measure.key] ?? 0)}</strong><small>{currency} · valores confirmados</small></div>
         <details className="daily-movement__other-values"><summary>Ver otros movimientos de este día</summary><dl>{measures.filter((item) => item.key !== measure.key).map((item) => <div key={item.key}><dt>{item.label}</dt><dd>{money(chosen?.[item.key] ?? 0)}</dd></div>)}</dl></details>
       </>}
@@ -60,7 +60,7 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
           <YAxis width={52} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={compact} />
           <Tooltip formatter={(value, name) => [money(Number(value)), String(name)]} labelFormatter={(label) => `Día ${String(label)}`} contentStyle={{ borderColor: '#d8d0c2', borderRadius: 10, fontSize: 12 }} />
           {chosen && <ReferenceLine x={chosen.name} stroke="var(--origin-roast)" strokeDasharray="3 4" />}
-          {(selectedMeasure === 'all' ? measures : [measure]).map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={item.color} radius={[3, 3, 0, 0]} maxBarSize={selectedMeasure === 'all' ? 10 : 24} isAnimationActive={false} />)}
+          {(selectedMeasure === 'all' ? measures : [measure]).map((item) => <Bar key={item.key} dataKey={item.key} name={item.label} fill={item.color} stackId={selectedMeasure === 'all' ? (item.key === 'income' || item.key === 'transferIn' ? 'entries' : 'exits') : undefined} radius={selectedMeasure === 'all' ? 0 : [4, 4, 0, 0]} maxBarSize={selectedMeasure === 'all' ? 16 : 24} isAnimationActive={false} />)}
         </BarChart></ResponsiveContainer>
       </div></div>
       <details className="mt-3 text-sm text-ledger-muted"><summary className="cursor-pointer text-ledger-green underline underline-offset-2">Ver totales del período</summary><dl className="mt-3 grid gap-2 sm:grid-cols-2">{measures.map((measure) => <div key={measure.key} className="flex justify-between gap-3"><dt>{measure.label}</dt><dd className="tabular-nums text-ledger-text">{money(days.reduce((sum, day) => sum + day[measure.key], 0))}</dd></div>)}</dl></details>
