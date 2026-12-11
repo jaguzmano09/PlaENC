@@ -12,6 +12,7 @@
     "test:unit": "node --experimental-strip-types --test \"components/**/*.test.ts\" \"lib/**/*.test.ts\"",
     "test:ocr:images": "node --experimental-strip-types scripts/evaluate-ocr.mjs",
     "test:ocr:cord": "node --experimental-strip-types scripts/evaluate-ocr-cord.mjs",
+    "test:ocr:compare": "node --experimental-strip-types scripts/compare-ocr-engines.mjs",
     "verify:foundation": "node scripts/verify-foundation.cjs"
   },
   "dependencies": {
