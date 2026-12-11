@@ -32,6 +32,18 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
   const compact = (value: number) => new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
   useEffect(() => {
+    const selectCurrency = (event: Event) => {
+      const currency = (event as CustomEvent<unknown>).detail
+      if (typeof currency === 'string' && series.some((item) => item.currency === currency)) {
+        setSelectedCurrency(currency)
+        setSelectedDay(null)
+      }
+    }
+    window.addEventListener('dashboard:select-daily-currency', selectCurrency)
+    return () => window.removeEventListener('dashboard:select-daily-currency', selectCurrency)
+  }, [series])
+
+  useEffect(() => {
     const scroll = plotScroll.current
     const index = days.findIndex((day) => day.name === chosen?.name)
     if (scroll && index >= 0 && days.length > 1) {
@@ -39,7 +51,7 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
     }
   }, [chosen?.name, currency, days])
 
-  return <article className="context-chart context-chart--movements">
+  return <article id="daily-movement-chart" className="context-chart context-chart--movements">
     <h3 className="text-base font-semibold text-ledger-text">Ritmo diario</h3>
     <p className="mt-1 text-sm text-ledger-muted">Compara todos tus movimientos o selecciona uno para verlo por separado.</p>
     {series.length > 1 && <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Moneda del gráfico diario">{series.map((item) => <button key={item.currency} type="button" aria-pressed={currency === item.currency} onClick={() => { setSelectedCurrency(item.currency); setSelectedDay(null) }} className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${currency === item.currency ? 'border-ledger-green bg-ledger-green/10 text-ledger-green' : 'border-ledger-line text-ledger-muted'}`}>{item.currency}</button>)}</div>}

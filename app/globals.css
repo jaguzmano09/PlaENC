@@ -669,6 +669,29 @@ a { color: inherit; text-decoration: none; }
 .dashboard-balance-explanation summary { min-height:2.75rem; display:flex; align-items:center; width:fit-content; cursor:pointer; color:white; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 .dashboard-balance-explanation p { margin-bottom:.5rem; }
 .dashboard-balance-explanation a { color:white; text-decoration:underline; text-underline-offset:3px; }
+.origin-dashboard__income, .origin-dashboard__currencies { position:relative; min-width:0; isolation:isolate; overflow:hidden; padding:1.4rem; }
+.origin-dashboard__income { background:#f5e5bd; }
+.origin-dashboard__currencies { background:#f2ded7; }
+.origin-dashboard__income::before, .origin-dashboard__currencies::before { content:''; position:absolute; z-index:-1; inset:auto 0 0; height:55%; background:url('/brand/coffee/harvest.webp') right bottom / cover no-repeat; opacity:.16; mask-image:linear-gradient(transparent, #000 45%); pointer-events:none; }
+.origin-dashboard__currencies::before { background-position:60% bottom; opacity:.13; }
+.origin-dashboard__currencies h2 { font-family:inherit; font-size:.9rem; font-weight:650; color:#653c32; }
+.origin-dashboard__currencies .origin-dashboard__currency-row { align-items:start; gap:.7rem; }
+.origin-dashboard__currencies .origin-dashboard__currency-description, .origin-dashboard__currencies .origin-dashboard__currency-reference { min-width:0; overflow-wrap:anywhere; }
+.origin-dashboard__currency-description { color:var(--origin-muted); font-size:.8rem; }
+.origin-dashboard__currency-reference { font-size:1.05rem; font-weight:650; text-align:right; font-variant-numeric:tabular-nums; }
+.origin-dashboard__currency-reference small { display:block; color:var(--origin-muted); font-size:.7rem; font-weight:400; }
+.summary-activity { margin-top:1.2rem; padding-top:.85rem; border-top:1px solid rgb(83 67 42 / .2); font-size:.78rem; line-height:1.5; }
+.summary-activity h3 { color:#403e2a; font-size:.78rem; font-weight:700; }
+.summary-activity ul { display:grid; gap:.65rem; margin-top:.65rem; }
+.summary-activity li { display:grid; gap:.1rem; min-width:0; overflow-wrap:anywhere; }
+.summary-activity li strong { color:#303d2b; }
+.summary-activity li span, .summary-activity p { color:#4e4c3e; }
+.summary-activity small { color:#714c32; font-size:.7rem; }
+.summary-activity details summary, .summary-activity > a { display:inline-flex; align-items:center; min-height:2.75rem; color:#29472d; cursor:pointer; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.summary-activity p { margin-top:.55rem; }
+.dashboard-daily-link { display:inline-flex; align-items:center; min-height:2.75rem; margin-top:.45rem; color:white; font-size:.8rem; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+@media(min-width:1100px) { .origin-dashboard__summary, .origin-dashboard__summary.has-currencies { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; } .origin-dashboard__summary .origin-dashboard__currencies { grid-column:auto; border-top:0; border-left:1px solid rgb(83 67 42 / .16); } }
+@media(max-width:640px) { .origin-dashboard__income, .origin-dashboard__currencies { padding:1.2rem; } .origin-dashboard__income::before, .origin-dashboard__currencies::before { opacity:.1; } .origin-dashboard__currency-reference { text-align:left; } }
 .origin-dashboard__available-value { letter-spacing:-.035em; }
 .budget-spending { grid-column:1 / -1; min-width:0; border-top:1px solid var(--origin-line); padding-top:1.5rem; }
 .budget-spending__heading { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:.5rem 1rem; }
