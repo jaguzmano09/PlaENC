@@ -188,7 +188,9 @@ First-use follow-up: the guide can be reopened after dismissal or completion, an
 
 Further error-state review: transaction history filters and editing, rules, email settings and account-deletion status now surface failed queries instead of showing misleading missing data. Transaction entry reports a failed period-budget lookup and offers retry rather than displaying an indefinite loading state. Authenticated walkthrough and injected-failure verification remain open.
 
-Shopping checkout now previews unsaved quantity and price edits in the consolidated total and item breakdown, while continuing to require the edits to be saved before preparing the purchase. Authenticated checkout verification remains open.
+Shopping checkout now previews unsaved quantity and price edits in the consolidated total and item breakdown, while continuing to require the edits to be saved before preparing the purchase. The authenticated checkout scenario below used saved prices; the unsaved preview still needs browser verification.
+
+Authenticated demo walkthrough: an owner-authorized demo account was accessed using an administrator-generated one-time link, without changing its password. A synthetic account, category, income and expense were created, and the expense inherited the destination category. Two priced shopping items were consolidated into one confirmed expense with the expected total; both prices appeared in price memory. At a 390px viewport, the dashboard and eight workspace routes had no document-level horizontal overflow; the mobile menu opened and Escape closed it. This is a limited scenario, not an accessibility audit, error-injection test, multi-account isolation test, or verification of the ordinary CAPTCHA login path. Synthetic records remain in the demo account. The first account-creation confirmation was slow despite the account being saved; the cause remains unverified.
 
 ### Deliverables and exit criteria
 

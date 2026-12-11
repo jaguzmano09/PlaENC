@@ -16,6 +16,12 @@ export default async function NuevaTransaccionPage({
   const today = todayInBogota()
   const defaultOccurredAt = occurred_at || today
   const currentPeriodMonth = yearMonthToDate(today.slice(0, 7))
+  const categoryReturnParams = new URLSearchParams()
+  if (purchase_draft_id) categoryReturnParams.set('purchase_draft_id', purchase_draft_id)
+  if (type === 'Ingreso' || type === 'Gasto' || type === 'Transferencia' || type === 'Inversion') categoryReturnParams.set('type', type)
+  if (account_id) categoryReturnParams.set('account_id', account_id)
+  if (wallet_id) categoryReturnParams.set('wallet_id', wallet_id)
+  const categoryReturnQuery = categoryReturnParams.toString()
 
   const [{ data: categories, error: categoriesError }, { data: accounts, error: accountsError }, { data: wallets, error: walletsError }, { data: draft, error: draftError }, locationStatuses] = await Promise.all([
     supabase.from('categories').select('id, name').eq('is_active', true).order('name'),
@@ -41,7 +47,7 @@ export default async function NuevaTransaccionPage({
       {(categories ?? []).length === 0 && (
         <section aria-labelledby="create-category-title" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <h2 id="create-category-title" className="font-serif text-xl text-ledger-text">Crea una categoría antes de registrar</h2>
-          <CategoryCreator redirectTo={purchase_draft_id ? `/transacciones/nueva?purchase_draft_id=${encodeURIComponent(purchase_draft_id)}` : '/transacciones/nueva'} />
+          <CategoryCreator redirectTo={categoryReturnQuery ? `/transacciones/nueva?${categoryReturnQuery}` : '/transacciones/nueva'} />
         </section>
       )}
       <NuevaTransaccionForm
