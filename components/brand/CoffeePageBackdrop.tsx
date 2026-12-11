@@ -33,5 +33,5 @@ export function CoffeePageBackdrop() {
   const pathname = usePathname()
   const scene = sceneByRoute[pathname as keyof typeof sceneByRoute]
     ?? (pathname.startsWith('/transacciones/') ? 'edit' : 'canopy')
-  return <div className="coffee-page-backdrop" aria-hidden="true"><CoffeeLandscapeArt variant={scene} /></div>
+  return <div className="coffee-page-backdrop" data-coffee-scene={scene} aria-hidden="true"><CoffeeLandscapeArt variant={scene} /></div>
 }

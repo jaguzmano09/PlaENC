@@ -585,6 +585,26 @@ a { color: inherit; text-decoration: none; }
   background: linear-gradient(115deg, rgb(var(--canvas) / .94) 0%, rgb(var(--canvas) / .82) 56%, rgb(var(--canvas) / .6) 100%);
 }
 .coffee-page-shell main input, .coffee-page-shell main select, .coffee-page-shell main textarea { background-color: rgb(var(--canvas)); }
+
+/* A translucent wash ties each workspace to the coffee palette and its scene. */
+.coffee-page-shell .workspace-content { --coffee-wash: 117 142 98; }
+.coffee-page-backdrop:is([data-coffee-scene="history"], [data-coffee-scene="record"], [data-coffee-scene="market"], [data-coffee-scene="drying"], [data-coffee-scene="packing"]) ~ .workspace-content { --coffee-wash: 205 156 88; }
+.coffee-page-backdrop:is([data-coffee-scene="scan"], [data-coffee-scene="review"], [data-coffee-scene="rules"], [data-coffee-scene="mail"]) ~ .workspace-content { --coffee-wash: 180 107 94; }
+.coffee-page-shell .workspace-page-heading:not(.workspace-page-heading--critical) {
+  background: radial-gradient(ellipse at 90% 45%, rgb(var(--coffee-wash) / .18), transparent 52%), linear-gradient(110deg, rgb(var(--canvas) / .88), rgb(var(--paper-soft) / .48));
+}
+.coffee-page-shell main :is(.panel, .surface-card) {
+  background: radial-gradient(ellipse at 100% 0%, rgb(var(--coffee-wash) / .13), transparent 52%), linear-gradient(115deg, rgb(var(--canvas) / .94), rgb(var(--canvas) / .69));
+}
+.coffee-page-shell main :is(.panel, .surface-card) :is(.panel, .surface-card) {
+  background: linear-gradient(115deg, rgb(var(--canvas) / .94), rgb(var(--canvas) / .82));
+}
+.coffee-page-shell .dashboard-section > summary.origin-dashboard__section-heading {
+  background: linear-gradient(100deg, rgb(var(--paper-soft) / .82), rgb(var(--coffee-wash) / .13));
+}
+.coffee-page-shell .dashboard-section > summary.origin-dashboard__section-heading:hover {
+  background: linear-gradient(100deg, rgb(var(--paper-soft) / .95), rgb(var(--coffee-wash) / .2));
+}
 .origin-dashboard__foreign-list { display: grid; gap: 1rem; padding-block: 1rem; }
 .origin-dashboard__foreign-row { grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 1.1rem; gap: .5rem 1rem; border: 1px solid var(--origin-line); border-radius: .75rem; background: linear-gradient(120deg, rgb(var(--paper-soft) / .84), rgb(var(--canvas) / .58)); }
 .origin-dashboard__foreign-row > .foreign-account__heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -683,6 +703,7 @@ a { color: inherit; text-decoration: none; }
 .summary-activity { margin-top:1.2rem; padding-top:.85rem; border-top:1px solid rgb(83 67 42 / .2); font-size:.78rem; line-height:1.5; }
 .summary-activity h3 { color:#403e2a; font-size:.78rem; font-weight:700; }
 .summary-activity ul { display:grid; gap:.65rem; margin-top:.65rem; }
+.origin-dashboard__income .summary-activity ul { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem 1rem; }
 .summary-activity li { display:grid; gap:.1rem; min-width:0; overflow-wrap:anywhere; }
 .summary-activity li strong { color:#303d2b; }
 .summary-activity li span, .summary-activity p { color:#4e4c3e; }
@@ -695,6 +716,7 @@ a { color: inherit; text-decoration: none; }
 .dashboard-daily-link { display:inline-flex; align-items:center; min-height:2.75rem; margin-top:.45rem; color:white; font-size:.8rem; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 @media(min-width:1100px) { .origin-dashboard__summary, .origin-dashboard__summary.has-currencies { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; } .origin-dashboard__summary .origin-dashboard__currencies { grid-column:auto; border-top:0; border-left:1px solid rgb(83 67 42 / .16); } }
 @media(max-width:640px) { .origin-dashboard__income, .origin-dashboard__currencies { padding:1.2rem; } .origin-dashboard__income::before, .origin-dashboard__currencies::before { opacity:.1; } .origin-dashboard__currency-reference { text-align:left; } }
+@media(max-width:360px) { .origin-dashboard__income .summary-activity ul { grid-template-columns:minmax(0,1fr); } }
 .origin-dashboard__available-value { letter-spacing:-.035em; }
 .budget-spending { grid-column:1 / -1; min-width:0; border-top:1px solid var(--origin-line); padding-top:1.5rem; }
 .budget-spending__heading { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:.5rem 1rem; }
