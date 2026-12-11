@@ -55,7 +55,7 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
     <h3 className="text-base font-semibold text-ledger-text">Ritmo diario</h3>
     <p className="mt-1 text-sm text-ledger-muted">Compara todos tus movimientos o selecciona uno para verlo por separado.</p>
     {series.length > 1 && <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Moneda del gráfico diario">{series.map((item) => <button key={item.currency} type="button" aria-pressed={currency === item.currency} onClick={() => { setSelectedCurrency(item.currency); setSelectedDay(null) }} className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${currency === item.currency ? 'border-ledger-green bg-ledger-green/10 text-ledger-green' : 'border-ledger-line text-ledger-muted'}`}>{item.currency}</button>)}</div>}
-    {activityDays.length === 0 ? <p className="mt-5 rounded-lg border border-ledger-line bg-ledger-paper/50 p-4 text-sm text-ledger-muted">Aún no hay movimientos confirmados en {currency} para este período.</p> : <>
+    {activityDays.length === 0 ? <p id="daily-movement-plot" data-chart-plot className="mt-5 rounded-lg border border-ledger-line bg-ledger-paper/50 p-4 text-sm text-ledger-muted">Aún no hay movimientos confirmados en {currency} para este período.</p> : <>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-ledger-muted">Movimiento<select className="input mt-1 block min-h-11" value={selectedMeasure} onChange={(event) => { setSelectedMeasure(event.target.value as typeof selectedMeasure); setSelectedDay(null) }}><option value="all">Todos los movimientos</option>{measures.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <label className="text-xs text-ledger-muted">Consultar día<select className="input mt-1 block min-h-11" value={chosen?.name ?? ''} onChange={(event) => setSelectedDay(event.target.value)}>{days.map((day) => <option key={day.name} value={day.name}>Día {day.name}</option>)}</select></label>
@@ -70,7 +70,7 @@ export default function DailyMovementChart({ series }: { series: DailyMovementSe
       </>}
       {selectedMeasure === 'all' && <ul className="daily-movement__legend" aria-label="Colores de los movimientos">{measures.map((item) => <li key={item.key}><i aria-hidden="true" style={{ backgroundColor: item.color }} />{item.label}</li>)}</ul>}
       <p className="context-chart__mobile-hint">Desliza horizontalmente para explorar los días.</p>
-      <div ref={plotScroll} className="context-chart__plot-scroll" role="region" aria-label={`Movimientos diarios en ${currency}`} tabIndex={0}><div className="context-chart__plot">
+      <div id="daily-movement-plot" ref={plotScroll} data-chart-plot className="context-chart__plot-scroll" role="region" aria-label={`Movimientos diarios en ${currency}`} tabIndex={0}><div className="context-chart__plot">
         <ResponsiveContainer width="100%" height="100%"><BarChart data={days} margin={{ top: 14, right: 12, bottom: 6, left: 0 }} onClick={(state) => { if (state?.activeLabel) setSelectedDay(String(state.activeLabel)) }}>
           <CartesianGrid vertical={false} stroke="var(--origin-line)" strokeDasharray="2 5" />
           <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />

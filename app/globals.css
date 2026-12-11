@@ -689,6 +689,9 @@ a { color: inherit; text-decoration: none; }
 .summary-activity small { color:#714c32; font-size:.7rem; }
 .summary-activity details summary, .summary-activity > a { display:inline-flex; align-items:center; min-height:2.75rem; color:#29472d; cursor:pointer; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 .summary-activity p { margin-top:.55rem; }
+.summary-activity .summary-chart-hint { margin-top:.85rem; font-size:.75rem; line-height:1.5; }
+.dashboard-daily-hint { margin-top:.8rem; color:rgb(255 255 255 / .85); font-size:.78rem; line-height:1.5; }
+[data-chart-plot] { scroll-margin-top:5rem; }
 .dashboard-daily-link { display:inline-flex; align-items:center; min-height:2.75rem; margin-top:.45rem; color:white; font-size:.8rem; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 @media(min-width:1100px) { .origin-dashboard__summary, .origin-dashboard__summary.has-currencies { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; } .origin-dashboard__summary .origin-dashboard__currencies { grid-column:auto; border-top:0; border-left:1px solid rgb(83 67 42 / .16); } }
 @media(max-width:640px) { .origin-dashboard__income, .origin-dashboard__currencies { padding:1.2rem; } .origin-dashboard__income::before, .origin-dashboard__currencies::before { opacity:.1; } .origin-dashboard__currency-reference { text-align:left; } }

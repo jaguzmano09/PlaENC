@@ -378,7 +378,7 @@ export default async function DashboardHomePage({
     const destinations = activityByCurrency.get(currency)?.destinations ?? []
     const groups = Array.from(new Set(destinations.map((destination) => destination.category))).map((category) => ({ category, destinations: destinations.filter((destination) => destination.category === category) }))
     const renderGroup = (group: typeof groups[number]) => <li key={group.category}><strong>{group.category}</strong>{group.destinations.map((destination) => <span key={destination.name}>{destination.name}{destination.rolloverOnly && <small> · {destination.rolloverAmount < 0 ? 'Déficit anterior' : 'Sobrante anterior'}</small>}</span>)}</li>
-    return <div className="summary-activity"><h3>Actividad del período · {currency}</h3>{groups.length ? <><ul>{groups.slice(0, 2).map(renderGroup)}</ul>{groups.length > 2 && <details><summary>Ver {groups.length - 2} {groups.length - 2 === 1 ? 'categoría más' : 'categorías más'}</summary><ul>{groups.slice(2).map(renderGroup)}</ul></details>}</> : <p>Sin movimientos, asignaciones ni sobrante este período.</p>}<ChartContextLink currency={currency} period={selectedPeriod} /></div>
+    return <div className="summary-activity"><h3>Actividad del período · {currency}</h3>{groups.length ? <><ul>{groups.slice(0, 2).map(renderGroup)}</ul>{groups.length > 2 && <details><summary>Ver {groups.length - 2} {groups.length - 2 === 1 ? 'categoría más' : 'categorías más'}</summary><ul>{groups.slice(2).map(renderGroup)}</ul></details>}</> : <p>Sin movimientos, asignaciones ni sobrante este período.</p>}<p className="summary-chart-hint">Compara lo disponible y lo gastado por categoría.</p><ChartContextLink currency={currency} period={selectedPeriod} /></div>
   }
   const chartCurrency = budgetChartCurrencies.some((group) => group.currency === filters.chartCurrency) ? filters.chartCurrency! : 'COP'
   const categoryDestinations = dashboardDestinations.filter((destination) => destination.categoryId === categoryHighlight?.id)
@@ -428,7 +428,7 @@ export default async function DashboardHomePage({
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
             <p className="mt-2 text-sm text-white/85">COP · {formatYearMonth(selectedPeriod)}</p>
             <p className="mt-2 text-sm leading-6 text-white/85">En cuentas y bolsillos con categoría asignada.</p>
-            <ChartContextLink className="dashboard-daily-link" currency="COP" period={selectedPeriod} target="daily" />
+            <p className="dashboard-daily-hint">Descubre cómo se movió tu dinero día a día.</p><ChartContextLink className="dashboard-daily-link" currency="COP" period={selectedPeriod} target="daily" />
           </div>
           <div className="dashboard-balance-equation" aria-label="Composición del disponible">
             <span>Presupuesto<strong>{formatCOP(categoryBudgetStats.total)}</strong></span>

@@ -78,8 +78,8 @@ export default function BudgetSpendingChart({ currencies, period, initialCurrenc
       <div><dt>Transferencia</dt><dd>Movimiento de dinero entre tus cuentas o bolsillos; no es un gasto de consumo.</dd></div>
       <div><dt>Rendimiento estimado</dt><dd>Ganancia calculada a partir de la tasa de la cuenta o bolsillo; puede diferir del valor real.</dd></div>
     </dl></details>
-    {!selected ? <div className="py-8 text-sm text-ledger-muted"><p>Aún no hay presupuestos ni gastos en cuentas o bolsillos en {currency} para este período.</p><Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-ledger-green underline underline-offset-4" href="/transacciones/nueva">Registrar movimiento</Link></div> : <>
-      <div className="budget-spending__legend"><span><i />Recursos del período</span><span><i />Gasto confirmado</span></div>
+    {!selected ? <div id="budget-spending-plot" data-chart-plot className="py-8 text-sm text-ledger-muted"><p>Aún no hay presupuestos ni gastos en cuentas o bolsillos en {currency} para este período.</p><Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-ledger-green underline underline-offset-4" href="/transacciones/nueva">Registrar movimiento</Link></div> : <>
+      <div id="budget-spending-plot" data-chart-plot className="budget-spending__legend"><span><i />Recursos del período</span><span><i />Gasto confirmado</span></div>
       <div style={{ height: Math.max(180, categories.length * 56), width: '100%' }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={categories} layout="vertical" margin={{ top: 8, right: 20, bottom: 8, left: 0 }}>
