@@ -14,11 +14,12 @@ export default async function CorreoPage({
   const processingAvailable = isGeminiPrivateDataProcessingApproved()
   const supabase = await createClient()
 
-  const [{ data: connectionData }, { data: sourcesData }, { data: accountsData }] = await Promise.all([
+  const [{ data: connectionData, error: connectionError }, { data: sourcesData, error: sourcesError }, { data: accountsData, error: accountsError }] = await Promise.all([
     supabase.from('gmail_connections').select('is_active, token_expires_at, gmail_history_id').maybeSingle(),
     supabase.from('email_sources').select('id, email_address, account_id, is_active, accounts(name)'),
     supabase.from('accounts').select('id, name').eq('is_active', true).order('name'),
   ])
+  if (connectionError || sourcesError || accountsError) throw new Error('Email settings could not be loaded')
   const connection = connectionData as { is_active: boolean; token_expires_at: string | null; gmail_history_id: string | null } | null
   const sources = sourcesData as Array<{
     id: string

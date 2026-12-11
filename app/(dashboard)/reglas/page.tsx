@@ -25,13 +25,14 @@ const matchTypeLabels: Record<string, string> = { contains: 'Contiene', exact: '
 export default async function ReglasPage() {
   const supabase = await createClient()
 
-  const [{ data: rawRules }, { data: rawCategories }] = await Promise.all([
+  const [{ data: rawRules, error: rulesError }, { data: rawCategories, error: categoriesError }] = await Promise.all([
     supabase
       .from('categorization_rules')
       .select('id, pattern, match_type, category_id, source, times_used, last_used_at, is_active, categories(name)')
       .order('times_used', { ascending: false }),
     supabase.from('categories').select('id, name').eq('is_active', true).order('name'),
   ])
+  if (rulesError || categoriesError) throw new Error('Categorization rules could not be loaded')
 
   // Desvinculamos la inferencia 'never' de Supabase
   const rules = (rawRules ?? []) as unknown as Rule[]

@@ -17,16 +17,18 @@ export default async function TransaccionDetallePage({
   const { error } = await searchParams
   const supabase = await createClient()
 
-  const { data: transaction } = await supabase.from('transactions').select('*').eq('id', id).maybeSingle()
+  const { data: transaction, error: transactionError } = await supabase.from('transactions').select('*').eq('id', id).maybeSingle()
+  if (transactionError) throw new Error('Transaction could not be loaded')
   if (!transaction) notFound()
 
   const periodMonth = yearMonthToDate(transaction.occurred_at.slice(0, 7))
-  const [{ data: categories }, { data: accounts }, { data: wallets }, locationStatuses] = await Promise.all([
+  const [{ data: categories, error: categoriesError }, { data: accounts, error: accountsError }, { data: wallets, error: walletsError }, locationStatuses] = await Promise.all([
     supabase.from('categories').select('id, name').eq('is_active', true).order('name'),
     supabase.from('accounts').select('id, name, category_id, has_wallets, currency_code').eq('is_active', true).order('name'),
     supabase.from('wallets').select('id, name, account_id, category_id').eq('is_active', true).order('name'),
     getExpenseLocationStatusesWithYield(supabase, periodMonth),
   ])
+  if (categoriesError || accountsError || walletsError) throw new Error('Transaction editor data could not be loaded')
   const initialCopRates = await getDailyCopReferenceRates((accounts ?? []).map((account) => account.currency_code), transaction.occurred_at.slice(0, 10))
   if (transaction.source_cop_rate && transaction.source_cop_rate_date) initialCopRates[accounts?.find((account) => account.id === transaction.account_id)?.currency_code ?? ''] = {
     currencyCode: accounts?.find((account) => account.id === transaction.account_id)?.currency_code ?? '',

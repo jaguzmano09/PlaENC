@@ -95,9 +95,9 @@ export default async function TransaccionesPage({
   const supabase = await createClient()
 
   const [
-    { data: rawCategories },
-    { data: rawAccounts },
-    { data: rawWallets },
+    { data: rawCategories, error: categoriesError },
+    { data: rawAccounts, error: accountsError },
+    { data: rawWallets, error: walletsError },
   ] = await Promise.all([
     supabase
       .from('categories')
@@ -110,6 +110,7 @@ export default async function TransaccionesPage({
       .order('name'),
     supabase.from('wallets').select('id, name').eq('is_active', true),
   ])
+  if (categoriesError || accountsError || walletsError) throw new Error('Transaction filters could not be loaded')
 
   const categories = (rawCategories ?? []) as Category[]
   const accounts = (rawAccounts ?? []) as Account[]

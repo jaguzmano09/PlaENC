@@ -161,8 +161,8 @@ export function NuevaTransaccionForm({
   const expenseBlockReason = type !== 'Gasto' ? ''
     : !selectedAccount ? 'Selecciona una cuenta.'
       : selectedAccount.has_wallets && !walletId ? 'Elige un bolsillo de esta cuenta para consultar su categoría y presupuesto.'
-        : isLoadingStatuses || !statusesMatchSelectedPeriod ? 'Consultando el presupuesto del periodo…'
-          : statusLoadFailed ? 'No pudimos verificar el presupuesto. Inténtalo de nuevo antes de registrar el gasto.'
+        : statusLoadFailed ? 'No pudimos verificar el presupuesto. Inténtalo de nuevo antes de registrar el gasto.'
+          : isLoadingStatuses || !statusesMatchSelectedPeriod ? 'Consultando el presupuesto del periodo…'
             : !selectedLocationStatus?.category_id ? `No se puede registrar el gasto: ${selectedLocationStatus?.location_name ?? (sourceWallet ? `${selectedAccount.name} / ${sourceWallet.name}` : selectedAccount.name)} no tiene una categoría ni un presupuesto categorizado para este mes. Registra primero un ingreso o una transferencia para asignarlos.`
               : !selectedLocationStatus.budget_assigned ? `No se puede registrar el gasto: ${selectedLocationStatus.location_name} tiene la categoría ${selectedLocationStatus.category_name ?? ''}, pero no tiene presupuesto asignado para este mes. Registra un ingreso o recibe una transferencia en este destino.`
                 : ''
@@ -252,7 +252,7 @@ export function NuevaTransaccionForm({
             </div>
           )}
 
-          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
+          {selectedLocationStatus && <LocationStatusSummary status={selectedLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="source" currencyCode={sourceCurrency} showDateNote isLoading={!statusLoadFailed && (isLoadingStatuses || !statusesMatchSelectedPeriod)} hasError={statusLoadFailed} />}
 
           <div>
             <label htmlFor="transaction-category" className="block text-sm text-ledger-text">{type === 'Transferencia' ? 'Categoría de origen' : 'Categoría'}</label>
@@ -307,7 +307,7 @@ export function NuevaTransaccionForm({
               </select>
             </div>
             {(reassignDestinationCategory || !assignedDestinationCategoryId) && <p className="text-xs text-ledger-muted">La categoría quedará asignada al destino desde el mes de la transacción. Los movimientos confirmados anteriores conservan su categoría.</p>}
-            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={isLoadingStatuses || !statusesMatchSelectedPeriod} hasError={statusLoadFailed} />}
+            {selectedDestinationLocationStatus && <LocationStatusSummary status={selectedDestinationLocationStatus} currentPeriodMonth={selectedPeriodMonth} transactionType={type} role="destination" currencyCode={destinationCurrency} isLoading={!statusLoadFailed && (isLoadingStatuses || !statusesMatchSelectedPeriod)} hasError={statusLoadFailed} />}
             {transferBlockReason && <p role="alert" className="feedback feedback-warning">{transferBlockReason}</p>}
           </fieldset>}
 
@@ -352,7 +352,7 @@ export function NuevaTransaccionForm({
           {(validationError || error) && <p role="alert" className="feedback feedback-error">{validationError || decodeURIComponent(error!)}</p>}
 
           <button type="button" onClick={handleContinue} disabled={!canContinueExpense || !!transferBlockReason} className="btn btn-primary btn-full disabled:cursor-not-allowed disabled:opacity-55">
-            {isLoadingStatuses ? 'Consultando presupuesto…' : expenseBlockReason ? 'Gasto no disponible para este destino' : transferBlockReason ? 'Completa la transferencia' : 'Continuar'}
+            {statusLoadFailed && type === 'Gasto' ? 'Presupuesto no disponible' : isLoadingStatuses ? 'Consultando presupuesto…' : expenseBlockReason ? 'Gasto no disponible para este destino' : transferBlockReason ? 'Completa la transferencia' : 'Continuar'}
           </button>
         </>
       ) : (

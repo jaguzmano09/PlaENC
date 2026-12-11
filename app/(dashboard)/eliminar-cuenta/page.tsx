@@ -11,7 +11,8 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
   const { data: { user } } = await supabase.auth.getUser()
   if (!user?.email) redirect('/login')
 
-  const { data: job } = await supabase.from('account_deletion_jobs').select('status').eq('user_id', user.id).maybeSingle()
+  const { data: job, error: jobError } = await supabase.from('account_deletion_jobs').select('status').eq('user_id', user.id).maybeSingle()
+  if (jobError) throw new Error('Account deletion status could not be loaded')
   const params = await searchParams
   const deletionError = params.error === 'No se pudo revocar el acceso de Gmail'
     ? 'No se pudo confirmar la revocación del acceso de Gmail. Antes de reintentar, revisa las conexiones de aplicaciones en tu cuenta de Google y revoca PlaENC si todavía aparece.'
