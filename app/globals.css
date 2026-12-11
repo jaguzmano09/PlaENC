@@ -665,6 +665,8 @@ a { color: inherit; text-decoration: none; }
 .first-use-guide__intro > div > p:last-child { max-width:48rem; margin-top:.4rem; color:var(--origin-muted); font-size:.85rem; line-height:1.6; }
 .first-use-guide__dismiss { flex:none; min-height:2.75rem; padding:.45rem .65rem; color:var(--origin-muted); font-size:.75rem; text-decoration:underline; text-underline-offset:3px; }
 .first-use-guide__dismiss:hover { color:var(--origin-pine); }
+.first-use-guide__reopen { display:inline-flex; align-items:center; min-height:2.75rem; color:var(--origin-pine); font-size:.8rem; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.first-use-guide__reopen:focus-visible { outline:2px solid var(--origin-pine); outline-offset:3px; border-radius:.2rem; }
 .first-use-guide__dismiss:focus-visible, .first-use-guide__action:focus-visible { outline:2px solid var(--origin-pine); outline-offset:3px; border-radius:.2rem; }
 .first-use-guide__steps { display:grid; gap:1rem; margin:0; padding:0; list-style:none; }
 .first-use-guide__steps li { display:grid; grid-template-columns:2rem minmax(0,1fr); align-content:start; gap:.7rem; padding-top:.85rem; border-top:1px solid var(--origin-line); }

@@ -73,12 +73,12 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
   const currentMonth = yearMonthToDate(currentYearMonth())
 
   const [
-    { data: rawPendientes },
-    { data: rawDuplicados },
-    { data: rawCategories },
-    { data: rawAccounts },
-    { data: rawWallets },
-    { data: rawRollovers },
+    { data: rawPendientes, error: pendingError },
+    { data: rawDuplicados, error: duplicatesError },
+    { data: rawCategories, error: categoriesError },
+    { data: rawAccounts, error: accountsError },
+    { data: rawWallets, error: walletsError },
+    { data: rawRollovers, error: rolloversError },
   ] = await Promise.all([
     supabase
       .from('transactions')
@@ -118,6 +118,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
       .eq('target_period_month', currentMonth)
       .order('target_period_month', { ascending: false }),
   ])
+  if (pendingError || duplicatesError || categoriesError || accountsError || walletsError || rolloversError) throw new Error('Review queue could not be loaded')
 
   // Adapt database rows to the review component shapes.
   const pendientes = (rawPendientes ?? []) as unknown as PendingTransaction[]
@@ -154,13 +155,15 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
         }
       }
 
-      const { data: rawMatch } = await supabase
+      const { data: rawMatch, error: matchError } = await supabase
         .from('transactions')
         .select('id, occurred_at, description, amount')
         .eq('external_reference', dup.external_reference)
         .neq('id', dup.id)
         .eq('status', 'confirmada')
         .maybeSingle()
+
+      if (matchError) throw new Error('Duplicate match could not be loaded')
 
       const match = rawMatch as unknown as DuplicateMatch | null
 

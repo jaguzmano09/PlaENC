@@ -17,13 +17,14 @@ export default async function NuevaTransaccionPage({
   const defaultOccurredAt = occurred_at || today
   const currentPeriodMonth = yearMonthToDate(today.slice(0, 7))
 
-  const [{ data: categories }, { data: accounts }, { data: wallets }, { data: draft }, locationStatuses] = await Promise.all([
+  const [{ data: categories, error: categoriesError }, { data: accounts, error: accountsError }, { data: wallets, error: walletsError }, { data: draft, error: draftError }, locationStatuses] = await Promise.all([
     supabase.from('categories').select('id, name').eq('is_active', true).order('name'),
     supabase.from('accounts').select('id, name, category_id, has_wallets, currency_code').eq('is_active', true).order('name'),
     supabase.from('wallets').select('id, name, account_id, category_id').eq('is_active', true).order('name'),
-    purchase_draft_id ? supabase.from('shopping_purchase_drafts').select('id, description, status, shopping_purchase_draft_lines(quantity, actual_unit_price)').eq('id', purchase_draft_id).maybeSingle() : Promise.resolve({ data: null }),
+    purchase_draft_id ? supabase.from('shopping_purchase_drafts').select('id, description, status, shopping_purchase_draft_lines(quantity, actual_unit_price)').eq('id', purchase_draft_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     getExpenseLocationStatusesWithYield(supabase, currentPeriodMonth),
   ])
+  if (categoriesError || accountsError || walletsError || draftError) throw new Error('Transaction form data could not be loaded')
   const draftTotal = (draft?.shopping_purchase_draft_lines ?? []).reduce((total: number, line: { quantity: number; actual_unit_price: number }) => total + line.quantity * line.actual_unit_price, 0)
   const initialCopRates = await getDailyCopReferenceRates((accounts ?? []).map((account) => account.currency_code), defaultOccurredAt)
 

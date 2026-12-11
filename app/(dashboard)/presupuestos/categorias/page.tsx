@@ -21,11 +21,12 @@ export default async function PresupuestoCategoriasPage({
   const periodMonth = yearMonthToDate(yearMonth)
 
   const supabase = await createClient()
-  const [{ data: categories }, { data: budgets }, { data: accounts }] = await Promise.all([
+  const [{ data: categories, error: categoriesError }, { data: budgets, error: budgetsError }, { data: accounts, error: accountsError }] = await Promise.all([
     supabase.from('categories').select('id, name, description, is_active').order('name'),
     supabase.from('category_budgets').select('category_id, alert_threshold_percent').eq('period_month', periodMonth),
     supabase.from('accounts').select('currency_code'),
   ])
+  if (categoriesError || budgetsError || accountsError) throw new Error('Category budgets could not be loaded')
   const currencies = Array.from(new Set(['COP', ...(accounts ?? []).map((account) => account.currency_code)]))
   const allocations = await Promise.all(currencies.map(async (currency) => {
     const summaryPromise = getMonthSummary(supabase, periodMonth, currency)

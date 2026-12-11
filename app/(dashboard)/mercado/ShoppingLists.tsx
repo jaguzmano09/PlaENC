@@ -283,7 +283,7 @@ export function ShoppingLists({
                           disabled={pendingToggleIds.has(item.id)}
                           aria-pressed={checkedState}
                           aria-busy={pendingToggleIds.has(item.id) || undefined}
-                          className={`mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-sm transition-[transform,background-color,border-color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:transform-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/40 ${checkedState ? 'border-ledger-green bg-ledger-green text-white' : 'border-black/20 bg-white text-ledger-green'}`}
+                          className={`mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg border text-sm transition-[transform,background-color,border-color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:transform-none disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green/40 ${checkedState ? 'border-ledger-green bg-ledger-green text-white' : 'border-black/20 bg-white text-ledger-green'}`}
                           aria-label={checkedState ? 'Desmarcar artículo' : 'Marcar artículo'}
                         >
                           <svg aria-hidden="true" className={`h-5 w-5 transition-[transform,opacity] duration-150 motion-reduce:transition-none ${checkedState ? 'scale-100 opacity-100' : 'scale-75 opacity-0'}`} viewBox="0 0 24 24" fill="none">

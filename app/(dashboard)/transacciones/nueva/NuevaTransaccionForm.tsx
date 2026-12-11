@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useFormStatus } from 'react-dom'
+import Link from 'next/link'
 import { formatYearMonth } from '@/lib/date-utils'
 import { createManualTransaction, refreshExpenseLocationStatuses } from '@/lib/actions/transactions'
 import type { ExpenseLocationStatusWithYield } from '@/lib/data/expense-location-status'
@@ -48,6 +49,7 @@ export function NuevaTransaccionForm({
 }) {
   const selectableAccounts = purchaseDraftId ? accounts.filter((account) => account.currency_code === 'COP') : accounts
   const [step, setStep] = useState<'form' | 'confirm'>('form')
+  const [validationError, setValidationError] = useState('')
   const [submissionId] = useState(() => crypto.randomUUID())
 
   const [occurredAt, setOccurredAt] = useState(() => {
@@ -181,13 +183,18 @@ export function NuevaTransaccionForm({
   }
 
   function handleContinue() {
-    if (!occurredAt || !accountId || !amount || Number(amount) <= 0) return
+    setValidationError('')
+    if (!occurredAt || !accountId || !amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      setValidationError('Completa la fecha, elige una cuenta y escribe un monto mayor que cero.')
+      return
+    }
     if (!canContinueExpense) return
-    if ((type === 'Gasto' || type === 'Ingreso') && !sourceCategoryForSubmission) return
-    if (type === 'Transferencia' && (transferBlockReason || !sourceCategoryForSubmission || !destinationCategoryForSubmission)) return
-    if (isCurrencyConversion && (!exchangeRate || !Number.isFinite(Number(destinationAmount)))) return
-    if (sourceCurrency !== 'COP' && (!sourceCopRate || !Number.isFinite(Number(sourceCopRate.value)) || Number(sourceCopRate.value) <= 0)) return
-    if (type === 'Transferencia' && destinationCurrency !== 'COP' && (!destinationCopRate || !Number.isFinite(Number(destinationCopRate.value)) || Number(destinationCopRate.value) <= 0)) return
+    if (selectedAccount?.has_wallets && !walletId) { setValidationError('Elige el bolsillo donde está el dinero.'); return }
+    if ((type === 'Gasto' || type === 'Ingreso') && !sourceCategoryForSubmission) { setValidationError('Elige una categoría para el movimiento.'); return }
+    if (type === 'Transferencia' && (transferBlockReason || !sourceCategoryForSubmission || !destinationCategoryForSubmission)) { setValidationError('Completa las categorías y el destino de la transferencia.'); return }
+    if (isCurrencyConversion && (!exchangeRate || !Number.isFinite(Number(destinationAmount)))) { setValidationError('Escribe el monto que recibió la cuenta de destino.'); return }
+    if (sourceCurrency !== 'COP' && (!sourceCopRate || !Number.isFinite(Number(sourceCopRate.value)) || Number(sourceCopRate.value) <= 0)) { setValidationError('Agrega una tasa de referencia a COP para la cuenta de origen.'); return }
+    if (type === 'Transferencia' && destinationCurrency !== 'COP' && (!destinationCopRate || !Number.isFinite(Number(destinationCopRate.value)) || Number(destinationCopRate.value) <= 0)) { setValidationError('Agrega una tasa de referencia a COP para la cuenta de destino.'); return }
     setStep('confirm')
   }
 
@@ -225,6 +232,7 @@ export function NuevaTransaccionForm({
           <fieldset className="workspace-form-section">
             <legend className="workspace-form-section__title">Origen y categoría</legend>
             <p className="workspace-form-section__description">Elige dónde está el dinero. La categoría asignada determina qué presupuesto se afecta.</p>
+          {selectableAccounts.length === 0 && <p className="feedback feedback-warning">{purchaseDraftId ? 'Para registrar esta compra necesitas una cuenta en COP.' : 'Para registrar un movimiento necesitas una cuenta.'} <Link href="/cuentas?create=1#crear-cuenta" className="font-semibold underline underline-offset-2">Crear una cuenta</Link></p>}
           <div>
             <label htmlFor="transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
             <select id="transaction-account" value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId(''); setCategoryId(''); setReassignSourceCategory(false); setDestinationAmount('') }} required className={inputClass}>
@@ -240,6 +248,7 @@ export function NuevaTransaccionForm({
                 {walletsForAccount.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
               </select>
               <p className="mt-1.5 text-xs leading-5 text-ledger-muted">Cada bolsillo tiene su propia categoría y presupuesto. Selecciona uno para ver su estado actual.</p>
+              {walletsForAccount.length === 0 && <p className="mt-2 text-sm text-amber-800">Esta cuenta aún no tiene bolsillos activos. <Link href="/cuentas" className="font-semibold underline underline-offset-2">Ir a cuentas y bolsillos</Link></p>}
             </div>
           )}
 
@@ -340,7 +349,7 @@ export function NuevaTransaccionForm({
           </div>
           </fieldset>
 
-          {error && <p role="alert" className="feedback feedback-error">{decodeURIComponent(error)}</p>}
+          {(validationError || error) && <p role="alert" className="feedback feedback-error">{validationError || decodeURIComponent(error!)}</p>}
 
           <button type="button" onClick={handleContinue} disabled={!canContinueExpense || !!transferBlockReason} className="btn btn-primary btn-full disabled:cursor-not-allowed disabled:opacity-55">
             {isLoadingStatuses ? 'Consultando presupuesto…' : expenseBlockReason ? 'Gasto no disponible para este destino' : transferBlockReason ? 'Completa la transferencia' : 'Continuar'}

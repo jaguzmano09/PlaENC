@@ -41,18 +41,19 @@ export default async function DashboardHomePage({
 }) {
   const filters = await searchParams
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
   const monthStart = periodToMonthStart(filters.period)
   const selectedPeriod = monthStart.slice(0, 7)
   const summaryPromise = getMonthSummary(supabase, monthStart)
   const categoryLocationBudgetsPromise = getCategoryLocationBudgets(supabase, monthStart, summaryPromise)
   const [
-    { data: categoriesData },
-    { data: walletsData },
-    { data: accountsData },
-    { data: foreignAccountsData },
-    { data: categoryBudgetsData },
-    { data: walletBudgetsData },
-    { data: accountBudgetsData },
+    { data: categoriesData, error: categoriesError },
+    { data: walletsData, error: walletsError },
+    { data: accountsData, error: accountsError },
+    { data: foreignAccountsData, error: foreignAccountsError },
+    { data: categoryBudgetsData, error: categoryBudgetsError },
+    { data: walletBudgetsData, error: walletBudgetsError },
+    { data: accountBudgetsData, error: accountBudgetsError },
     summary,
     pendingCount,
     locationBudgetsByCategory,
@@ -74,6 +75,10 @@ export default async function DashboardHomePage({
     supabase.from('transactions').select('id').eq('status', 'confirmada').eq('type', 'Ingreso').limit(1).maybeSingle(),
     supabase.from('transactions').select('id').eq('status', 'confirmada').eq('type', 'Gasto').limit(1).maybeSingle(),
   ])
+
+  if (categoriesError || walletsError || accountsError || foreignAccountsError || categoryBudgetsError || walletBudgetsError || accountBudgetsError) {
+    throw new Error('Dashboard data could not be loaded')
+  }
 
   const categories = categoriesData as DashboardCategory[] | null
   const categoryNameById = new Map((categories ?? []).map((category) => [category.id, category.name]))
@@ -409,11 +414,12 @@ export default async function DashboardHomePage({
         <div className="dashboard-coffee-scene" aria-hidden="true"><CoffeeLandscapeArt variant="finca" /></div>
       </header>
 
-      <FirstUseGuide
+      {user && <FirstUseGuide
+        userId={user.id}
         hasAccount={allCopAccounts.length + foreignAccounts.length > 0}
         hasIncome={!firstIncomeError && Boolean(firstConfirmedIncome)}
         hasExpense={Boolean(firstIncomeError || firstExpenseError || firstConfirmedExpense)}
-      />
+      />}
 
       <nav aria-label="Accesos principales" className="origin-dashboard__actions">
         {quickActions.map((action) => (

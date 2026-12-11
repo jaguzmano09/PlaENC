@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
 type FirstUseGuideProps = {
+  userId: string
   hasAccount: boolean
   hasIncome: boolean
   hasExpense: boolean
@@ -33,21 +34,24 @@ const steps = [
   },
 ] as const
 
-export function FirstUseGuide({ hasAccount, hasIncome, hasExpense }: FirstUseGuideProps) {
+export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: FirstUseGuideProps) {
   const [visible, setVisible] = useState(false)
+  const [ready, setReady] = useState(false)
+  const storageKey = `plaenc:first-use-guide:v2:${userId}`
 
   useEffect(() => {
-    if (hasExpense) return
     try {
-      setVisible(window.localStorage.getItem('plaenc:first-use-guide:v1') !== 'dismissed')
+      setVisible(!hasExpense && window.localStorage.getItem(storageKey) !== 'dismissed')
     } catch {
-      setVisible(true)
+      setVisible(!hasExpense)
     }
-  }, [hasExpense])
+    setReady(true)
+  }, [hasExpense, storageKey])
 
-  if (!visible || hasExpense) return null
+  if (!ready) return null
+  if (!visible) return <button type="button" onClick={() => setVisible(true)} className="first-use-guide__reopen">Ver guía para empezar</button>
 
-  const complete = { account: hasAccount, income: hasIncome, expense: false }
+  const complete = { account: hasAccount, income: hasIncome, expense: hasExpense }
   const currentIndex = steps.findIndex((step) => !complete[step.key])
 
   return (
@@ -60,7 +64,7 @@ export function FirstUseGuide({ hasAccount, hasIncome, hasExpense }: FirstUseGui
         </div>
         <button type="button" onClick={() => {
           try {
-            window.localStorage.setItem('plaenc:first-use-guide:v1', 'dismissed')
+            window.localStorage.setItem(storageKey, 'dismissed')
           } catch {
             // Dismissing the guide still works when browser storage is unavailable.
           }

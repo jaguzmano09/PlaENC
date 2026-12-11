@@ -56,7 +56,7 @@ export default async function CuentasPage({
   const supabase = await createClient()
   const periodMonth = yearMonthToDate(yearMonth)
 
-  const [{ data: accountsData }, { data: walletsData }, { data: yieldConfigsData }, { data: yieldRatesData }, locationStatusesRaw, { data: budgetsData }] = await Promise.all([
+  const [{ data: accountsData, error: accountsError }, { data: walletsData, error: walletsError }, { data: yieldConfigsData, error: configsError }, { data: yieldRatesData, error: ratesError }, locationStatusesRaw, { data: budgetsData, error: budgetsError }] = await Promise.all([
     supabase.from('accounts').select('id, name, category_id, has_wallets, is_active, currency_code').order('name'),
     supabase.from('wallets').select('id, name, account_id, category_id, is_active').order('name'),
     supabase.from('yield_configs').select('id, account_id, wallet_id, start_date, is_active'),
@@ -64,6 +64,7 @@ export default async function CuentasPage({
     getExpenseLocationStatuses(supabase, periodMonth),
     supabase.from('wallet_budgets').select('wallet_id, account_id, assigned_amount, rollover_amount, total_budget, alert_threshold_percent').eq('period_month', periodMonth),
   ])
+  if (accountsError || walletsError || configsError || ratesError || budgetsError) throw new Error('Account data could not be loaded')
   const currencies = Array.from(new Set((accountsData ?? []).map((account) => account.currency_code)))
   const summaries = await Promise.all(currencies.map(async (currency) => [currency, await getMonthSummary(supabase, periodMonth, currency)] as const))
   const summaryByCurrency = new Map(summaries)

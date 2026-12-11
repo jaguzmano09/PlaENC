@@ -55,7 +55,7 @@ export default async function MercadoPage({
 }) {
   const params = await searchParams
   const supabase = await createClient()
-  const [{ data: storesData }, { data: listsData }, { data: historyData }, { data: itemNames }] = await Promise.all([
+  const [{ data: storesData, error: storesError }, { data: listsData, error: listsError }, { data: historyData, error: historyError }, { data: itemNames, error: itemNamesError }] = await Promise.all([
     supabase.from('stores').select('id, name').order('name'),
     supabase.from('shopping_lists')
       .select('id, name, store_id, status, completed_at, created_at, shopping_list_items(*)')
@@ -63,6 +63,7 @@ export default async function MercadoPage({
     supabase.from('price_history').select('id, name, name_key, store_id, unit, unit_price, observed_on').order('observed_on', { ascending: false }).limit(200),
     supabase.from('shopping_list_items').select('name, name_key, shopping_lists!inner(status, completed_at)').eq('shopping_lists.status', 'completada').order('name'),
   ])
+  if (storesError || listsError || historyError || itemNamesError) throw new Error('Shopping lists could not be loaded')
   const stores = (storesData ?? []) as Store[]
   const lists = (listsData ?? []) as unknown as List[]
   const history = (historyData ?? []) as PriceMemory[]
