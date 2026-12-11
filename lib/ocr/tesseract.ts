@@ -12,7 +12,9 @@ type TesseractWorker = Awaited<ReturnType<typeof import('tesseract.js')['createW
 let workerPromise: Promise<TesseractWorker> | undefined
 let recognitionQueue = Promise.resolve()
 const OCR_TIMEOUT_MS = 20_000
-const OCR_BATCH_TIMEOUT_MS = 10_000
+// Allow preprocessing candidates to finish on cold serverless workers while
+// staying within the action's 55-second end-to-end processing deadline.
+const OCR_BATCH_TIMEOUT_MS = 30_000
 const TESSERACT_WORKER_PATH = require.resolve('tesseract.js/src/worker-script/node/index.js')
 
 async function raceWithOcrDeadline<T>(task: Promise<T>, signal?: AbortSignal): Promise<T> {
