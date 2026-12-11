@@ -478,7 +478,7 @@ export default async function DashboardHomePage({
               <strong>{categoryHighlight.name}</strong>{' '}
               {categoryHighlight.remaining < 0
                 ? 'tiene un disponible negativo de ' + formatCOP(Math.abs(categoryHighlight.remaining)) + '.'
-                : 'ha usado ' + categoryHighlight.percent.toFixed(0) + '% de sus fondos para gastar; disponible ' + formatCOP(categoryHighlight.remaining) + '.'}
+                : 'ha usado ' + categoryHighlight.percent.toFixed(0) + '% de su total del período; disponible ' + formatCOP(categoryHighlight.remaining) + '.'}
             </p>
           )}
           {accountHighlight && (

@@ -311,6 +311,13 @@ a { color: inherit; text-decoration: none; }
 .context-chart__plot-scroll { max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
 .context-chart__plot-scroll:focus-visible { outline:2px solid var(--origin-pine); outline-offset:2px; }
 .context-chart__mobile-hint { display:none; }
+.daily-movement__all { margin-top:1rem; padding:1rem; border-left:3px solid var(--origin-pine); background:rgb(var(--paper) / .8); }
+.daily-movement__all p { color:var(--origin-muted); font-size:.75rem; line-height:1.5; }
+.daily-movement__all dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem 1rem; margin-top:.75rem; }
+.daily-movement__all dl > div { min-width:0; }
+.daily-movement__all dt { display:flex; align-items:center; gap:.4rem; color:var(--origin-muted); font-size:.75rem; line-height:1.35; }
+.daily-movement__all dt i { flex:none; width:.55rem; height:.55rem; border-radius:50%; }
+.daily-movement__all dd { margin-top:.25rem; color:var(--origin-pine); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .daily-movement__selected { display:grid; gap:.2rem; margin-top:1rem; padding:1rem; border-left:3px solid var(--origin-pine); background:rgb(var(--paper) / .8); }
 .daily-movement__selected span, .daily-movement__selected small { color:var(--origin-muted); font-size:.75rem; line-height:1.5; }
 .daily-movement__selected strong { color:var(--origin-pine); font-size:clamp(1.2rem,5vw,1.65rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
