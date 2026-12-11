@@ -182,36 +182,39 @@ export default async function DashboardHomePage({
     const total = budget.spent + budget.available
     const spent = budget.spent
     return {
+      id: budget.category_id,
       name: categoryNameById.get(budget.category_id) ?? 'Categoría',
       total,
       spent,
       remaining: budget.available,
       percent: total > 0 ? (spent / total) * 100 : 0,
+      threshold: budget.alert_threshold_percent ?? 80,
     }
   })
   const categoryHighlight = categoryHighlights
-    .filter((category) => category.remaining < 0 || (category.total > 0 && category.percent >= 80))
+    .filter((category) => category.remaining < 0 || (category.total > 0 && category.percent >= category.threshold))
     .sort((a, b) => {
-      const aPriority = a.remaining < 0 ? 0 : a.percent >= 80 ? 1 : 2
-      const bPriority = b.remaining < 0 ? 0 : b.percent >= 80 ? 1 : 2
+      const aPriority = a.remaining < 0 ? 0 : 1
+      const bPriority = b.remaining < 0 ? 0 : 1
       return aPriority - bPriority || b.percent - a.percent
     })[0]
   const accountHighlights = accountsWithMovement.map((account) => {
     const accountSummary = summary.accountById.get(account.id)
     const { balance, beforeOutflow: available } = getDashboardAccountAmounts(accountSummary)
     return {
+      id: account.id,
       name: account.name,
       balance,
       percent: available > 0 ? (balance / available) * 100 : null,
     }
   })
-  const accountHighlight = accountHighlights
+  const flaggedAccounts = accountHighlights
     .filter((account) => account.balance < 0 || (account.percent !== null && account.percent <= 20))
     .sort((a, b) => {
       const aPriority = a.balance < 0 ? 0 : a.percent !== null && a.percent <= 20 ? 1 : 2
       const bPriority = b.balance < 0 ? 0 : b.percent !== null && b.percent <= 20 ? 1 : 2
       return aPriority - bPriority || (a.percent ?? 0) - (b.percent ?? 0)
-    })[0]
+    })
   const quickActions = [
     { href: '/transacciones/nueva', label: 'Registrar movimiento' },
     { href: '/transacciones/ocr', label: 'Registrar factura' },
@@ -335,8 +338,6 @@ export default async function DashboardHomePage({
       })).sort((a, b) => b.spent - a.spent || b.budget - a.budget),
     })),
   ]
-  const activePeriodDestinations = dashboardDestinations
-    .filter((destination) => destination.isActive && (destination.hasActivity || destination.hasPeriodAssignment))
   const foreignAccountRows = foreignAccounts.map((account) => {
     const currencySummary = foreignSummaries.get(account.currency_code)
     const periodEntry = currencySummary?.accountById.get(account.id)
@@ -356,23 +357,11 @@ export default async function DashboardHomePage({
     balance: foreignSummaries.get(account.currency_code)?.accountById.get(account.id)?.balance ?? 0,
     rate: foreignCopRates[account.currency_code],
   }})
-  const activeForeignAccountCount = foreignAccountRows.filter((row) => row.activeThisPeriod).length
-  const isCurrentPeriod = selectedPeriod === todayInBogota().slice(0, 7)
-  const copDailyFlows = summary.dailyFlowsByCurrency.get('COP')
-  const spotlightDate = isCurrentPeriod ? todayInBogota() : Array.from(copDailyFlows?.keys() ?? []).sort().at(-1)
-  const spotlightFlow = spotlightDate ? copDailyFlows?.get(spotlightDate) : null
-  const dayLabel = isCurrentPeriod ? 'Hoy' : spotlightDate ? `El ${spotlightDate.slice(8, 10)}/${spotlightDate.slice(5, 7)}` : ''
-  const leadingExpense = spotlightDate
-    ? Array.from(summary.expenseCharts.dailyCategories.get(spotlightDate) ?? []).sort((a, b) => b[1] - a[1])[0]
-    : null
-  const featuredDestination = activePeriodDestinations
-    .filter((destination) => destination.available !== null)
-    .sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0) || b.spent - a.spent)[0]
-  const periodNotices = [
-    ...(spotlightFlow?.expense ? [{ id: 'expense', title: `${dayLabel} gastaste`, value: formatCOP(spotlightFlow.expense), detail: leadingExpense ? `Principalmente en ${categoryNameById.get(leadingExpense[0]) ?? 'una categoría'}.` : 'Gastos confirmados en COP.' }] : []),
-    ...(spotlightFlow?.transferOut ? [{ id: 'transfer', title: `${dayLabel} moviste entre cuentas`, value: formatCOP(spotlightFlow.transferOut), detail: 'Salidas en COP; las transferencias no aumentan el gasto total.' }] : []),
-    ...(featuredDestination ? [{ id: 'available', title: featuredDestination.isPocket ? `${featuredDestination.accountName} / ${featuredDestination.name}` : featuredDestination.name, value: formatCOP(featuredDestination.available!), detail: 'Disponible de este período en la cuenta o bolsillo.' }] : []),
-  ]
+  const categoryDestinations = dashboardDestinations.filter((destination) => destination.categoryId === categoryHighlight?.id)
+  const accountHighlight = flaggedAccounts.find((account) => {
+    const destinations = dashboardDestinations.filter((destination) => destination.accountId === account.id)
+    return !(categoryHighlight && destinations.length === 1 && destinations[0].categoryId === categoryHighlight.id)
+  })
 
   return (
     <div className="origin-dashboard">
@@ -462,23 +451,19 @@ export default async function DashboardHomePage({
 
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">
-          <h2 id="attention-title">Tu período en pocas señales</h2>
+          <h2 id="attention-title">Avisos para ti</h2>
         </div>
-        <div className="origin-dashboard__attention-grid">
-          <div className="origin-dashboard__attention-group">
-            <h3>Movimientos y disponible</h3>
-            {periodNotices.length ? <ul className="origin-dashboard__notice-list">{periodNotices.map((notice) => <li key={notice.id}><span><strong>{notice.title}</strong><small>{notice.detail}</small></span><b>{notice.value}</b></li>)}</ul> : <p>Sin movimientos confirmados ni disponible asignado en COP para este período.</p>}
-            {activeForeignAccountCount > 0 && <p className="origin-dashboard__foreign-note">{activeForeignAccountCount} {activeForeignAccountCount === 1 ? 'cuenta activa' : 'cuentas activas'} en otras monedas; consulta su valor original abajo.</p>}
-            <a href="#destinations-title" className="context-text-link">Ver cuentas y bolsillos</a>
-          </div>
-          <div className="origin-dashboard__attention-group origin-dashboard__attention-list">
-            <h3>Avisos de presupuesto</h3>
+        <div className="origin-dashboard__attention-group origin-dashboard__attention-list">
+          <p className="is-clear">Alertas de presupuestos y cuentas en COP para el período seleccionado.</p>
+          {pendingCount > 0 && <p><strong>{pendingCount} {pendingCount === 1 ? 'movimiento pendiente de revisión' : 'movimientos pendientes de revisión'}</strong> · Incluye todos los períodos. <Link href="/revision" className="context-text-link">Ir a revisión</Link></p>}
           {categoryHighlight && (
             <p className={categoryHighlight.remaining < 0 ? 'is-negative' : 'is-warning'}>
               <strong>{categoryHighlight.name}</strong>{' '}
               {categoryHighlight.remaining < 0
                 ? 'tiene un disponible negativo de ' + formatCOP(Math.abs(categoryHighlight.remaining)) + '.'
                 : 'ha usado ' + categoryHighlight.percent.toFixed(0) + '% de sus recursos del período; disponible ' + formatCOP(categoryHighlight.remaining) + '.'}
+              {categoryDestinations.length === 1 && <> {categoryDestinations[0].isPocket ? `${categoryDestinations[0].accountName} / ${categoryDestinations[0].name}.` : `${categoryDestinations[0].name}.`}</>}{' '}
+              <Link href={`/presupuestos/categorias?month=${selectedPeriod}#categoria-${categoryHighlight.id}-cop`} className="context-text-link">Ver presupuesto</Link>
             </p>
           )}
           {accountHighlight && (
@@ -486,20 +471,15 @@ export default async function DashboardHomePage({
               <strong>{accountHighlight.name}</strong>{' '}
               {accountHighlight.balance < 0
                 ? 'tiene un disponible calculado negativo de ' + formatCOP(Math.abs(accountHighlight.balance)) + '.'
-                : 'conserva ' + (accountHighlight.percent ?? 0).toFixed(0) + '% del valor calculado antes de gastos (' + formatCOP(accountHighlight.balance) + ').'}
+                : 'conserva ' + (accountHighlight.percent ?? 0).toFixed(0) + '% del valor calculado antes de gastos (' + formatCOP(accountHighlight.balance) + ').'}{' '}
+              <Link href="#destinations-title" className="context-text-link">Ver cuentas y bolsillos</Link>
             </p>
           )}
-          {!categoryHighlight && !accountHighlight && (
-            <p className="is-clear">Sin alertas de fondos o cuentas para este período.</p>
+          {!pendingCount && !categoryHighlight && !accountHighlight && (
+            <p className="is-clear">No hay alertas en COP ni movimientos pendientes de revisión.</p>
           )}
-            {(categoryHighlight || accountHighlight) && <Link href={categoryHighlight ? `/presupuestos/categorias?month=${selectedPeriod}` : '#destinations-title'} className="context-text-link">{categoryHighlight ? 'Ver presupuestos' : 'Ver cuentas y bolsillos'}</Link>}
-          </div>
         </div>
       </section>
-      {pendingCount > 0 && <section aria-labelledby="review-title" className="origin-dashboard__attention">
-        <div className="origin-dashboard__section-heading"><h2 id="review-title">Movimientos por revisar</h2><Link href="/revision" className="text-sm font-semibold text-ledger-green underline underline-offset-4">Ir a revisión</Link></div>
-        <p className="text-sm text-ledger-muted"><strong>{pendingCount} {pendingCount === 1 ? 'movimiento pendiente' : 'movimientos pendientes'}</strong> · El conteo incluye todos los períodos.</p>
-      </section>}
 
       <details open aria-labelledby="expense-charts-title" className="origin-dashboard__charts dashboard-section">
         <summary className="origin-dashboard__section-heading">
