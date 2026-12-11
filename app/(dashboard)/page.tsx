@@ -400,31 +400,28 @@ export default async function DashboardHomePage({
       <section aria-label="Resumen financiero del período" className={`origin-dashboard__summary${foreignTotals.length ? " has-currencies" : ""}`}>
         <div className="origin-dashboard__available">
           <div>
-            <h2 className="text-base font-semibold text-white">Lo que queda en tus presupuestos</h2>
+            <h2 className="text-base font-semibold text-white">Disponible en tus presupuestos</h2>
             <p className="origin-dashboard__available-value">{formatCOP(categoryBudgetStats.available)}</p>
             <p className="mt-2 text-sm text-white/85">COP · {formatYearMonth(selectedPeriod)}</p>
+            <p className="mt-2 text-sm leading-6 text-white/85">En cuentas y bolsillos con categoría asignada.</p>
           </div>
           <div className="dashboard-balance-equation" aria-label="Composición del disponible">
             <span>Presupuesto<strong>{formatCOP(categoryBudgetStats.total)}</strong></span>
             <span>− Gastos<strong>{formatCOP(categoryBudgetStats.spent)}</strong></span>
-            <span>+ Ajustes netos<strong>{formatCOP(categoryBudgetStats.available - categoryBudgetStats.total + categoryBudgetStats.spent)}</strong></span>
+            <span>Ajustes netos<strong>{formatCOP(categoryBudgetStats.available - categoryBudgetStats.total + categoryBudgetStats.spent)}</strong></span>
           </div>
-          <p className="max-w-sm text-sm leading-6 text-white/80">
-            Los ajustes incluyen transferencias, ahorro y rendimiento estimado. No es un saldo bancario verificado.
-          </p>
+          <details className="dashboard-balance-explanation"><summary>¿Cómo se calcula?</summary><p>El presupuesto incluye lo asignado y el sobrante anterior. Se restan los gastos y se aplican ajustes como transferencias, ahorro y rendimiento estimado. El resultado no es un saldo bancario verificado.</p><a href="#dashboard-calculation">Ver el cálculo completo</a></details>
         </div>
-        <dl className="origin-dashboard__period-ledger">
-          <div><dt>Ingresos confirmados · COP</dt><dd>{formatCOP(summary.totals.ingreso)}</dd></div>
-          <div><dt>Categorías con actividad o presupuesto</dt><dd>{categoryBudgetsWithActivity.length}</dd></div>
-          <div className="origin-dashboard__period-note"><dt>¿Cómo leer este resumen?</dt><dd>El disponible reúne tus cuentas y bolsillos COP con categoría. El presupuesto incluye la asignación y el sobrante anterior. Los ingresos son movimientos del mes; no se suman otra vez al disponible. <a href="#dashboard-calculation">Ver el cálculo completo</a></dd></div>
-        </dl>
+        <div className="origin-dashboard__period-ledger origin-dashboard__income">
+          <h2>Ingresos del mes</h2><p className="origin-dashboard__income-value">{formatCOP(summary.totals.ingreso)}</p><p className="origin-dashboard__income-note">COP · movimientos confirmados</p><p className="origin-dashboard__income-note">La parte asignada ya está incluida en tus presupuestos.</p>
+        </div>
         {foreignTotals.length > 0 && (
           <div className="origin-dashboard__currencies">
             <div className="flex items-baseline justify-between gap-3">
               <h2>Otras monedas</h2>
               <span className="text-xs text-ledger-muted">{foreignTotals.length} {foreignTotals.length === 1 ? 'moneda' : 'monedas'}</span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-ledger-muted">Resultado calculado del período en moneda original. La conversión es una referencia diaria, no una tasa de tu operación.</p>
+            <p className="mt-1 text-xs leading-5 text-ledger-muted">Resultado calculado de tus cuentas en moneda original.</p>
             <dl className="mt-3 space-y-2">
               {foreignTotals.map((item) => (
                 <div key={item.currency} className="origin-dashboard__currency-row">
@@ -436,15 +433,15 @@ export default async function DashboardHomePage({
                     {item.rate && <span className="block text-xs text-ledger-muted">1 {item.currency} = {formatCOP(item.rate.rateToCop)} · {item.rate.rateDate}</span>}
                     {!item.rate && <span className="block text-xs text-amber-800">Sin tasa de referencia disponible</span>}
                   </dt>
-                  <dd>{item.rate ? formatCOP(item.amount * item.rate.rateToCop) : '—'}</dd>
+                  <dd>{item.rate ? <><small>Referencia en COP</small>{formatCOP(item.amount * item.rate.rateToCop)}</> : '—'}</dd>
                 </div>
               ))}
             </dl>
-            <div className="origin-dashboard__currency-total">
+            {foreignTotals.length > 1 && <div className="origin-dashboard__currency-total">
               <span>Equivalente referencial en COP</span>
               <strong>{missingForeignRates === foreignTotals.length ? 'Sin tasas disponibles' : formatCOP(foreignTotalCop)}</strong>
               {missingForeignRates > 0 && <small>{missingForeignRates} {missingForeignRates === 1 ? 'moneda sin tasa; no incluida' : 'monedas sin tasa; no incluidas'}.</small>}
-            </div>
+            </div>}
           </div>
         )}
       </section>

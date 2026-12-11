@@ -265,6 +265,10 @@ a { color: inherit; text-decoration: none; }
 .origin-dashboard__currency-total { display: grid; gap: .35rem; padding-top: .8rem; }
 .origin-dashboard__currency-total strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .origin-dashboard__currency-total small { font-size: .75rem; color: rgb(var(--roast)); }
+.origin-dashboard__income h2 { color:var(--origin-pine); font-weight:650; font-size:.9rem; }
+.origin-dashboard__income .origin-dashboard__income-value { margin-top:.5rem; color:var(--origin-pine); font-size:clamp(1.4rem,2.5vw,2rem); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.origin-dashboard__income-note { margin-top:.4rem; max-width:24rem; color:var(--origin-muted); font-size:.8rem; line-height:1.5; }
+.origin-dashboard__currency-row dd small { display:block; color:var(--origin-muted); font-size:.7rem; font-weight:400; }
 @media(max-width:640px) {
   .origin-dashboard__period-ledger, .origin-dashboard__currencies { min-width:0; padding:.9rem; }
   .origin-dashboard__currency-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.25rem; }
@@ -654,6 +658,11 @@ a { color: inherit; text-decoration: none; }
 .dashboard-balance-equation { display:grid; gap:.65rem; padding-block:1rem; border-block:1px solid rgb(255 255 255 / .25); }
 .dashboard-balance-equation > span { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem; font-size:.8rem; color:rgb(255 255 255 / .9); }
 .dashboard-balance-equation strong { color:white; font-variant-numeric:tabular-nums; }
+@media(min-width:640px) { .dashboard-balance-equation { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; } .dashboard-balance-equation > span { display:grid; align-content:start; gap:.3rem; min-width:0; } .dashboard-balance-equation strong { overflow-wrap:anywhere; } }
+.dashboard-balance-explanation { max-width:32rem; color:rgb(255 255 255 / .85); font-size:.8rem; line-height:1.6; }
+.dashboard-balance-explanation summary { min-height:2.75rem; display:flex; align-items:center; width:fit-content; cursor:pointer; color:white; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.dashboard-balance-explanation p { margin-bottom:.5rem; }
+.dashboard-balance-explanation a { color:white; text-decoration:underline; text-underline-offset:3px; }
 .origin-dashboard__available-value { letter-spacing:-.035em; }
 .budget-spending { grid-column:1 / -1; min-width:0; border-top:1px solid var(--origin-line); padding-top:1.5rem; }
 .budget-spending__heading { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:.5rem 1rem; }
