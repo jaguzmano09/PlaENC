@@ -316,13 +316,21 @@ a { color: inherit; text-decoration: none; }
 .daily-movement__groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin-top:.75rem; }
 .daily-movement__groups section { min-width:0; padding:.75rem; border:1px solid var(--origin-line); border-radius:.6rem; background:rgb(var(--paper) / .7); }
 .daily-movement__groups h4 { display:grid; gap:.2rem; font-size:.78rem; color:var(--origin-muted); }
-.daily-movement__groups h4 strong { color:var(--origin-pine); font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.daily-movement__groups .daily-movement__total { display:grid; gap:.15rem; margin-top:.5rem; }
+.daily-movement__total strong { color:var(--origin-pine); font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.daily-movement__groups details { margin-top:.4rem; font-size:.75rem; }
+.daily-movement__groups summary { min-height:2.75rem; display:flex; align-items:center; color:var(--origin-pine); cursor:pointer; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.daily-movement__groups .daily-movement__empty { margin-top:.65rem; }
 .daily-movement__all dl { display:grid; gap:.55rem; margin-top:.75rem; }
 .daily-movement__all dl > div { min-width:0; }
 .daily-movement__all dt { display:flex; align-items:center; gap:.4rem; color:var(--origin-muted); font-size:.75rem; line-height:1.35; }
 .daily-movement__all dt i { flex:none; width:.55rem; height:.55rem; border-radius:50%; }
 .daily-movement__all dd { margin-top:.25rem; color:var(--origin-pine); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .daily-movement__all .daily-movement__note { margin-top:.8rem; }
+.daily-movement__legend { display:flex; flex-wrap:wrap; gap:.45rem 1rem; margin-top:1rem; color:var(--origin-muted); font-size:.75rem; }
+.daily-movement__legend li { display:flex; align-items:center; gap:.4rem; }
+.daily-movement__legend i { flex:none; width:.55rem; height:.55rem; border-radius:50%; }
+@media(max-width:360px) { .daily-movement__groups { grid-template-columns:minmax(0,1fr); } }
 .daily-movement__selected { display:grid; gap:.2rem; margin-top:1rem; padding:1rem; border-left:3px solid var(--origin-pine); background:rgb(var(--paper) / .8); }
 .daily-movement__selected span, .daily-movement__selected small { color:var(--origin-muted); font-size:.75rem; line-height:1.5; }
 .daily-movement__selected strong { color:var(--origin-pine); font-size:clamp(1.2rem,5vw,1.65rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
