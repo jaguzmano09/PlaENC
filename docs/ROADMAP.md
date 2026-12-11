@@ -188,6 +188,8 @@ First-use follow-up: the guide can be reopened after dismissal or completion, an
 
 Further error-state review: transaction history filters and editing, rules, email settings and account-deletion status now surface failed queries instead of showing misleading missing data. Transaction entry reports a failed period-budget lookup and offers retry rather than displaying an indefinite loading state. Authenticated walkthrough and injected-failure verification remain open.
 
+Shopping checkout now previews unsaved quantity and price edits in the consolidated total and item breakdown, while continuing to require the edits to be saved before preparing the purchase. Authenticated checkout verification remains open.
+
 ### Deliverables and exit criteria
 
 A new synthetic user completes the agreed first journey without SQL, hidden setup, or instructions from the creator. Recovery works end to end, and empty states distinguish no data from loading/error conditions.

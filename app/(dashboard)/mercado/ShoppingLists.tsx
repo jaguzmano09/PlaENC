@@ -168,8 +168,10 @@ export function ShoppingLists({
         const selectedLists = lists.filter((list) => list.status === 'activa' && selectedForPurchase.has(list.id))
         const selectedHasUnsavedChanges = selectedLists.some((list) => list.shopping_list_items.some((item) => dirtyItems[item.id]))
         const selectedItems = selectedLists.flatMap((list) => list.shopping_list_items).filter(isItemChecked)
-        const missingPrices = selectedItems.filter((item) => item.actual_unit_price === null)
-        const purchaseTotal = selectedItems.reduce((sum, item) => sum + item.quantity * (item.actual_unit_price ?? 0), 0)
+        const priceFor = (item: Item) => Object.prototype.hasOwnProperty.call(priceOverrides, item.id) ? priceOverrides[item.id] : item.actual_unit_price
+        const quantityFor = (item: Item) => quantityOverrides[item.id] ?? item.quantity
+        const missingPrices = selectedItems.filter((item) => priceFor(item) == null)
+        const purchaseTotal = selectedItems.reduce((sum, item) => sum + quantityFor(item) * (priceFor(item) ?? 0), 0)
         const canPrepare = selectedItems.length > 0 && missingPrices.length === 0 && purchaseTotal > 0 && !selectedHasUnsavedChanges && pendingToggleIds.size === 0
         return <form action={createShoppingPurchaseDraft} className="market-checkout mt-4" aria-label="Compra consolidada">
           <div><h3>Compra consolidada</h3><p>{selectedItems.length} {selectedItems.length === 1 ? 'artículo marcado' : 'artículos marcados'} en {selectedLists.length} {selectedLists.length === 1 ? 'lista' : 'listas'}</p></div>
@@ -177,8 +179,8 @@ export function ShoppingLists({
           {missingPrices.length > 0 && <p role="status" className="market-checkout__notice">Falta guardar el precio real de {missingPrices.length} {missingPrices.length === 1 ? 'artículo' : 'artículos'}. La compra incluirá todos los marcados; ninguno quedará fuera.</p>}
           {selectedItems.length === 0 && <p role="status" className="market-checkout__notice">Marca al menos un artículo de las listas incluidas.</p>}
           {selectedItems.length > 0 && missingPrices.length === 0 && purchaseTotal <= 0 && <p role="status" className="market-checkout__notice">El total de la compra debe ser mayor que cero.</p>}
-          {selectedHasUnsavedChanges && <p role="status" className="market-checkout__notice">Guarda los cambios de precio o cantidad antes de continuar.</p>}
-          <details className="market-checkout__review"><summary>Revisar artículos incluidos</summary><ul>{selectedItems.map((item) => <li key={item.id}><span>{item.name} · {item.quantity} {item.unit}</span><strong>{item.actual_unit_price === null ? 'Sin precio real' : money(item.quantity * item.actual_unit_price)}</strong></li>)}</ul></details>
+          {selectedHasUnsavedChanges && <p role="status" className="market-checkout__notice">El total incluye cambios aún sin guardar. Guárdalos antes de continuar.</p>}
+          <details className="market-checkout__review"><summary>Revisar artículos incluidos</summary><ul>{selectedItems.map((item) => <li key={item.id}><span>{item.name} · {quantityFor(item)} {item.unit}</span><strong>{priceFor(item) == null ? 'Sin precio real' : money(quantityFor(item) * (priceFor(item) ?? 0))}</strong></li>)}</ul></details>
           {selectedLists.map((list) => <input key={list.id} type="hidden" name="list_id" value={list.id} />)}
           <PendingSubmitButton pendingLabel="Preparando compra..." disabled={!canPrepare} className="btn btn-primary market-checkout__action">Revisar y registrar gasto</PendingSubmitButton>
         </form>
