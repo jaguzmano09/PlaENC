@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { validTransactionFields } from '@/lib/finance/validate-transaction'
 import { buildOcrReviewMetadata } from '@/lib/ocr/review-metrics'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
+import type { Json } from '@/src/types/database.types'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_PATTERN.test(value)
@@ -145,6 +146,44 @@ export async function discardTransaction(formData: FormData) {
   revalidatePath('/revision')
   revalidatePath('/transacciones')
   redirect('/transacciones')
+}
+
+export async function reclassifyOcrDraftAsTransfer(formData: FormData) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const id = formData.get('id')
+  if (!isUuid(id)) redirect('/revision?error=unavailable')
+
+  const { data: draft, error } = await supabase.from('transactions')
+    .select('id, occurred_at, amount, description, account_id, wallet_id, raw_data')
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .eq('source', 'ocr')
+    .eq('status', 'pendiente_revision')
+    .maybeSingle()
+  if (error || !draft) redirect('/revision?error=unavailable')
+
+  const rawData = draft.raw_data && typeof draft.raw_data === 'object' && !Array.isArray(draft.raw_data)
+    ? draft.raw_data as Record<string, unknown>
+    : {}
+  const { data: updated, error: updateError } = await supabase.from('transactions')
+    .update({ status: 'descartada', raw_data: { ...rawData, review_action: 'reclassified_as_transfer' } as Json })
+    .eq('id', draft.id)
+    .eq('user_id', user.id)
+    .eq('source', 'ocr')
+    .eq('status', 'pendiente_revision')
+    .select('id')
+  if (updateError || !updated?.length) redirect('/revision?error=unavailable')
+
+  revalidatePath('/revision')
+  const params = new URLSearchParams({ type: 'Transferencia' })
+  if (Number(draft.amount) > 0) params.set('amount', String(draft.amount))
+  if (draft.occurred_at) params.set('occurred_at', draft.occurred_at)
+  if (draft.description) params.set('description', draft.description)
+  if (draft.account_id) params.set('account_id', draft.account_id)
+  if (draft.wallet_id) params.set('wallet_id', draft.wallet_id)
+  redirect(`/transacciones/nueva?${params.toString()}`)
 }
 
 export async function resolveDuplicate(formData: FormData) {

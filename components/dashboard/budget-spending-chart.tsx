@@ -99,9 +99,9 @@ export default function BudgetSpendingChart({ currencies, period }: { currencies
             <h4>{selected.name}</h4>
             <p className="mt-1 text-sm text-ledger-muted">{slices.length > 1 ? `${total > 0 ? (selected.spent / total * 100).toFixed(1) : '0'}% del gasto en ${currency}` : spentPercent !== null ? `${spentPercent.toFixed(1)}% de los fondos para gastar` : `Movimientos en ${currency}`}</p>
             <dl className="budget-spending__metrics">
-              <div><dt>Fondos para gastar este período</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
-              <div><dt>Gasto confirmado</dt><dd>{money(selected.spent)}</dd></div>
-              <div><dt>Disponible actual del período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
+              <div className={`budget-spending__available${selected.available !== null && selected.available < 0 ? ' is-negative' : ''}`}><dt>Te queda este período</dt><dd>{selected.available === null ? 'Sin presupuesto' : money(selected.available)}</dd></div>
+              <div><dt>Fondos para gastar</dt><dd>{selected.spendable === null ? 'Sin fondos calculados' : money(selected.spendable)}</dd></div>
+              <div><dt>Ya gastaste</dt><dd>{money(selected.spent)}</dd></div>
             </dl>
             {selected.available !== null && selected.available < 0 && <p className="budget-spending__warning">Disponible negativo: {money(Math.abs(selected.available))} por cubrir.</p>}
             {selected.available !== null && selected.available >= 0 && spentPercent !== null && spentPercent >= alertThreshold && <p className="budget-spending__warning">Se alcanzó el umbral de {alertThreshold}% de los fondos para gastar; queda {money(selected.available)} disponible.</p>}

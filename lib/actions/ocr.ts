@@ -168,8 +168,11 @@ export async function createTransactionFromReceipt(formData: FormData) {
         processingController.signal,
       )
       documentKind = ocrResult.documentKind ?? classifyReceiptDocument(ocrResult.text)
-      if (documentKind !== 'transfer') {
-        const parsed = parseOcrText(ocrResult.text)
+      const parsed = parseOcrText(ocrResult.text)
+      if (documentKind === 'transfer') {
+        partialExtraction = parsed
+        extractionEngine = 'tesseract-local'
+      } else {
         if (isUsableExtraction(parsed) && !ocrResult.amountConflict && !ocrResult.dateConflict) {
           extracted = { ...parsed, suggested_category: '' }
           extractionEngine = 'tesseract-local'

@@ -9,9 +9,9 @@ import { NuevaTransaccionForm } from './NuevaTransaccionForm'
 export default async function NuevaTransaccionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string }>
+  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string; account_id?: string; wallet_id?: string }>
 }) {
-  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id } = await searchParams
+  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id, account_id, wallet_id } = await searchParams
   const supabase = await createClient()
   const today = todayInBogota()
   const defaultOccurredAt = occurred_at || today
@@ -49,6 +49,8 @@ export default async function NuevaTransaccionPage({
         wallets={wallets ?? []}
         error={error}
         initialType={purchase_draft_id ? 'Gasto' : type === 'Ingreso' || type === 'Gasto' || type === 'Transferencia' || type === 'Inversion' ? type : 'Gasto'}
+        initialAccountId={account_id}
+        initialWalletId={wallet_id}
         currentPeriodMonth={currentPeriodMonth}
         locationStatuses={locationStatuses}
         purchaseDraftId={purchase_draft_id}

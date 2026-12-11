@@ -26,6 +26,8 @@ export function NuevaTransaccionForm({
   error,
   initialValues,
   initialType = 'Gasto',
+  initialAccountId,
+  initialWalletId,
   currentPeriodMonth,
   locationStatuses: initialLocationStatuses,
   purchaseDraftId,
@@ -37,6 +39,8 @@ export function NuevaTransaccionForm({
   error?: string
   initialValues?: { occurredAt?: string; description?: string; amount?: string }
   initialType?: typeof TYPES[number]
+  initialAccountId?: string
+  initialWalletId?: string
   currentPeriodMonth: string
   locationStatuses: ExpenseLocationStatusWithYield[]
   purchaseDraftId?: string
@@ -57,9 +61,9 @@ export function NuevaTransaccionForm({
   const [savingsOperation, setSavingsOperation] = useState<'ingreso' | 'retiro'>('ingreso')
   const [categoryId, setCategoryId] = useState('')
   const [reassignSourceCategory, setReassignSourceCategory] = useState(false)
-  const [accountId, setAccountId] = useState(selectableAccounts[0]?.id ?? '')
-  const [walletId, setWalletId] = useState('')
-  const [destinationAccountId, setDestinationAccountId] = useState(selectableAccounts[1]?.id ?? selectableAccounts[0]?.id ?? '')
+  const [accountId, setAccountId] = useState(selectableAccounts.find((account) => account.id === initialAccountId)?.id ?? selectableAccounts[0]?.id ?? '')
+  const [walletId, setWalletId] = useState(initialWalletId && wallets.some((wallet) => wallet.id === initialWalletId && wallet.account_id === (initialAccountId ?? selectableAccounts[0]?.id)) ? initialWalletId : '')
+  const [destinationAccountId, setDestinationAccountId] = useState(selectableAccounts.find((account) => account.id !== (initialAccountId ?? selectableAccounts[0]?.id))?.id ?? selectableAccounts[0]?.id ?? '')
   const [destinationWalletId, setDestinationWalletId] = useState('')
   const [destinationCategoryChoice, setDestinationCategoryChoice] = useState('')
   const [reassignDestinationCategory, setReassignDestinationCategory] = useState(false)

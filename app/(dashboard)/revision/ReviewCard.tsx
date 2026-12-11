@@ -1,8 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { confirmTransaction, discardTransaction } from '@/lib/actions/review'
-import Link from 'next/link'
+import { confirmTransaction, discardTransaction, reclassifyOcrDraftAsTransfer } from '@/lib/actions/review'
 import { formatMoney } from '@/lib/finance/currency'
 
 type Category = { id: string; name: string }
@@ -115,16 +114,17 @@ export function ReviewCard({ transaction, categories, accounts, wallets, periodM
           <span className="text-xs text-ledger-muted">Abrir revisión</span>
         </div>
       </summary>
-      <div className="border-t border-black/10 p-4">
+      <div className="border-t border-black/10 p-4 sm:p-6">
       {transaction.source === 'ocr' && transaction.raw_data?.engine === 'processing' && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">La lectura automática no guardó resultados. Puedes completar los campos manualmente; este borrador no afecta tus saldos ni presupuestos hasta que lo confirmes.</p>}
+      {transaction.source === 'ocr' && transaction.raw_data?.engine !== 'processing' && Number(transaction.amount) <= 0 && transaction.raw_data?.document_kind !== 'transfer' && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">No encontramos un monto confiable en esta imagen. Completa y verifica fecha, monto y descripción antes de confirmar.</p>}
       {transaction.source === 'ocr' && transaction.raw_data?.date_inferred && transaction.raw_data?.document_kind !== 'transfer' && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">No pudimos identificar una fecha confiable del comprobante. Selecciónala antes de confirmar.</p>}
       {transaction.source === 'ocr' && transaction.raw_data?.amount_conflict && transaction.raw_data?.document_kind !== 'transfer' && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Las lecturas automáticas dieron montos distintos. Escribe el total del comprobante antes de confirmar.</p>}
-      {transaction.source === 'ocr' && transaction.raw_data?.document_kind === 'transfer' && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Este archivo parece un comprobante de transferencia entre cuentas. No lo confirmes como gasto. <Link href="/transacciones/nueva" className="font-semibold underline">Registra la transferencia</Link> y descarta este borrador.</p>}
+      {transaction.source === 'ocr' && <section role={transaction.raw_data?.document_kind === 'transfer' ? 'alert' : undefined} className={`mb-4 rounded-xl p-4 text-sm leading-6 ${transaction.raw_data?.document_kind === 'transfer' ? 'border border-amber-300 bg-amber-50 text-amber-950' : 'border border-ledger-line bg-ledger-paper/65 text-ledger-text'}`}><h3 className="font-semibold">{transaction.raw_data?.document_kind === 'transfer' ? 'Parece una transferencia entre cuentas' : '¿Este comprobante era una transferencia?'}</h3><p className="mt-1 text-ledger-muted">Al continuar, este borrador se marcará como descartado para evitar registrarlo dos veces. La transferencia solo se guardará cuando revises y confirmes el siguiente formulario.</p><form action={reclassifyOcrDraftAsTransfer} className="mt-3"><input type="hidden" name="id" value={transaction.id} /><button type="submit" className="btn btn-secondary min-h-11 w-full sm:w-auto">Revisar como transferencia</button></form></section>}
       {transaction.raw_data?.document_kind !== 'transfer' && (
-      <form action={confirmTransaction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <form action={confirmTransaction} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <input type="hidden" name="id" value={transaction.id} />
 
-        <div className="col-span-2">
+        <div className="min-w-0 sm:col-span-2">
           <label htmlFor={fieldId('description')} className="text-xs text-ledger-muted">Descripción</label>
           <input id={fieldId('description')} name="description" defaultValue={transaction.description ?? ''} className={inputClass} />
         </div>
@@ -169,10 +169,10 @@ export function ReviewCard({ transaction, categories, accounts, wallets, periodM
           {(assignedCategoryId && (transaction.type === 'Gasto' || !reassignCategory)) && <input type="hidden" name="category_id" value={assignedCategoryId} />}
         </div>
 
-        {requiresWallet && !selectedWallet && <p role="alert" className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Selecciona un bolsillo de {selectedAccount?.name ?? 'esta cuenta'} antes de confirmar.</p>}
-        {transaction.type === 'Gasto' && (!requiresWallet || selectedWallet) && !assignedCategoryId && <p role="alert" className="col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{selectedWallet?.name ?? selectedAccount?.name ?? 'Esta ubicación'} no tiene categoría ni presupuesto asignado. Registra primero un ingreso allí para poder confirmar el gasto.</p>}
+        {requiresWallet && !selectedWallet && <p role="alert" className="min-w-0 sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Selecciona un bolsillo de {selectedAccount?.name ?? 'esta cuenta'} antes de confirmar.</p>}
+        {transaction.type === 'Gasto' && (!requiresWallet || selectedWallet) && !assignedCategoryId && <p role="alert" className="min-w-0 sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{selectedWallet?.name ?? selectedAccount?.name ?? 'Esta ubicación'} no tiene categoría ni presupuesto asignado. Registra primero un ingreso allí para poder confirmar el gasto.</p>}
 
-        <div className="col-span-2 mt-2">
+        <div className="mt-2 min-w-0 sm:col-span-2">
           <button
             type="submit"
             disabled={!canConfirm}

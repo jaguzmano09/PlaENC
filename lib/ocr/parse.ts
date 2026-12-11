@@ -33,7 +33,7 @@ function parseMoney(value: string) {
 }
 
 function findAmount(lines: string[]) {
-  const label = /\b(?:t[o0]tal|f[o0]tal|t[o0]t[aá]l|valor\s+(?:total|a\s+pagar)|a\s+pagar|pago\s+(?:realizado|total|por))\b/i
+  const label = /\b(?:t[o0]tal|f[o0]tal|t[o0]t[aá]l|valor\s+(?:total|a\s+pagar|enviado|transferido)|monto\s+(?:enviado|transferido)|total\s+debitado|a\s+pagar|pago\s+(?:realizado|total|por))\b/i
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     if (/^(?:sub\s*total|impuesto|iva|cambio|devuelta)\b/i.test(line)) continue
