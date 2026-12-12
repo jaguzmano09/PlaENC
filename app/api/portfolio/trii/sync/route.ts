@@ -17,12 +17,12 @@ export async function POST(request: NextRequest) {
   if (!trustedOrigin || request.headers.get('origin') !== trustedOrigin) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.redirect(new URL('/login', origin))
+  if (!user) return NextResponse.redirect(new URL('/login', origin), 303)
   const service = createServiceRoleClient()
   const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
-  if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin))
+  if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin), 303)
   const result = await syncConnection(service, data as Connection)
-  return NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin))
+  return NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
 }
 
 export async function GET(request: NextRequest) {
@@ -79,7 +79,7 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
     }
     return { ok: true as const }
   } catch (error) {
-    const code = error instanceof Error && ['trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable'].includes(error.message) ? error.message : 'sync_error'
+    const code = error instanceof Error && ['trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'
     return { ok: false as const, code }
   }
 }

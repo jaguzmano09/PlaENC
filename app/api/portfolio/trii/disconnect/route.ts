@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (!trustedOrigin || request.headers.get('origin') !== trustedOrigin) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.redirect(new URL('/login', origin))
+  if (!user) return NextResponse.redirect(new URL('/login', origin), 303)
   const service = createServiceRoleClient()
   const { data: connection } = await service.from('portfolio_provider_connections').select('id, provider, broker_name, token_ciphertext').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
   let providerRevoked = true
@@ -28,6 +28,6 @@ export async function POST(request: NextRequest) {
   const { error: movementError } = await service.from('portfolio_provider_movements').delete().eq('user_id', user.id).eq('connection_id', connection?.id ?? '00000000-0000-0000-0000-000000000000')
   const { error: snapshotError } = await service.from('portfolio_snapshots').delete().eq('user_id', user.id).eq('connection_id', connection?.id ?? '00000000-0000-0000-0000-000000000000')
   const { error: vaultError } = await service.from('portfolio_provider_connections').delete().eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii')
-  if (movementError || snapshotError || vaultError) return NextResponse.redirect(new URL('/inversiones?trii=disconnect_error', origin))
-  return NextResponse.redirect(new URL(`/inversiones?trii=${providerRevoked ? 'disconnected' : 'disconnected_provider'}`, origin))
+  if (movementError || snapshotError || vaultError) return NextResponse.redirect(new URL('/inversiones?trii=disconnect_error', origin), 303)
+  return NextResponse.redirect(new URL(`/inversiones?trii=${providerRevoked ? 'disconnected' : 'disconnected_provider'}`, origin), 303)
 }

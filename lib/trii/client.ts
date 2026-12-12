@@ -116,7 +116,8 @@ function collectRows(payload: unknown, positions: NormalizedPosition[], movement
     const position = normalizePosition(row)
     if (position) positions.push(position)
   }
-  return Array.isArray(parsed) || (typeof parsed === 'object' && parsed !== null)
+  // An arbitrary response object is not evidence of a successfully decoded portfolio.
+  return positions.length > 0 || (Array.isArray(parsed) && parsed.length === 0)
 }
 
 function parseStructuredPayload(payload: unknown): unknown {
@@ -135,8 +136,7 @@ function parseStructuredPayload(payload: unknown): unknown {
 function findRows(value: unknown, depth = 0): Record<string, unknown>[] {
   if (depth > 5 || !value || typeof value !== 'object') return []
   if (Array.isArray(value)) {
-    const directRows = value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
-    return directRows.length ? directRows : value.flatMap((item) => findRows(item, depth + 1))
+    return value.flatMap((item) => findRows(item, depth + 1))
   }
   const record = value as Record<string, unknown>
   for (const key of ['positions', 'holdings', 'balances', 'assets', 'movements', 'transactions', 'items', 'data', 'portfolio']) {
