@@ -1,4 +1,4 @@
-import { hasFinancialConsensus, selectOcrResult, type OcrCandidate } from './select-result.ts'
+import { selectOcrResult, type OcrCandidate } from './select-result.ts'
 
 export type OcrResult = OcrCandidate & {
   amountConflict?: boolean
@@ -102,7 +102,6 @@ export async function extractTextFromImagesWithTesseract(images: Buffer[], signa
       try {
         const result = await extractTextWithTesseract(image, batchController.signal)
         if (result.text) candidates.push(result)
-        if (hasFinancialConsensus(candidates)) break
       } catch (error) {
         if (signal?.aborted) throw error
         if (batchController.signal.aborted) break

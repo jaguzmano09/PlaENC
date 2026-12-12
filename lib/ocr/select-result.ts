@@ -3,16 +3,6 @@ import { parseOcrText } from './parse.ts'
 
 export type OcrCandidate = { text: string; confidence: number }
 
-export function hasFinancialConsensus(candidates: OcrCandidate[]) {
-  if (candidates.length < 2) return false
-  if (candidates[0].confidence < 85 || candidates[1].confidence < 85) return false
-  const first = parseOcrText(candidates[0].text)
-  const second = parseOcrText(candidates[1].text)
-  return first.amount > 0 && first.amount === second.amount
-    && Boolean(first.occurred_at) && first.occurred_at === second.occurred_at
-    && Boolean(first.description) && Boolean(second.description)
-}
-
 export function selectOcrResult(candidates: OcrCandidate[]) {
   const parsed = candidates.map((candidate) => ({ candidate, fields: parseOcrText(candidate.text) }))
   const score = (item: typeof parsed[number]) =>
