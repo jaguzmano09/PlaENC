@@ -164,3 +164,5 @@ Keep this document current as evidence changes. Do not include personal account 
 # Review center navigation
 
 The main navigation groups the review queue, categorization rules, and email settings under “Centro de revisión”. The existing `/revision`, `/reglas`, and `/correo` routes remain direct links to the corresponding sections, preserving Gmail callbacks and OCR destinations. The navigation badge counts pending and duplicate transactions plus nonzero pending rollover reviews for the current Bogotá month; query failures omit the affected count.
+
+The new transaction form derives optional destination suggestions from up to 1,000 recent owner-visible confirmed incomes and expenses. Exact normalized descriptions require at least two examples with one destination; similar phrases require two significant matching words and high overlap. Conflicting destinations suppress the suggestion. The member explicitly accepts it, and normal location, category and budget validation applies. Transfers and unconfirmed records are excluded. Persistent suggestion management and a review-center replacement for legacy rules are not implemented yet.

@@ -11,6 +11,7 @@ import { effectiveExchangeRate, formatExchangeRate, formatMoney } from '@/lib/fi
 import { CopReferenceRateField } from '@/components/transactions/CopReferenceRateField'
 import { useCopReferenceRates } from '@/lib/finance/use-cop-reference-rates'
 import type { CopReferenceRates } from '@/lib/finance/exchange-rates'
+import { suggestDestination, type DestinationPattern } from '@/lib/categorization/destination-suggestions'
 
 const TYPES = ['Gasto', 'Ingreso', 'Transferencia', 'Inversion'] as const
 
@@ -35,6 +36,7 @@ export function NuevaTransaccionForm({
   locationStatuses: initialLocationStatuses,
   purchaseDraftId,
   initialCopRates,
+  destinationPatterns,
 }: {
   categories: Category[]
   accounts: Account[]
@@ -50,6 +52,7 @@ export function NuevaTransaccionForm({
   locationStatuses: ExpenseLocationStatusWithYield[]
   purchaseDraftId?: string
   initialCopRates: CopReferenceRates
+  destinationPatterns: DestinationPattern[]
 }) {
   const selectableAccounts = purchaseDraftId ? accounts.filter((account) => account.currency_code === 'COP') : accounts
   const [step, setStep] = useState<'form' | 'confirm'>('form')
@@ -74,6 +77,7 @@ export function NuevaTransaccionForm({
   const [destinationCategoryChoice, setDestinationCategoryChoice] = useState('')
   const [reassignDestinationCategory, setReassignDestinationCategory] = useState(false)
   const [description, setDescription] = useState(initialValues?.description ?? '')
+  const [dismissedSuggestion, setDismissedSuggestion] = useState('')
   const [amount, setAmount] = useState(initialValues?.amount ?? '')
   const [destinationAmount, setDestinationAmount] = useState('')
   const [isNecessary, setIsNecessary] = useState('')
@@ -116,6 +120,10 @@ export function NuevaTransaccionForm({
   )
 
   const selectedAccount = accounts.find((a) => a.id === accountId)
+  const suggestion = suggestDestination(description, type, destinationPatterns)
+  const suggestedAccount = suggestion && selectableAccounts.find((account) => account.id === suggestion.accountId)
+  const suggestedWallet = suggestion?.walletId ? wallets.find((wallet) => wallet.id === suggestion.walletId && wallet.account_id === suggestion.accountId) : null
+  const validSuggestion = suggestion && suggestedAccount && (suggestedAccount.has_wallets ? suggestedWallet : !suggestion.walletId) && dismissedSuggestion !== `${type}:${description}` ? suggestion : null
   const walletsForAccount = useMemo(
     () => wallets.filter((w) => w.account_id === accountId),
     [wallets, accountId]
@@ -208,6 +216,11 @@ export function NuevaTransaccionForm({
         <>
           <fieldset className="workspace-form-section">
             <legend className="workspace-form-section__title">Movimiento</legend>
+            <div>
+              <label htmlFor="transaction-description" className="block text-sm text-ledger-text">Descripción</label>
+              <input id="transaction-description" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
+              {validSuggestion && suggestedAccount && <div className="mt-3 rounded-xl border border-ledger-green/20 bg-ledger-green/5 p-3 text-sm"><p>Según tus movimientos anteriores, ¿quieres usar <strong>{suggestedAccount.name}{suggestedWallet ? ` / ${suggestedWallet.name}` : ''}</strong>?</p><div className="mt-2 flex flex-wrap gap-3"><button type="button" className="btn btn-secondary" onClick={() => { setAccountId(validSuggestion.accountId); setWalletId(validSuggestion.walletId ?? ''); setCategoryId(''); setReassignSourceCategory(false); setDestinationAmount(''); setDismissedSuggestion(`${type}:${description}`) }}>Usar este destino</button><button type="button" className="btn-link" onClick={() => setDismissedSuggestion(`${type}:${description}`)}>Elegir otro</button></div></div>}
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="transaction-type" className="block text-sm text-ledger-text">Tipo</label>
@@ -317,11 +330,6 @@ export function NuevaTransaccionForm({
 
           <fieldset className="workspace-form-section">
             <legend className="workspace-form-section__title">Importe y detalles</legend>
-          <div>
-            <label htmlFor="transaction-description" className="block text-sm text-ledger-text">Descripción</label>
-            <input id="transaction-description" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
-          </div>
-
           <div>
             <label htmlFor="transaction-amount" className="block text-sm text-ledger-text">{isCurrencyConversion ? `Monto que sale (${sourceCurrency})` : `Monto (${sourceCurrency})`}</label>
             <input id="transaction-amount" type="number" min={sourceCurrency === 'COP' ? '1' : '0.000001'} step={sourceCurrency === 'COP' ? '1' : 'any'} value={amount} onChange={(e) => setAmount(e.target.value)} required aria-describedby="transaction-amount-help" className={inputClass} />
