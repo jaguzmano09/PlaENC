@@ -74,12 +74,13 @@ export async function createTransactionFromReceipt(formData: FormData) {
   if (existing) redirect(existing.status === 'pendiente_revision' ? '/revision' : '/transacciones')
 
   const { data: account } = await supabase.from('accounts')
-    .select('id, category_id, has_wallets')
+    .select('id, category_id, has_wallets, currency_code')
     .eq('id', account_id)
     .eq('user_id', user.id)
     .eq('is_active', true)
     .maybeSingle()
   if (!account) redirect('/transacciones/ocr?error=' + encodeURIComponent('La cuenta seleccionada ya no está disponible. Actualiza la página.'))
+  if (account.currency_code !== 'COP') redirect('/transacciones/ocr?error=' + encodeURIComponent('La lectura por foto solo admite cuentas en COP por ahora. Selecciona una cuenta COP o registra el movimiento manualmente.'))
 
   const { data: accountWallets, error: accountWalletsError } = await supabase.from('wallets')
     .select('id, category_id')

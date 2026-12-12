@@ -11,7 +11,7 @@ export default async function OcrPage({ searchParams }: { searchParams: Promise<
   const supabase = await createClient()
 
   const [{ data: accounts, error: accountsError }, { data: wallets, error: walletsError }] = await Promise.all([
-    supabase.from('accounts').select('id, name, has_wallets').eq('is_active', true).order('name'),
+    supabase.from('accounts').select('id, name, has_wallets').eq('is_active', true).eq('currency_code', 'COP').order('name'),
     supabase.from('wallets').select('id, name, account_id').eq('is_active', true).order('name'),
   ])
 

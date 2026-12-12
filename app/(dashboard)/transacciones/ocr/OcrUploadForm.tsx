@@ -231,12 +231,12 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
 
       <section className="surface-card p-4 sm:p-5">
         <h2 className="text-base font-semibold text-ledger-text">Dónde ocurrió el movimiento</h2>
-        <p className="mt-1 text-sm text-ledger-muted">El borrador quedará asociado a esta cuenta o bolsillo.</p>
+        <p className="mt-1 text-sm text-ledger-muted">El borrador quedará asociado a esta cuenta o bolsillo. Por ahora, la lectura por foto solo admite cuentas en COP.</p>
         <label className="mt-4 block text-sm text-ledger-text" htmlFor="ocr-account">Cuenta</label>
         <select id="ocr-account" name="account_id" required value={accountId} onChange={(e) => { setAccountId(e.target.value); setWalletId('') }} className={inputClass}>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
-        {accounts.length === 0 && !error && <p className="mt-2 text-sm text-amber-800">Para registrar por foto, primero <Link href="/cuentas" className="font-semibold underline">crea una cuenta</Link>.</p>}
+        {accounts.length === 0 && !error && <p className="mt-2 text-sm text-amber-800">Para registrar por foto, primero <Link href="/cuentas" className="font-semibold underline">crea una cuenta en COP</Link>.</p>}
 
         {requiresWallet && (
           <div className="mt-4">
