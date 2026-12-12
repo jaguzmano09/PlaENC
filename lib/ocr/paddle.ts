@@ -1,4 +1,6 @@
 import type { Extracted } from '@/lib/gemini/client'
+import { parseOcrText } from '@/lib/ocr/parse'
+import { classifyReceiptDocument } from '@/lib/ocr/document-kind'
 
 const PADDLEOCR_TIMEOUT_MS = 10_000
 
@@ -11,12 +13,14 @@ type PaddleResponse = {
   text?: string
 }
 
+export type PaddleExtraction = Partial<Extracted> & { documentKind: 'transfer' | 'unclassified' }
+
 export async function extractWithConfiguredPaddleOcr(
   image: Buffer,
   mimeType: string,
   categoryNames: string[],
   signal?: AbortSignal,
-): Promise<Partial<Extracted> | null> {
+): Promise<PaddleExtraction | null> {
   const endpoint = process.env.PADDLEOCR_URL
   if (!endpoint || process.env.PADDLEOCR_PRIVATE_DATA_PROCESSING_APPROVED !== 'true') return null
 
@@ -41,12 +45,15 @@ export async function extractWithConfiguredPaddleOcr(
     })
     if (!response.ok) throw new Error(`PaddleOCR error: ${response.status}`)
     const result = await response.json() as PaddleResponse
+    const text = typeof result.text === 'string' ? result.text.slice(0, 20_000) : ''
+    const parsed = text ? parseOcrText(text) : null
     return {
-      occurred_at: typeof result.occurred_at === 'string' ? result.occurred_at.slice(0, 20) : '',
-      amount: typeof result.amount === 'number' && Number.isFinite(result.amount) ? result.amount : 0,
-      description: typeof result.description === 'string' ? result.description.trim().slice(0, 240) : '',
+      occurred_at: typeof result.occurred_at === 'string' ? result.occurred_at.slice(0, 20) : parsed?.occurred_at ?? '',
+      amount: typeof result.amount === 'number' && Number.isFinite(result.amount) ? result.amount : parsed?.amount ?? 0,
+      description: typeof result.description === 'string' ? result.description.trim().slice(0, 240) : parsed?.description ?? '',
       suggested_category: typeof result.suggested_category === 'string' ? result.suggested_category.trim().slice(0, 80) : '',
-      confidence: typeof result.confidence === 'number' && Number.isFinite(result.confidence) ? Math.max(0, Math.min(1, result.confidence)) : 0,
+      confidence: typeof result.confidence === 'number' && Number.isFinite(result.confidence) ? Math.max(0, Math.min(1, result.confidence)) : parsed?.confidence ?? 0,
+      documentKind: text ? classifyReceiptDocument(text) : 'unclassified',
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {

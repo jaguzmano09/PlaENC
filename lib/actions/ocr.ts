@@ -198,6 +198,22 @@ export async function createTransactionFromReceipt(formData: FormData) {
           }
         }
         if (paddleResult) {
+          if (paddleResult.documentKind === 'transfer') {
+            documentKind = 'transfer'
+            partialExtraction = paddleResult
+            extractionEngine = `paddleocr-${variant.label}`
+            break
+          }
+          if (partialExtraction?.amount && paddleResult.amount && partialExtraction.amount !== paddleResult.amount) {
+            ocrResult.amountConflict = true
+            extractionEngine = 'manual-review'
+            break
+          }
+          if (partialExtraction?.occurred_at && paddleResult.occurred_at && partialExtraction.occurred_at !== paddleResult.occurred_at) {
+            ocrResult.dateConflict = true
+            extractionEngine = 'manual-review'
+            break
+          }
           if (isUsableExtraction(paddleResult)) {
             extracted = {
               occurred_at: paddleResult.occurred_at ?? '',
