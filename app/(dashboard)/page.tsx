@@ -15,6 +15,7 @@ import AccountLedger from '@/components/dashboard/account-ledger'
 import BudgetSpendingChart, { type BudgetSpendingCurrency } from '@/components/dashboard/budget-spending-chart'
 import { FirstUseGuide } from '@/components/dashboard/FirstUseGuide'
 import ChartContextLink from '@/components/dashboard/chart-context-link'
+import { RecurringPaymentsSummary } from '@/components/dashboard/RecurringPaymentsSummary'
 
 function periodToMonthStart(period?: string) {
   if (!period?.match(/^\d{4}-(0[1-9]|1[0-2])$/)) return `${currentYearMonth()}-01`
@@ -475,6 +476,8 @@ export default async function DashboardHomePage({
             </div>}
           </div>
       </section>
+
+      <RecurringPaymentsSummary period={selectedPeriod} />
 
       <section aria-labelledby="attention-title" className="origin-dashboard__attention">
         <div className="origin-dashboard__section-heading">

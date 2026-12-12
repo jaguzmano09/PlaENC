@@ -12,7 +12,7 @@ export async function GET() {
 
   try {
     const owner = user.id
-    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, rules, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents] = await Promise.all([
+    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, rules, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions] = await Promise.all([
       readAll<Tables<'accounts'>>((from, to) => supabase.from('accounts').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'wallets'>>((from, to) => supabase.from('wallets').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'categories'>>((from, to) => supabase.from('categories').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -34,6 +34,8 @@ export async function GET() {
       readAll<Pick<Tables<'gmail_connections'>, 'is_active'>>((from, to) => supabase.from('gmail_connections').select('is_active').eq('user_id', owner).order('user_id').range(from, to)),
       readAll<{ id: string; request_type: string; subject: string; message: string; status: string; admin_response: string | null; responded_at: string | null; created_at: string; updated_at: string }>((from, to) => supabase.rpc('list_my_support_requests', { p_offset: from, p_limit: to - from + 1 })),
       readAll<{ event_name: string; occurred_at: string }>((from, to) => supabase.rpc('export_my_product_events', { p_offset: from, p_limit: to - from + 1 })),
+      readAll<Tables<'recurring_obligations'>>((from, to) => supabase.from('recurring_obligations').select('*').eq('user_id', owner).order('id').range(from, to)),
+      readAll<Tables<'portfolio_positions'>>((from, to) => supabase.from('portfolio_positions').select('*').eq('user_id', owner).order('id').range(from, to)),
     ])
 
     const shoppingPurchaseDraftLines = await readOwnedDraftLines(supabase, shoppingDraftsOnly(purchaseDrafts), shoppingLists, shoppingItems)
@@ -43,7 +45,7 @@ export async function GET() {
       accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, categorizationRules: rules,
       duplicateReviews, emailSources, budgetRolloverReviews: rolloverReviews, stores, shoppingLists, shoppingItems,
       priceHistory, yieldConfigs, yieldRates, shoppingPurchaseDrafts: purchaseDrafts, shoppingPurchaseDraftLines,
-      documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents,
+      documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions,
     }
     return new Response(JSON.stringify(data, null, 2), {
       status: 200,

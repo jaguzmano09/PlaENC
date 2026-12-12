@@ -16,6 +16,8 @@ First-use UX implementation started 2026-12-08: `components/dashboard/FirstUseGu
 
 The dashboard now presents concise confirmed-movement notices (daily COP expense and transfers, plus a destination's remaining amount), a spent-versus-available ring when only one category has expenses, and a daily chart with one movement type selected at a time. These are application displays, not recurring-payment reminders. Shopping checkout uses all checked items on selected active lists and requires a saved actual price for each. Migration `20261210005021_consolidate_all_checked_market_items` is applied to the connected Supabase project; it associates each price observation with its purchase draft, allowing the same list item to be purchased again without silently excluding it. See P6.6 for remaining end-to-end evidence.
 
+Recurring obligations and a private manual investment portfolio were added on 2026-12-11. Recurring schedules support weekly, monthly, quarterly, annual, and day-interval dates, with fixed, estimated, or unknown expected amounts, pause/resume, edit, and archive. Paying opens the normal expense form; only a confirmed expense linked to a valid occurrence marks it paid. A unique transaction index enforces one confirmed linked expense per occurrence, and a database trigger validates owner, schedule, status, and date for API writes. Dashboard status follows the selected month. This is not a bill-payment service and sends no notifications. The portfolio stores user-entered positions by asset, broker label, quantity, unit cost, currency, and optional total market value; values stay grouped by original currency and never enter budget/account totals. No broker credentials, market data API, external provider, or automatic refresh is used. Both tables use owner RLS, have authenticated-only grants, cascade with account deletion, and are included in personal-data export. Hosted migration versions `20261212004053`, `20261212004407`, and `20261212005033`/`20261212005207` map to the local migration files and were catalog-verified. The expected-amount migration had one failed MCP attempt after its additive DDL had partially applied; the subsequent idempotent migration reconciled the schema and ledger. No existing transactions or portfolio/obligation records were changed. See P5.10 and P6.10; authenticated UX acceptance and cross-user synthetic tests remain open.
+
 Dashboard account summaries now stack foreign-currency amounts at mobile widths; category detail emphasizes the amount left for the period. The daily movement chart shows one selectable movement type at a time, with other selected-day totals behind a disclosure. OCR review has a guarded “Revisar como transferencia” path that discards the pending OCR expense draft and carries its extracted fields into the transaction form; a transfer still requires user review and explicit confirmation. Transfer OCR classification/parsing was widened conservatively. PaddleOCR-VL is the first open-model candidate for measured evaluation; Qwen3-VL and DeepSeek-OCR-2 remain candidates only. Hosted inference, cost, latency, accuracy on Colombian receipts, and external-data approval remain open. See P6.4/P6.5 in `ROADMAP.md`.
 
 ## Effective stack
@@ -67,6 +69,8 @@ Category creation in budgets and empty transaction onboarding uses `components/c
 | Access | /login | Client-side sign-in/sign-up; public supporting content |
 | Public information | /terminos, /privacidad, /seguridad, /soporte | Information and support channel |
 | Overview | / | Period, metrics, shortcuts, budgets, balances |
+| Recurring payments | /pagos-recurrentes | Owner-only schedules; occurrence status links to confirmed expenses |
+| Investment portfolio | /inversiones | Owner-only manually entered positions grouped by original currency |
 | Transactions | /transacciones, /transacciones/nueva, /transacciones/[id] | List, create, edit, delete |
 | Capture | /transacciones/ocr | Photo/file extraction producing pending entries |
 | Review | /revision | Pending entries, possible duplicates, rollover assignment |
@@ -91,11 +95,12 @@ Service role bypasses RLS: check explicit ownership constraints in callbacks and
 
 ## Data model
 
-Generated types now describe 25 public tables and include the support/export RPCs. They represent the expected contract; verify the hosted schema and grants before assuming equivalence.
+Generated types now describe 27 public tables and include the support/export RPCs. They represent the expected contract; verify the hosted schema and grants before assuming equivalence.
 
 | Family | Tables | Relationships/use |
 |---|---|---|
 | Organization | accounts, wallets, categories | Wallets belong to accounts; user ownership |
+| Planning and investing | recurring_obligations, portfolio_positions | Owner-only schedules and manually maintained positions; no automatic provider sync or budget aggregation |
 | Transaction records | transactions, duplicate_review_log | Type, source, status, date, amount, account, wallet, category, review |
 | Planning | category_budgets, wallet_budgets, budget_rollover_reviews, location_category_assignments | Month, location allocation, rollover, owner-scoped monthly category mapping |
 | Automation | categorization_rules, email_sources, gmail_connections | Rules, monitored senders, server-side OAuth credentials |

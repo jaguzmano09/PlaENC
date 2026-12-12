@@ -50,6 +50,8 @@ The project was created to replace a traditional spreadsheet-based expense track
 * OCR receipt processing with review before confirmation
 * Gmail OAuth synchronization for bank notifications
 * Shopping lists with purchase and price-history tracking
+* Recurring obligations with user-reviewed expense recording
+* A private, manually maintained investment portfolio across currencies
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -69,6 +71,14 @@ The public sitemap lists indexable informational pages; the private support page
 ### Dashboard expense charts
 
 The dashboard pairs a daily expense bar chart with a category donut chart for confirmed COP expenses in the selected month. Days without expenses are omitted, uncategorized expenses remain visible, and the donut lists category amounts and shares alongside the chart. Both charts include an expandable text equivalent and do not change balances or budget calculations. Its coffee-origin label motif extends to the period summary, shortcuts, charts, budgets, pockets, and account-status views without changing their financial calculations. Account cards and alerts use the period summary balance, including net savings, transfers, and estimated yield; pocket budget availability also includes net savings.
+
+### Recurring payments
+
+Track weekly, monthly, quarterly, annual, or custom day-interval obligations at `/pagos-recurrentes`. An expected amount can be fixed, estimated, or unknown. Registering a payment opens the standard expense form for review; a recurring payment is shown as paid only after the expense is confirmed. Pausing, editing, and archiving are supported. PlaENC does not debit accounts or send external reminders.
+
+### Investment portfolio
+
+The private `/inversiones` view brings manually entered positions together across asset types and broker labels. Cost basis and optional current values are grouped by original currency; they are not converted into or added to account balances or budgets. Values are entered and refreshed by the member. This version does not connect brokers, fetch market quotes, or request brokerage credentials.
 
 ### 💳 Account & Wallet Management
 

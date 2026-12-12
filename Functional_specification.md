@@ -407,6 +407,45 @@ amounts, descriptions, receipt content, tokens, or bank data to telemetry.
 Administrative metrics must be exposed solely through a server-side,
 role-checked aggregate query.
 
+### 10.2 Recurring obligations
+
+`recurring_obligations` belongs to one authenticated user and describes a
+schedule, not a payment instruction. Supported schedules are weekly, monthly,
+quarterly, annual, or every N days (1–365). Monthly and calendar schedules use
+the start date as their anchor; a day beyond a month's length is clamped to that
+month's final day. End dates are inclusive. Schedule dates are calendar dates in
+the member's America/Bogota context.
+
+The expected amount can be fixed, estimated/variable, or unknown. It is a hint
+for the form, never proof that a payment occurred. A member chooses **Register
+payment** to open the normal expense workflow; account, pocket, category,
+currency, budget, amount, and date must be reviewed and pass the existing
+transaction rules. Only a confirmed expense linked to the scheduled occurrence
+marks it paid. No recurring job charges money or creates an expense. A database
+unique index prevents duplicate confirmed expense links for one obligation and
+due date; a trigger validates ownership, schedule, bounds, and confirmed-expense
+type for direct API writes. Deleting the linked expense removes its paid state.
+Obligations can be edited, paused/resumed, or archived. There are no external
+notifications in this release. Tables are owner-RLS protected, are included in
+the member's personal-data export, and cascade with Auth account deletion.
+
+### 10.3 Investment portfolio
+
+`portfolio_positions` stores member-entered read-only position snapshots across
+stocks, ETFs, crypto, fixed income, real estate, cash, and other assets. A
+position includes broker/custodian label, quantity, per-unit cost basis,
+currency, and optional **total position market value**. Portfolio totals,
+including gains/losses, are grouped by original currency and never enter
+account balances, budgets, or transaction calculations. A variation is shown
+only for positions with a current value. Manually entered valuation values
+older than 30 days are visibly flagged.
+
+This version does not connect brokers, import CSV files, retrieve market quotes,
+place trades, transfer money, or collect broker credentials/API keys. The
+portfolio is informational; source labels and entered values are user supplied,
+not verified by PlaENC. Positions are owner-RLS protected, included in personal
+data export, and removed with Auth account deletion.
+
 ---
 
 ## 11. Environment variables

@@ -29,6 +29,8 @@ export function NuevaTransaccionForm({
   initialType = 'Gasto',
   initialAccountId,
   initialWalletId,
+  recurringObligationId,
+  recurringDueDate,
   currentPeriodMonth,
   locationStatuses: initialLocationStatuses,
   purchaseDraftId,
@@ -42,6 +44,8 @@ export function NuevaTransaccionForm({
   initialType?: typeof TYPES[number]
   initialAccountId?: string
   initialWalletId?: string
+  recurringObligationId?: string
+  recurringDueDate?: string
   currentPeriodMonth: string
   locationStatuses: ExpenseLocationStatusWithYield[]
   purchaseDraftId?: string
@@ -389,6 +393,7 @@ export function NuevaTransaccionForm({
           <input type="hidden" name="occurred_at" value={occurredAt} />
           <input type="hidden" name="type" value={type} />
           <input type="hidden" name="submission_id" value={submissionId} />
+          {recurringObligationId && recurringDueDate && <><input type="hidden" name="recurring_obligation_id" value={recurringObligationId} /><input type="hidden" name="recurring_due_date" value={recurringDueDate} /></>}
           {purchaseDraftId && <input type="hidden" name="purchase_draft_id" value={purchaseDraftId} />}
           <input type="hidden" name="savings_operation" value={(type as string) === 'Ahorro' ? savingsOperation : ''} />
           <input type="hidden" name="category_id" value={sourceCategoryForSubmission} />

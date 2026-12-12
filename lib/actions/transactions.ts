@@ -6,11 +6,23 @@ import { createClient } from '@/lib/supabase/server'
 import { getExpenseLocationStatusesWithYield } from '@/lib/data/expense-location-status'
 import { isSameTransferLocation } from '@/lib/finance/transfer'
 import { validTransactionFields } from '@/lib/finance/validate-transaction'
+import { getOccurrenceDates, type RecurrenceRule } from '@/lib/recurring/schedule'
 import type { Database } from '@/lib/types/database.types'
 
 type TransactionType = Database['public']['Enums']['transaction_type']
 type SavingsOperation = 'ingreso' | 'retiro'
 type RateSource = 'cop' | 'frankfurter_reference' | 'manual'
+
+function transactionErrorUrl(message: string, recurringObligationId: string | null, recurringDueDate: string | null) {
+  const params = new URLSearchParams({ error: message })
+  if (recurringObligationId && recurringDueDate) {
+    params.set('recurring_obligation_id', recurringObligationId)
+    params.set('recurring_due_date', recurringDueDate)
+    params.set('type', 'Gasto')
+    params.set('occurred_at', recurringDueDate)
+  }
+  return `/transacciones/nueva?${params.toString()}`
+}
 
 function readCopRate(formData: FormData, prefix: 'source' | 'destination', currencyCode: string, occurredAt: string) {
   if (currencyCode === 'COP') return { rate: 1, date: occurredAt, source: 'cop' as RateSource }
@@ -50,19 +62,26 @@ export async function createManualTransaction(formData: FormData) {
   const isNecessaryRaw = formData.get('is_necessary') as string | null
   const is_necessary = !isNecessaryRaw ? null : isNecessaryRaw === 'true'
   const purchaseDraftId = (formData.get('purchase_draft_id') as string) || null
+  const recurringObligationId = String(formData.get('recurring_obligation_id') ?? '') || null
+  const recurringDueDate = String(formData.get('recurring_due_date') ?? '') || null
 
   if (!validTransactionFields(occurred_at, type, amount, description) || !account_id || type === 'Ahorro'
     || ((type === 'Gasto' || type === 'Ingreso' || type === 'Transferencia') && !category_id)
     || (type === 'Transferencia' && (!destination_account_id || !destination_category_id))) {
-    redirect('/transacciones/nueva?error=' + encodeURIComponent('Completa fecha, tipo, cuenta y un monto válido.'))
+    redirect(transactionErrorUrl('Completa fecha, tipo, cuenta y un monto válido.', recurringObligationId, recurringDueDate))
   }
 
   if (type === 'Transferencia' && isSameTransferLocation(account_id, wallet_id, destination_account_id!, destination_wallet_id)) {
-    redirect('/transacciones/nueva?error=' + encodeURIComponent('El origen y el destino deben ser ubicaciones diferentes.'))
+    redirect(transactionErrorUrl('El origen y el destino deben ser ubicaciones diferentes.', recurringObligationId, recurringDueDate))
   }
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
+
+  if (Boolean(recurringObligationId) !== Boolean(recurringDueDate)
+    || (recurringObligationId && (!/^[0-9a-f-]{36}$/i.test(recurringObligationId) || !/^\d{4}-\d{2}-\d{2}$/.test(recurringDueDate!)))) {
+    redirect('/pagos-recurrentes?error=invalid')
+  }
 
   const { data: sourceAccount } = await supabase.from('accounts').select('currency_code').eq('id', account_id).eq('user_id', user.id).maybeSingle()
   const { data: destinationAccount } = destination_account_id
@@ -72,7 +91,16 @@ export async function createManualTransaction(formData: FormData) {
   if (!sourceAccount || (type === 'Transferencia' && !destinationAccount)
     || (isConversion && (destination_amount === null || !Number.isFinite(destination_amount) || destination_amount <= 0))
     || (!isConversion && destination_amount !== null)) {
-    redirect('/transacciones/nueva?error=' + encodeURIComponent('Revisa las cuentas, sus monedas y el monto recibido.'))
+    redirect(transactionErrorUrl('Revisa las cuentas, sus monedas y el monto recibido.', recurringObligationId, recurringDueDate))
+  }
+  if (recurringObligationId && recurringDueDate) {
+    const { data: obligation } = await supabase.from('recurring_obligations').select('*').eq('id', recurringObligationId).eq('user_id', user.id).maybeSingle()
+    const dueMonth = recurringDueDate.slice(0, 7)
+    const allowedDueDates = obligation ? getOccurrenceDates({ ...obligation, recurrence: obligation.recurrence as RecurrenceRule['recurrence'] }, dueMonth) : []
+    if (!obligation || obligation.paused_at || obligation.archived_at || type !== 'Gasto'
+      || !allowedDueDates.includes(recurringDueDate) || sourceAccount.currency_code !== obligation.currency_code) {
+      redirect('/pagos-recurrentes?error=invalid')
+    }
   }
   const sourceCopRate = sourceAccount ? readCopRate(formData, 'source', sourceAccount.currency_code, occurred_at) : null
   const destinationCopRate = type === 'Transferencia' && destinationAccount
@@ -80,7 +108,7 @@ export async function createManualTransaction(formData: FormData) {
       ?? (destinationAccount.currency_code === sourceAccount?.currency_code ? sourceCopRate : null)
     : null
   if (!sourceCopRate || (type === 'Transferencia' && !destinationCopRate)) {
-    redirect('/transacciones/nueva?error=' + encodeURIComponent('Ingresa una tasa de referencia COP válida para cada moneda extranjera involucrada.'))
+    redirect(transactionErrorUrl('Ingresa una tasa de referencia COP válida para cada moneda extranjera involucrada.', recurringObligationId, recurringDueDate))
   }
   if (purchaseDraftId && sourceAccount.currency_code !== 'COP') {
     redirect('/transacciones/nueva?error=' + encodeURIComponent('La compra del mercado está registrada en COP. Selecciona una cuenta en COP.'))
@@ -112,6 +140,8 @@ export async function createManualTransaction(formData: FormData) {
 
   const { error } = await supabase.from('transactions').insert({
     user_id: user!.id,
+    recurring_obligation_id: recurringObligationId,
+    recurring_due_date: recurringDueDate,
     occurred_at,
     type,
     category_id,
@@ -137,6 +167,7 @@ export async function createManualTransaction(formData: FormData) {
   })
 
   if (error) {
+    if (error.code === '23505' && recurringObligationId) redirect(`/pagos-recurrentes?period=${recurringDueDate?.slice(0, 7)}&error=already_paid`)
     if (error.code === '23505' && submission_id) {
       revalidatePath('/transacciones')
       revalidatePath('/')
@@ -147,6 +178,10 @@ export async function createManualTransaction(formData: FormData) {
 
   revalidatePath('/transacciones')
   revalidatePath('/')
+  if (recurringObligationId && recurringDueDate) {
+    revalidatePath('/pagos-recurrentes')
+    redirect(`/pagos-recurrentes?period=${recurringDueDate.slice(0, 7)}&paid=1`)
+  }
   redirect('/transacciones')
 }
 

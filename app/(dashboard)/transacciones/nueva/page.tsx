@@ -9,9 +9,9 @@ import { NuevaTransaccionForm } from './NuevaTransaccionForm'
 export default async function NuevaTransaccionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string; account_id?: string; wallet_id?: string }>
+  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string; account_id?: string; wallet_id?: string; recurring_obligation_id?: string; recurring_due_date?: string }>
 }) {
-  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id, account_id, wallet_id } = await searchParams
+  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id, account_id, wallet_id, recurring_obligation_id, recurring_due_date } = await searchParams
   const supabase = await createClient()
   const today = todayInBogota()
   const defaultOccurredAt = occurred_at || today
@@ -41,6 +41,7 @@ export default async function NuevaTransaccionPage({
   return (
     <div className="max-w-2xl">
       <WorkspacePageHeader title="Nueva transacción" description="Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente." />
+      {recurring_obligation_id && <p className="mt-4 rounded-xl border border-ledger-green/25 bg-ledger-green/5 p-4 text-sm leading-6">Estás registrando un pago recurrente. Revisa el valor, la fecha, la cuenta y la categoría antes de confirmar. El compromiso solo aparecerá como pagado después de guardar este gasto.</p>}
       {category_error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(category_error)}</p>}
       {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
       {draft && <p className="mt-4 rounded-sm border border-ledger-green/20 bg-ledger-green/5 p-3 text-sm">Compra consolidada: <strong>${draftTotal.toFixed(2)}</strong>. Solo se confirmará con los precios reales seleccionados.</p>}
@@ -55,9 +56,11 @@ export default async function NuevaTransaccionPage({
         accounts={accounts ?? []}
         wallets={wallets ?? []}
         error={error}
-        initialType={purchase_draft_id ? 'Gasto' : type === 'Ingreso' || type === 'Gasto' || type === 'Transferencia' || type === 'Inversion' ? type : 'Gasto'}
+        initialType={purchase_draft_id || recurring_obligation_id ? 'Gasto' : type === 'Ingreso' || type === 'Gasto' || type === 'Transferencia' || type === 'Inversion' ? type : 'Gasto'}
         initialAccountId={account_id}
         initialWalletId={wallet_id}
+        recurringObligationId={recurring_obligation_id}
+        recurringDueDate={recurring_due_date}
         currentPeriodMonth={currentPeriodMonth}
         locationStatuses={locationStatuses}
         purchaseDraftId={purchase_draft_id}

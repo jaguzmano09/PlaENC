@@ -764,6 +764,18 @@ export type Database = {
         }
         Relationships: []
       }
+      recurring_obligations: {
+        Row: { archived_at: string | null; created_at: string; currency_code: string; description: string | null; end_date: string | null; expected_amount: number | null; expected_amount_kind: string; id: string; interval_days: number | null; name: string; paused_at: string | null; recurrence: string; start_date: string; updated_at: string; user_id: string }
+        Insert: { archived_at?: string | null; created_at?: string; currency_code?: string; description?: string | null; end_date?: string | null; expected_amount?: number | null; expected_amount_kind?: string; id?: string; interval_days?: number | null; name: string; paused_at?: string | null; recurrence: string; start_date: string; updated_at?: string; user_id: string }
+        Update: { archived_at?: string | null; created_at?: string; currency_code?: string; description?: string | null; end_date?: string | null; expected_amount?: number | null; expected_amount_kind?: string; id?: string; interval_days?: number | null; name?: string; paused_at?: string | null; recurrence?: string; start_date?: string; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
+      portfolio_positions: {
+        Row: { asset_name: string; asset_type: string; broker_name: string; cost_basis: number; created_at: string; currency_code: string; current_value: number | null; id: string; notes: string | null; quantity: number; ticker: string | null; updated_at: string; user_id: string; valued_at: string | null }
+        Insert: { asset_name: string; asset_type: string; broker_name: string; cost_basis: number; created_at?: string; currency_code: string; current_value?: number | null; id?: string; notes?: string | null; quantity: number; ticker?: string | null; updated_at?: string; user_id: string; valued_at?: string | null }
+        Update: { asset_name?: string; asset_type?: string; broker_name?: string; cost_basis?: number; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; notes?: string | null; quantity?: number; ticker?: string | null; updated_at?: string; user_id?: string; valued_at?: string | null }
+        Relationships: []
+      }
       support_requests: {
         Row: { admin_response: string | null; created_at: string; id: string; message: string; request_type: string; responded_at: string | null; status: string; subject: string; updated_at: string; user_id: string }
         Insert: { admin_response?: string | null; created_at?: string; id?: string; message: string; request_type: string; responded_at?: string | null; status?: string; subject: string; updated_at?: string; user_id: string }
@@ -790,6 +802,8 @@ export type Database = {
           is_necessary: boolean | null
           month: string | null
           occurred_at: string
+          recurring_due_date: string | null
+          recurring_obligation_id: string | null
           raw_data: Json | null
           savings_operation: string | null
           source_cop_rate: number | null
@@ -822,6 +836,8 @@ export type Database = {
           is_necessary?: boolean | null
           month?: string | null
           occurred_at: string
+          recurring_due_date?: string | null
+          recurring_obligation_id?: string | null
           raw_data?: Json | null
           savings_operation?: string | null
           source_cop_rate?: number | null
@@ -854,6 +870,8 @@ export type Database = {
           is_necessary?: boolean | null
           month?: string | null
           occurred_at?: string
+          recurring_due_date?: string | null
+          recurring_obligation_id?: string | null
           raw_data?: Json | null
           savings_operation?: string | null
           source_cop_rate?: number | null
