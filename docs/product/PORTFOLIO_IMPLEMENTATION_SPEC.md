@@ -1,0 +1,100 @@
+# Investment portfolio implementation specification
+
+Status: Proposed product and technical structure, based on owner feedback through 2026-12-12 and current repository/provider evidence. This is not authorization to make new provider, billing, or data-redistribution commitments. Existing manual positions and Trii connector code remain in place; the connector is not accepted as verified until the end-to-end gates below pass.
+
+## Product outcome
+
+Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.
+
+The owner confirmed broad asset and broker coverage, incremental broker integrations, Trii as the first requested connector, and a circular portfolio allocation chart. A member must search for a fund, inspect an identified candidate, and confirm the correct fund/share class before attaching its valuation source. Do not substitute a similarly named fund automatically.
+
+## Evidence-based limits
+
+- The existing `/inversiones` screen stores manual positions and displays provider snapshots by original currency. The schema includes `portfolio_positions`, provider connections, immutable snapshots, snapshot positions, and imported provider movements, with owner RLS and encrypted provider credentials in a service-only vault.
+- `lib/trii/client.ts` discovers MCP tools at runtime, filters by broad name patterns, calls selected tools with empty arguments, then infers rows from generic field names. No successful live portfolio import has verified the tool schema or those mappings. Replace this heuristic with an observed, explicit Trii read-tool contract and fixture-tested mapping before treating imported values as reliable.
+- Trii describes its MCP as a connector for AI assistants. Users select permissions; order submission is optional. Its public page does not establish a product-data redistribution license or a stable PlaENC integration contract. Keep Trii at an end-to-end and terms-validation gate; never call or expose order tools. [Trii MCP](https://www.trii.co/mcp)
+- The SFC open-data dataset for Colombian collective investment funds (FIC/FCP) is supplied by the Superintendencia Financiera, reports daily, and describes unit value/participation data. It is a promising Colombian fund lookup and NAV source, not a global fund catalogue. Its public dataset has about 3 million rows, so query/index only the required recent records and verified fund/share-class identifiers. Validate field quality and licensing/attribution before product use. [SFC FIC/FCP dataset](https://www.datos.gov.co/Hacienda-y-Cr-dito-P-blico/Rentabilidades-de-los-Fondos-de-Inversi-n-Colectiv/qhpu-8ixx)
+- Twelve Data states that its free Basic plan is for evaluation and is not licensed for commercial/customer-facing display; paid business use and exchange permissions apply. It cannot be assumed to be a free production quote source for a public PlaENC product. [Twelve Data business licensing and pricing](https://twelvedata.com/pricing-business)
+- SnapTrade's public MCP is explicitly a read-only personal assistant connector; its docs direct product integrations to the partner REST API. It is not evidence of free Colombian broker coverage. [SnapTrade MCP](https://docs.snaptrade.com/docs/mcp-server)
+
+## Proposed member experience
+
+1. **Portfolio overview:** show an estimated consolidated COP value only when a current, identified FX reference exists. Label it as an estimate and show the FX date. Keep native-currency subtotals visible beside it; never hide currency exposure or silently combine unlike currencies. If conversion is unavailable, show per-currency totals without fabricating a COP total.
+2. **Circular allocation chart:** default to allocation by asset class, using the portfolio's explicitly selected reporting currency. Let the member switch to allocation by broker. Keep each broker/account and original-currency subtotal available as a detail. Group small slices into “Other” and provide an accessible table equivalent to the chart.
+3. **Position detail:** identify instrument/fund, issuer or manager, ticker/registry ID, share class, account/broker, quantity or participation units, cost basis where known, current value, gain/loss where calculable, currency, valuation source, and “as of” time. Unknown fields stay unknown instead of being guessed.
+4. **Add an investment:** choose a connected broker/account or manual custodian; search and confirm a supported instrument; then use inputs appropriate to its asset type. Unmatched instruments remain clearly labeled manual/unpriced and do not block other positions.
+5. **Funds:** the form can ask for the contribution amount, as the owner requested, rather than forcing the member to type “shares.” When a confirmed fund/share class and dated NAV are available, derive participation units internally as contribution divided by that NAV. Retain contribution date and any later contributions/redemptions. Without units or a dated NAV/position balance, show only the recorded contribution, not a false current valuation or return. Many funds calculate holdings as units multiplied by current unit NAV; amount-only cannot track changes in value by itself.
+6. **Refresh and failure:** provide an explicit “Actualizar” action and a last successful update time. A failed or partial refresh preserves the latest complete snapshot and labels it stale/unavailable. Explain whether the source is manual, broker-reported, market quote, or regulatory NAV. Never imply live pricing when the source is delayed or daily.
+7. **Connection management:** list linked broker and broker accounts; explain exact read scopes and imported fields before consent; allow disconnect, local data deletion, export, and provider-revocation status. No broker password collection. A connection to one broker must not prevent manual entry or another provider.
+
+## Proposed data boundaries
+
+Use provider-neutral internal records; adapters map external payloads into them. Extend current tables additively only after the first verified payload and a migration plan.
+
+| Record | Purpose and minimum fields |
+|---|---|
+| Instrument identity | Canonical ID where available (ISIN, ticker + exchange, SFC fund/business + participation type, crypto asset ID, or owner-scoped manual ID), display name, issuer/manager, asset class, share class, native currency, and match status. A display name alone is not a reliable identity. |
+| Provider connection/account | Owner, provider, broker, provider account ID, read scopes, connection status, last success, last error category, and disconnect state. Tokens remain encrypted and server-only. |
+| Holding/position | Owner, provider account or manual custodian, instrument ID, provider holding ID, quantity/units, native currency, known cost basis and its basis method, source type, and current snapshot reference. Imported and manual rows must be distinguishable. |
+| Valuation observation | Instrument, price or NAV per unit, currency, source/provider, observed timestamp, fetched timestamp, market/session status, and quality/license metadata. Retain history; never overwrite historical observations. |
+| Portfolio snapshot | Connection/account, capture time, source-reported as-of time, completeness status, item counts, and sanitized failure details. Publish a new current snapshot only after required sections parse and validate completely. |
+| External activity | Provider-scoped stable ID, type, date, units, gross/net amount, fee/dividend if supplied, currency, and source. It remains separate from PlaENC transactions. Use it for cost/return calculations only when completeness and mapping are verified. |
+| FX observation | Base/quote currencies, rate, source, observation time, and fetched time. Use only for labeled reporting estimates, never to rewrite source-currency holdings. |
+
+Prevent duplicates at two levels: unique provider holding/activity IDs within a connection, and an explicit reconciliation flow when a user may have entered the same holding manually and through a broker. Never collapse same-instrument holdings held at different brokers; aggregate their exposure only in the chart.
+
+## Calculation and display rules
+
+- Position value = units × verified latest unit price/NAV in the instrument's own currency. If the broker supplies a trustworthy total value but no price/units, preserve the reported total and mark which fields the provider did not supply.
+- Consolidated value by native currency sums that currency only. Optional COP reporting value = native value × dated FX rate and must say “equivalente estimado en COP,” with rate source/date. Do not treat this as realized money or a PlaENC account balance.
+- Unrealized gain/loss requires comparable cost basis and current value. Portfolio return over time additionally requires complete external flows (contributions, redemptions, buys, sells, fees, distributions) and a documented method. Do not present a percentage return from incomplete snapshots or amount-only fund records.
+- A snapshot is not “live.” Show both capture time and underlying provider/source as-of time when they differ. Freshness thresholds belong to the source/asset schedule; an equity market close, daily FIC NAV, and 24/7 crypto feed cannot share one universal promise.
+- Imported activity is informational. It never silently creates PlaENC income, expense, or transfer records.
+
+## Delivery sequence and acceptance gates
+
+### P0 — Verify and repair the existing Trii connector
+
+- Confirm Trii's current read-only OAuth scopes, tool names/schemas, response pagination, account selection, account/position valuation fields, timestamps, and provider terms for an application that stores and displays a user's data.
+- Store only the minimum consented scopes. Use an explicit allowlist for read tool names; reject every write tool and unexpected scope. Do not infer a position from an arbitrary `name` or numeric field.
+- Create synthetic fixtures from the observed schema for empty portfolios, cash, multiple accounts, missing cost basis, currencies, malformed data, pagination, revocation, timeout, and partial results.
+- Verify one owner-authorized connection, first complete snapshot, correct refresh, buy/sell activity, stale state, and disconnect/revoke. Do not use private portfolio payloads in logs or tests.
+
+### P1 — Make aggregation and the chart trustworthy
+
+- Define a reporting currency and display policy; retain native-currency subtotals. Add duplicate reconciliation and complete-snapshot handling.
+- Build the circular allocation visualization with accessible equivalent data, total by asset class and broker, empty/loading/stale/error states, desktop/mobile layout, and an audit trail for each total.
+- Test several brokers, currencies, duplicate candidates, missing quotes, partial provider failure, and no connected brokers.
+
+### P2 — Fund lookup and valuation
+
+- Prototype the SFC catalogue against a small, recent public sample. Confirm stable IDs, participation classes, currency, NAV dates, update delay, query strategy, attribution, and permitted reuse.
+- Search returns candidate funds with manager, exact fund/share class, currency, and NAV date/value. The member confirms the exact candidate.
+- Accept contribution amount/date in the UX; derive and persist units only when the dated NAV supports it. Verify additional contributions, redemptions, rounding, NAV gaps, and corporate/fund events.
+
+### P3 — Expand quote coverage and broker adapters one at a time
+
+- Prioritize by actual member demand and confirmed Colombia availability, not by a provider's global marketing list. For each source, document coverage, API/terms, free-tier ceiling, customer-facing display rights, refresh cadence, consent, data minimization, and fallback before enabling it.
+- Keep a manual/CSV path for unsupported brokers/assets. Manual data must be clearly marked and support edits without claiming automatic valuation.
+- Add return analytics only after verified historical prices and complete flows are available; disclose whether figures are time-weighted or money-weighted.
+
+## Release criteria
+
+- No incorrect or partial import can replace a complete snapshot.
+- All chart/card totals reconcile to the visible holdings by currency and broker.
+- Every displayed valuation exposes the identity, source, currency, and as-of timestamp needed to explain it.
+- Users can export, disconnect, and delete imported data; provider tokens cannot be read by clients, admins, or other owners.
+- Provider failure, repeated sync, pagination, currency conversion, duplicate matching, and stale data have meaningful behavior and evidence.
+- No “real-time,” return, price coverage, or broker compatibility claim exceeds verified source capability and license.
+- Authenticated desktop/mobile and keyboard/screen-reader review passes before broad availability.
+
+## Decisions to confirm before the next schema/UI build
+
+Recommended defaults:
+
+1. Overview reports an estimated COP total when FX is available, and always retains visible native-currency totals.
+2. The circular chart defaults to allocation by asset class, with a control to switch to broker allocation.
+3. Fund entry asks for contribution amount/date, while storing derived participation units whenever a confirmed NAV exists; otherwise it remains an unpriced contribution until enough data is available.
+4. Refresh means the latest available verified source value, not continuous real-time prices. Its date and source are always visible.
+
+These are product proposals. The owner has not explicitly approved these display/calculation defaults or whether a non-COP instrument must have a COP conversion in the main total.
