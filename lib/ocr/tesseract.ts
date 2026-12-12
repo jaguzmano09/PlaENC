@@ -69,7 +69,9 @@ export async function extractTextWithTesseract(image: Buffer, signal?: AbortSign
     const worker = await raceWithOcrDeadline(getWorker(), signal)
     await raceWithOcrDeadline(worker.setParameters({
       preserve_interword_spaces: '1',
-      tessedit_pageseg_mode: '6' as import('tesseract.js').PSM,
+      // Receipts may be screenshots or bank vouchers with mixed blocks rather
+      // than one uniform text column; automatic layout handles those better.
+      tessedit_pageseg_mode: '3' as import('tesseract.js').PSM,
       user_defined_dpi: '300',
     }), signal)
 
