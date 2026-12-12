@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CoffeeContourMark } from '@/components/brand/CoffeeOriginArt'
+import { InteractiveGuide } from '@/components/ui/InteractiveGuide'
 
 type WorkspacePageHeaderProps = {
   guide?: string[]
@@ -35,14 +36,7 @@ export function WorkspacePageHeader({
         <CoffeeContourMark className="workspace-page-heading__motif" />
       )}
     </header>
-    {guide && (
-      <details className="my-2 rounded-xl border border-ledger-line bg-ledger-paper/80 px-4 text-sm text-ledger-text">
-        <summary className="cursor-pointer py-3 font-semibold text-ledger-green">¿Cómo se usa?</summary>
-        <ol className="list-decimal space-y-2 pb-4 pl-5 leading-6 marker:font-semibold marker:text-ledger-green">
-          {guide.map(step => <li key={step}>{step}</li>)}
-        </ol>
-      </details>
-    )}
+    {guide && <InteractiveGuide steps={guide} />}
     </>
   )
 }
