@@ -49,7 +49,7 @@ type MonthlyBudget = {
 export default async function CuentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string; focus?: string }>
+  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string; focus?: string; guide?: string; guide_next?: string }>
 }) {
   const params = await searchParams
   const yearMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : currentYearMonth()
@@ -253,6 +253,7 @@ export default async function CuentasPage({
         Cuenta «{createdAccount.name}» creada. {createdAccount.has_wallets ? 'Crea su primer bolsillo para registrar movimientos.' : 'Ya puedes registrar su primer ingreso.'}{' '}
         <a className="font-semibold underline underline-offset-2" href={`#cuenta-${createdAccount.id}`}>Ir a la cuenta</a>
       </p>}
+      {createdAccount && params.guide_next === '1' && <div className="feedback feedback-success mt-3"><p>{createdAccount.has_wallets ? 'Crea un bolsillo en esta cuenta y después registra tu primer ingreso.' : 'El siguiente paso es registrar un ingreso en esta cuenta.'}</p><Link className="font-semibold underline underline-offset-2" href={`/transacciones/nueva?type=Ingreso&guide=1&account_id=${createdAccount.id}`}>Continuar con el ingreso</Link></div>}
 
       {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
         <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>
@@ -269,7 +270,7 @@ export default async function CuentasPage({
           {(accounts ?? []).length === 0 ? 'Crear tu primera cuenta' : 'Crear otra cuenta'}
         </summary>
         <div className="border-t border-black/[0.06] p-5 sm:p-6">
-          <AccountCreator />
+          <AccountCreator guided={params.guide === '1'} />
         </div>
       </details>
 

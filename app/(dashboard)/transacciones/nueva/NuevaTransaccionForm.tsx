@@ -37,6 +37,7 @@ export function NuevaTransaccionForm({
   purchaseDraftId,
   initialCopRates,
   destinationPatterns,
+  guided = false,
 }: {
   categories: Category[]
   accounts: Account[]
@@ -53,6 +54,7 @@ export function NuevaTransaccionForm({
   purchaseDraftId?: string
   initialCopRates: CopReferenceRates
   destinationPatterns: DestinationPattern[]
+  guided?: boolean
 }) {
   const selectableAccounts = purchaseDraftId ? accounts.filter((account) => account.currency_code === 'COP') : accounts
   const [step, setStep] = useState<'form' | 'confirm'>('form')
@@ -254,6 +256,10 @@ export function NuevaTransaccionForm({
           <fieldset className="workspace-form-section">
             <legend className="workspace-form-section__title">Origen y categoría</legend>
             <p className="workspace-form-section__description">Elige dónde está el dinero. La categoría asignada determina qué presupuesto se afecta.</p>
+            <details className="rounded-xl border border-ledger-line bg-ledger-paper/80 px-3 text-sm">
+              <summary className="cursor-pointer py-3 font-semibold text-ledger-green">¿Cómo se relacionan cuenta, categoría y presupuesto?</summary>
+              <p className="pb-3 leading-6 text-ledger-muted">La cuenta o bolsillo indica dónde está tu dinero. La categoría indica para qué lo organizas, por ejemplo, Mercado. Un ingreso asignado crea presupuesto en ese destino. El disponible refleja lo que queda, teniendo en cuenta movimientos y ajustes del período.</p>
+            </details>
           {selectableAccounts.length === 0 && <p className="feedback feedback-warning">{purchaseDraftId ? 'Para registrar esta compra necesitas una cuenta en COP.' : 'Para registrar un movimiento necesitas una cuenta.'} <Link href="/cuentas?create=1#crear-cuenta" className="font-semibold underline underline-offset-2">Crear una cuenta</Link></p>}
           <div>
             <label htmlFor="transaction-account" className="block text-sm text-ledger-text">Cuenta</label>
@@ -404,6 +410,7 @@ export function NuevaTransaccionForm({
 
           {/* Submit the values shown in the confirmation step. */}
           <input type="hidden" name="occurred_at" value={occurredAt} />
+          {guided && <input type="hidden" name="guided" value="1" />}
           <input type="hidden" name="type" value={type} />
           <input type="hidden" name="submission_id" value={submissionId} />
           {recurringObligationId && recurringDueDate && <><input type="hidden" name="recurring_obligation_id" value={recurringObligationId} /><input type="hidden" name="recurring_due_date" value={recurringDueDate} /></>}

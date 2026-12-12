@@ -8,6 +8,7 @@ type FirstUseGuideProps = {
   hasAccount: boolean
   hasIncome: boolean
   hasExpense: boolean
+  resumed?: boolean
 }
 
 const steps = [
@@ -58,19 +59,19 @@ function FeatureGuide() {
   </details>
 }
 
-export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: FirstUseGuideProps) {
+export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense, resumed = false }: FirstUseGuideProps) {
   const [visible, setVisible] = useState(false)
   const [ready, setReady] = useState(false)
   const storageKey = `plaenc:first-use-guide:v2:${userId}`
 
   useEffect(() => {
     try {
-      setVisible(!hasExpense && window.localStorage.getItem(storageKey) !== 'dismissed')
+      setVisible(resumed || (!hasExpense && window.localStorage.getItem(storageKey) !== 'dismissed'))
     } catch {
-      setVisible(!hasExpense)
+      setVisible(resumed || !hasExpense)
     }
     setReady(true)
-  }, [hasExpense, storageKey])
+  }, [hasExpense, storageKey, resumed])
 
   if (!ready) return null
   if (!visible) return <section aria-label="Ayuda de PlaENC" className="dashboard-help"><div className="dashboard-help__heading"><div><strong>Conoce tu espacio</strong><p>Encuentra ayuda para comenzar o explorar PlaENC.</p></div><button type="button" onClick={() => setVisible(true)} className="first-use-guide__reopen">Ver guía para empezar</button></div><FeatureGuide /></section>
@@ -85,6 +86,7 @@ export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: Fir
           <p className="first-use-guide__kicker">Un comienzo sencillo</p>
           <h2 id="first-use-title">Pon tus finanzas en contexto</h2>
           <p>Con tres pasos puedes registrar un movimiento y entender dónde queda tu dinero. No necesitas conectar un banco ni configurar todo ahora.</p>
+          {resumed && <p role="status">{currentIndex < 0 ? 'Ya completaste los tres pasos. Explora el resumen para ver tus movimientos en contexto.' : 'Tu avance se actualizó. Continúa cuando quieras con el siguiente paso.'}</p>}
         </div>
         <button type="button" onClick={() => {
           try {

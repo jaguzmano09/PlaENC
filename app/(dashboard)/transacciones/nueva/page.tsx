@@ -10,14 +10,15 @@ import { loadSuggestions } from '@/lib/categorization/load'
 export default async function NuevaTransaccionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string; account_id?: string; wallet_id?: string; recurring_obligation_id?: string; recurring_due_date?: string }>
+  searchParams: Promise<{ error?: string; category_error?: string; success?: string; occurred_at?: string; description?: string; amount?: string; type?: string; purchase_draft_id?: string; account_id?: string; wallet_id?: string; recurring_obligation_id?: string; recurring_due_date?: string; guide?: string }>
 }) {
-  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id, account_id, wallet_id, recurring_obligation_id, recurring_due_date } = await searchParams
+  const { error, category_error, success, occurred_at, description, amount, type, purchase_draft_id, account_id, wallet_id, recurring_obligation_id, recurring_due_date, guide } = await searchParams
   const supabase = await createClient()
   const today = todayInBogota()
   const defaultOccurredAt = occurred_at || today
   const currentPeriodMonth = yearMonthToDate(today.slice(0, 7))
   const categoryReturnParams = new URLSearchParams()
+  if (guide === '1') categoryReturnParams.set('guide', '1')
   if (purchase_draft_id) categoryReturnParams.set('purchase_draft_id', purchase_draft_id)
   if (type === 'Ingreso' || type === 'Gasto' || type === 'Transferencia' || type === 'Inversion') categoryReturnParams.set('type', type)
   if (account_id) categoryReturnParams.set('account_id', account_id)
@@ -68,6 +69,7 @@ export default async function NuevaTransaccionPage({
         purchaseDraftId={purchase_draft_id}
         initialCopRates={initialCopRates}
         destinationPatterns={patterns.filter(p => !p.hidden || p.ambiguous)}
+        guided={guide === '1'}
         initialValues={{ occurredAt: defaultOccurredAt, description: draft?.description ?? description, amount: draft ? String(draftTotal) : amount }}
       />
     </div>

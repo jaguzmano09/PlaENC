@@ -70,7 +70,11 @@ The public sitemap lists indexable informational pages; the private support page
 
 ### Dashboard expense charts
 
-The dashboard pairs a daily expense bar chart with a category donut chart for confirmed COP expenses in the selected month. Days without expenses are omitted, uncategorized expenses remain visible, and the donut lists category amounts and shares alongside the chart. Both charts include an expandable text equivalent and do not change balances or budget calculations. Its coffee-origin label motif extends to the period summary, shortcuts, charts, budgets, pockets, and account-status views without changing their financial calculations. Account cards and alerts use the period summary balance, including net savings, transfers, and estimated yield; pocket budget availability also includes net savings.
+The dashboard shows daily confirmed income, expenses and transfers and compares category budgets with spending and availability. Amounts remain grouped by original currency. The charts provide additional text and details, and do not change financial calculations. Account and category availability can include transfers, carryovers and estimated yield.
+
+### Guidance and first use
+
+The dashboard offers a first-use checklist based on existing accounts and confirmed income and expenses, as well as a compact catalog of product areas. Optional guides in each supported view explain the task and can point to interface controls. During the guided setup, creating an account offers the income step; after a guided income or expense is confirmed, the dashboard shows the updated checklist. Individual instructions advance manually. First-visit visibility is stored per user and browser; progress within a guide is stored for the browser tab and does not sync across devices. OCR extraction and broker synchronization remain subject to their documented reliability limits.
 
 ### Recurring payments
 

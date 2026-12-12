@@ -38,7 +38,7 @@ type AccountBudget = { account_id: string; assigned_amount: number; rollover_amo
 export default async function DashboardHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; chartCurrency?: string }>
+  searchParams: Promise<{ period?: string; chartCurrency?: string; guide?: string }>
 }) {
   const filters = await searchParams
   const supabase = await createClient()
@@ -420,6 +420,7 @@ export default async function DashboardHomePage({
         hasAccount={allCopAccounts.length + foreignAccounts.length > 0}
         hasIncome={!firstIncomeError && Boolean(firstConfirmedIncome)}
         hasExpense={Boolean(firstIncomeError || firstExpenseError || firstConfirmedExpense)}
+        resumed={filters.guide === 'completed'}
       />}
 
       <nav aria-label="Accesos principales" className="origin-dashboard__actions">

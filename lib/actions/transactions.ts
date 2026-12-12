@@ -182,7 +182,7 @@ export async function createManualTransaction(formData: FormData) {
     revalidatePath('/pagos-recurrentes')
     redirect(`/pagos-recurrentes?period=${recurringDueDate.slice(0, 7)}&paid=1`)
   }
-  redirect('/transacciones')
+  redirect(formData.get('guided') === '1' && (type === 'Ingreso' || type === 'Gasto') ? '/?guide=completed' : '/transacciones')
 }
 
 export async function updateTransaction(formData: FormData) {

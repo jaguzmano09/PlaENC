@@ -8,7 +8,7 @@ type CurrencyChoice = 'COP' | 'USD' | 'EUR' | 'USDC' | 'OTHER'
 
 const inputClass = 'input mt-1 w-full'
 
-export function AccountCreator() {
+export function AccountCreator({ guided = false }: { guided?: boolean }) {
   const [currencyChoice, setCurrencyChoice] = useState<CurrencyChoice>('COP')
   const [customCurrency, setCustomCurrency] = useState('')
 
@@ -20,6 +20,7 @@ export function AccountCreator() {
       </p>
 
       <form action={createAccount} className="mt-5 space-y-5">
+        {guided && <input type="hidden" name="guided" value="1" />}
         <label className="block max-w-xl text-sm font-medium text-ledger-text">
           Nombre de la cuenta
           <input name="name" required maxLength={80} autoComplete="off" className={inputClass} placeholder="Ej. Airtm, efectivo o banco principal" />

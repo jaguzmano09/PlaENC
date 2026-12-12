@@ -23,7 +23,7 @@ export async function createAccount(formData: FormData) {
   if (error || !account) redirect('/cuentas?error=' + encodeURIComponent('No pudimos crear la cuenta. Revisa el nombre y vuelve a intentarlo.'))
 
   revalidatePath('/cuentas')
-  redirect(`/cuentas?created=${account.id}`)
+  redirect(`/cuentas?created=${account.id}${formData.get('guided') === '1' ? '&guide_next=1' : ''}`)
 }
 
 export async function toggleAccountActive(formData: FormData) {
