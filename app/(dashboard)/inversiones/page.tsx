@@ -61,7 +61,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   } else importedPositions.forEach((item) => addTotal(item.currency_code, item.cost_basis === null ? null : item.quantity * item.cost_basis, item.current_value))
 
   return <div className="mx-auto max-w-5xl space-y-6">
-    <WorkspacePageHeader title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
+    <WorkspacePageHeader guide={["Importa tus posiciones o agrégalas manualmente. Evita incluir el mismo activo dos veces para el mismo broker.","Revisa la fecha del corte y compara por moneda. Las posiciones manuales conservan su valor actual incluso al consultar cortes anteriores."]} title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
     {filters.saved && <p role="status" className="feedback feedback-success">Posición guardada.</p>}
     {filters.trii && <p role={filters.trii === 'connected' || filters.trii === 'synced' || filters.trii === 'disconnected' ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}

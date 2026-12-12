@@ -179,7 +179,7 @@ export default async function TransaccionesPage({
 
   return (
     <div className="max-w-6xl">
-      <WorkspacePageHeader title="Transacciones" description="Consulta, filtra y administra todos tus movimientos desde un solo lugar." actions={<Link href="/transacciones/nueva" className="btn btn-primary">Nueva transacción</Link>} />
+      <WorkspacePageHeader guide={["Filtra por período para localizar un movimiento. Abre su detalle antes de registrar otro parecido.","Para consultar importaciones pendientes, entra al Centro de revisión."]} title="Transacciones" description="Consulta, filtra y administra todos tus movimientos desde un solo lugar." actions={<Link href="/transacciones/nueva" className="btn btn-primary">Nueva transacción</Link>} />
 
       <form
         method="get"

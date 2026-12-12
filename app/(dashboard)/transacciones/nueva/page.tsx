@@ -5,7 +5,7 @@ import { todayInBogota, yearMonthToDate } from '@/lib/date-utils'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { CategoryCreator } from '@/components/categories/CategoryCreator'
 import { NuevaTransaccionForm } from './NuevaTransaccionForm'
-import { buildDestinationPatterns } from '@/lib/categorization/destination-suggestions'
+import { loadSuggestions } from '@/lib/categorization/load'
 
 export default async function NuevaTransaccionPage({
   searchParams,
@@ -34,7 +34,7 @@ export default async function NuevaTransaccionPage({
   if (categoriesError || accountsError || walletsError || draftError) throw new Error('Transaction form data could not be loaded')
   const draftTotal = (draft?.shopping_purchase_draft_lines ?? []).reduce((total: number, line: { quantity: number; actual_unit_price: number }) => total + line.quantity * line.actual_unit_price, 0)
   const initialCopRates = await getDailyCopReferenceRates((accounts ?? []).map((account) => account.currency_code), defaultOccurredAt)
-  const { data: history } = await supabase.from('transactions').select('description, type, account_id, wallet_id').eq('status', 'confirmada').in('type', ['Gasto', 'Ingreso']).not('description', 'is', null).order('occurred_at', { ascending: false }).limit(1000)
+  const { patterns } = await loadSuggestions()
 
   if (purchase_draft_id && (!draft || draft.status !== 'borrador' || draftTotal <= 0)) {
     return <div className="max-w-2xl"><p className="rounded-sm border border-red-200 bg-red-50 p-3 text-sm text-red-700">El borrador de compra no está disponible.</p></div>
@@ -42,7 +42,7 @@ export default async function NuevaTransaccionPage({
 
   return (
     <div className="max-w-2xl">
-      <WorkspacePageHeader title="Nueva transacción" description="Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente." />
+      <WorkspacePageHeader guide={["Escribe una descripción concreta, como «Pollo para el almuerzo». Tras dos registros iguales en el mismo destino, puedes recibir una sugerencia opcional.","En gastos, elige una cuenta o bolsillo con presupuesto. Para transferir, revisa ambos destinos y los valores en cada moneda.","Comprueba la fecha y el monto antes de confirmar. Puedes pausar las propuestas en Centro de revisión → Sugerencias."]} title="Nueva transacción" description="Registra un movimiento y asígnalo a la cuenta o bolsillo correspondiente." />
       {recurring_obligation_id && <p className="mt-4 rounded-xl border border-ledger-green/25 bg-ledger-green/5 p-4 text-sm leading-6">Estás registrando un pago recurrente. Revisa el valor, la fecha, la cuenta y la categoría antes de confirmar. El compromiso solo aparecerá como pagado después de guardar este gasto.</p>}
       {category_error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(category_error)}</p>}
       {success && <p role="status" className="feedback feedback-success mt-4">{decodeURIComponent(success)}</p>}
@@ -67,7 +67,7 @@ export default async function NuevaTransaccionPage({
         locationStatuses={locationStatuses}
         purchaseDraftId={purchase_draft_id}
         initialCopRates={initialCopRates}
-        destinationPatterns={buildDestinationPatterns(history ?? [])}
+        destinationPatterns={patterns.filter(p => !p.hidden || p.ambiguous)}
         initialValues={{ occurredAt: defaultOccurredAt, description: draft?.description ?? description, amount: draft ? String(draftTotal) : amount }}
       />
     </div>

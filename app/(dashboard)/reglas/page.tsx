@@ -1,7 +1,10 @@
+import { loadSuggestions } from '@/lib/categorization/load'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { ReviewCenterTabs } from '@/components/ReviewCenterTabs'
-import { createRule, toggleRuleActive, deleteRule } from '@/lib/actions/rules'
+import { toggleRuleActive, deleteRule } from '@/lib/actions/rules'
 
 interface Rule {
   id: string
@@ -15,36 +18,61 @@ interface Rule {
   categories?: { name: string } | null
 }
 
-interface Category {
-  id: string
-  name: string
-}
-
-const inputClass = 'input mt-1 w-full'
 const matchTypeLabels: Record<string, string> = { contains: 'Contiene', exact: 'Exacta', regex: 'Expresión regular' }
 
-export default async function ReglasPage() {
+async function savePreference(form: FormData) {
+  'use server'
+  const db = await createClient()
+  const { data: { user } } = await db.auth.getUser()
+  if (!user) redirect('/login')
+  const { patterns, locations } = await loadSuggestions()
+  const item = patterns.find(p => p.key === form.get('key') && !p.hidden)
+  const destination = String(form.get('destination') || '') || null
+  if (!item || (destination && !locations.some(l => l.target === destination))) redirect('/reglas?result=error')
+  const { error } = await db.from('destination_preferences').upsert({
+    user_id: user.id, pattern_key: item.key, destination, paused: form.has('paused'),
+  })
+  if (error) redirect('/reglas?result=error')
+  revalidatePath('/transacciones/nueva')
+  revalidatePath('/reglas')
+  redirect('/reglas?result=saved')
+}
+
+export default async function ReglasPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+  const { result } = await searchParams
   const supabase = await createClient()
-
-  const [{ data: rawRules, error: rulesError }, { data: rawCategories, error: categoriesError }] = await Promise.all([
-    supabase
-      .from('categorization_rules')
-      .select('id, pattern, match_type, category_id, source, times_used, last_used_at, is_active, categories(name)')
-      .order('times_used', { ascending: false }),
-    supabase.from('categories').select('id, name').eq('is_active', true).order('name'),
-  ])
-  if (rulesError || categoriesError) throw new Error('Categorization rules could not be loaded')
-
-  // Desvinculamos la inferencia 'never' de Supabase
+  const { patterns, locations, unavailable } = await loadSuggestions()
+  const visible = patterns.filter(p => !p.hidden)
+  const { data: rawRules } = await supabase.from('categorization_rules').select('id, pattern, match_type, category_id, source, times_used, last_used_at, is_active, categories(name)')
   const rules = (rawRules ?? []) as unknown as Rule[]
-  const categories = (rawCategories ?? []) as unknown as Category[]
 
   return (
     <div className="max-w-4xl">
-      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Reglas de categorización" />
+      <WorkspacePageHeader guide={["Confirma dos gastos con la misma descripción y el mismo destino. Por ejemplo, «Pollo para el almuerzo». También funciona con ingresos, por separado.","Al escribir «Pollo del almuerzo», puedes aceptar la propuesta o elegir otro destino. Si hay destinos contradictorios, PlaENC evita adivinar.","Abre una frase, cambia el destino o marca «Pausar sugerencia» y guarda. Para volver al aprendizaje automático, elige «Según el historial» y quita la pausa."]} title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Destinos habituales" />
       <ReviewCenterTabs current="/reglas" />
 
       <div className="mt-8 space-y-3">
+        <h2 className="font-serif text-xl">Destinos habituales</h2>
+        <p className="text-sm text-ledger-muted">Al escribir una descripción similar, podrás elegir el destino sugerido. Cambiarlo aquí solo afecta futuras sugerencias.</p>
+        {result === 'saved' && <p role="status">Preferencia guardada.</p>}
+        {result === 'error' && <p role="alert">No se pudo guardar. Revisa el destino e inténtalo de nuevo.</p>}
+        {unavailable ? <p role="alert">No se pudieron consultar tus sugerencias.</p> : !visible.length && <p>Verás sugerencias cuando repitas una descripción en el mismo destino al menos dos veces.</p>}
+        {visible.map(p => <details key={p.key} className="surface-card p-4">
+          <summary className="cursor-pointer break-words"><strong>{p.description}</strong> · {p.type}
+            <span className="block text-sm">{p.label ?? 'Destino inactivo'} · {p.paused ? 'Pausada' : p.blocked ? 'Sin coincidencia clara' : p.custom ? 'Personalizada' : p.count + ' registros'}</span>
+          </summary>
+          <form action={savePreference} className="mt-3 grid gap-3">
+            <input type="hidden" name="key" value={p.key}/>
+            <label className="min-w-0">Destino sugerido<select className="input w-full" name="destination" defaultValue={p.custom ? p.target : ''}>
+              <option value="">Según el historial</option>
+              {locations.map(l => <option key={l.target} value={l.target}>{l.label}</option>)}
+            </select></label>
+            <label><input type="checkbox" name="paused" defaultChecked={p.paused}/> Pausar sugerencia</label>
+            <button className="btn btn-primary justify-self-start">Guardar preferencia</button>
+          </form>
+        </details>)}
+        {!!rules.length && <details><summary className="cursor-pointer">Reglas anteriores de categoría</summary>
+        <p>Estas reglas no determinan el destino sugerido.</p>
         {rules.map((rule) => (
           <div key={rule.id} className={`surface-card p-5 ${!rule.is_active ? 'opacity-70' : ''}`}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -75,37 +103,8 @@ export default async function ReglasPage() {
             </div>
           </div>
         ))}
-        {rules.length === 0 && <p className="surface-card p-5 text-sm leading-6 text-ledger-muted">Aún no hay reglas. Se crean automáticamente cuando corriges una categoría en la bandeja de revisión.</p>}
+        </details>}
       </div>
-
-      <section className="panel mt-8 p-5 sm:p-6" aria-labelledby="manual-rule-title">
-        <h2 id="manual-rule-title" className="font-serif text-xl text-ledger-text">Nueva regla manual</h2>
-        <form action={createRule} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="rule-pattern" className="text-xs font-medium text-ledger-muted">Patrón (texto a buscar en la descripción)</label>
-            <input id="rule-pattern" name="pattern" required className={inputClass} />
-          </div>
-          <div>
-            <label htmlFor="rule-match-type" className="text-xs font-medium text-ledger-muted">Tipo de coincidencia</label>
-            <select id="rule-match-type" name="match_type" defaultValue="contains" className={inputClass}>
-              <option value="contains">Contiene</option>
-              <option value="exact">Exacto</option>
-              <option value="regex">Expresión regular</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="rule-category" className="text-xs font-medium text-ledger-muted">Categoría</label>
-            <select id="rule-category" name="category_id" required className={inputClass}>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <button type="submit" className="btn btn-primary">
-              Crear regla
-            </button>
-          </div>
-        </form>
-      </section>
     </div>
   )
 }

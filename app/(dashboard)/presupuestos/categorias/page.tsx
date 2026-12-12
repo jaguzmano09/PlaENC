@@ -41,7 +41,7 @@ export default async function PresupuestoCategoriasPage({
 
   return (
     <div className="max-w-6xl">
-      <WorkspacePageHeader
+      <WorkspacePageHeader guide={["Crea una categoría según el uso del dinero, por ejemplo, Mercado. Asígnala al registrar un ingreso.","Consulta el disponible del mes por moneda. Las transferencias y los rendimientos pueden cambiarlo incluso sin gastos nuevos."]}
         title="Presupuesto por categoría"
         description="El disponible se suma desde las cuentas y bolsillos asignados a esta categoría; no crea un segundo saldo."
         context={<><span>Consulta el desempeño de cada categoría.</span><MonthSelector yearMonth={yearMonth} basePath="/presupuestos/categorias" label="Mes del presupuesto" /></>}

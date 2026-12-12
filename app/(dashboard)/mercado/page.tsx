@@ -71,7 +71,7 @@ export default async function MercadoPage({
 
   return (
     <div className="max-w-6xl">
-      <WorkspacePageHeader title="Lista de mercado" description="Organiza lo que necesitas, sigue el total mientras compras y guarda precios reales para la próxima vez." actions={<Link href="#nueva-lista" className="btn btn-primary">Nueva lista</Link>} />
+      <WorkspacePageHeader guide={["Crea una lista y añade los productos. Al comprar, marca los que llevas y ajusta cantidades y precios.","Antes de consolidar, compara el total seleccionado con el recibo y revisa el destino del gasto."]} title="Lista de mercado" description="Organiza lo que necesitas, sigue el total mientras compras y guarda precios reales para la próxima vez." actions={<Link href="#nueva-lista" className="btn btn-primary">Nueva lista</Link>} />
       {params.error && (
         <p role="alert" className="feedback feedback-error mt-4">{displayError(params.error)}</p>
       )}

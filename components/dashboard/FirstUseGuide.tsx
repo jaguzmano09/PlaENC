@@ -34,6 +34,23 @@ const steps = [
   },
 ] as const
 
+function FeatureGuide() {
+  return <details className="my-3 text-sm text-ledger-text">
+    <summary className="cursor-pointer py-3 font-semibold text-ledger-green">Guía de funciones</summary>
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {[
+        ['/reglas', 'Sugerencias', 'Elige o pausa destinos según tus descripciones habituales.'],
+        ['/revision', 'Centro de revisión', 'Verifica los movimientos importados antes de confirmarlos.'],
+        ['/pagos-recurrentes', 'Pagos recurrentes', 'Organiza vencimientos y registra el valor real de cada pago.'],
+        ['/inversiones', 'Portafolio', 'Consulta tus posiciones por broker y moneda.'],
+        ['/mercado', 'Lista de mercado', 'Sigue el total mientras compras y consolida los productos seleccionados.'],
+      ].map(([href, title, hint]) => <li key={href}><Link href={href} className="block rounded-xl border border-ledger-line bg-ledger-paper/80 p-3 hover:border-ledger-green">
+        <strong className="block text-ledger-green">{title} →</strong>{hint}
+      </Link></li>)}
+    </ul>
+  </details>
+}
+
 export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: FirstUseGuideProps) {
   const [visible, setVisible] = useState(false)
   const [ready, setReady] = useState(false)
@@ -49,7 +66,7 @@ export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: Fir
   }, [hasExpense, storageKey])
 
   if (!ready) return null
-  if (!visible) return <button type="button" onClick={() => setVisible(true)} className="first-use-guide__reopen">Ver guía para empezar</button>
+  if (!visible) return <><button type="button" onClick={() => setVisible(true)} className="first-use-guide__reopen">Ver guía para empezar</button><FeatureGuide /></>
 
   const complete = { account: hasAccount, income: hasIncome, expense: hasExpense }
   const currentIndex = steps.findIndex((step) => !complete[step.key])
@@ -92,6 +109,7 @@ export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense }: Fir
           )
         })}
       </ol>
+      <FeatureGuide />
     </section>
   )
 }

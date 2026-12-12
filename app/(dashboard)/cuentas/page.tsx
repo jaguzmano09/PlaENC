@@ -240,7 +240,7 @@ export default async function CuentasPage({
 
   return (
     <div className="max-w-5xl">
-      <WorkspacePageHeader
+      <WorkspacePageHeader guide={["Elige la moneda de la cuenta. Si tu banco separa el dinero en bolsillos, crea uno por cada destino.","Registra un ingreso para asignar categoría y presupuesto. Elige el bolsillo concreto si la cuenta tiene varios."]}
         title="Cuentas y bolsillos"
         description="Administra tus cuentas, bolsillos y su presupuesto mensual en un solo lugar. Disponible incluye movimientos del mes y rendimiento estimado."
         context={<><span>{(accounts ?? []).length} cuentas registradas</span><MonthSelector yearMonth={yearMonth} basePath="/cuentas" label="Mes de los saldos" /></>}

@@ -33,7 +33,7 @@ export default async function CorreoPage({
 
   return (
     <div className="max-w-4xl">
-      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Correo e integraciones" />
+      <WorkspacePageHeader guide={["Comprueba el estado de la conexión antes de importar correos.","Busca los movimientos importados en «Por revisar». Verifica cada uno antes de confirmarlo."]} title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Correo e integraciones" />
       <ReviewCenterTabs current="/correo" />
 
       {connected && <p role="status" className="feedback feedback-success mt-4">Gmail conectado correctamente.</p>}

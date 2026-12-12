@@ -21,7 +21,7 @@ function routeCopy(pathname: string): RouteCopy {
   if (pathname.startsWith('/transacciones/')) return { title: 'Editar transacción', message: 'Estamos preparando los datos del movimiento.', kind: 'form', scene: 'edit' }
   if (pathname === '/revision') return { title: 'Bandeja de revisión', message: 'Estamos reuniendo los movimientos que esperan tu decisión.', kind: 'review', scene: 'review' }
   if (pathname === '/mercado') return { title: 'Lista de mercado', message: 'Estamos preparando tus listas y precios guardados.', kind: 'market', scene: 'market' }
-  if (pathname === '/reglas') return { title: 'Reglas de categorización', message: 'Estamos preparando tus reglas y aprendizajes.', kind: 'accounts', scene: 'rules' }
+  if (pathname === '/reglas') return { title: 'Sugerencias', message: 'Estamos preparando tus destinos habituales.', kind: 'accounts', scene: 'rules' }
   if (pathname === '/correo') return { title: 'Correo', message: 'Estamos preparando la configuración de tus remitentes.', kind: 'accounts', scene: 'mail' }
   if (pathname === '/admin') return { title: 'Salud y adopción del producto', message: 'Estamos preparando indicadores agregados.', kind: 'overview', scene: 'admin' }
   if (pathname === '/eliminar-cuenta') return { title: 'Eliminar cuenta y datos', message: 'Estamos preparando la información para revisar esta acción.', kind: 'form', scene: 'exit' }

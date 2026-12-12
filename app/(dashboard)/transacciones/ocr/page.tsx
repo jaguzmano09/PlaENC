@@ -23,7 +23,7 @@ export default async function OcrPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="max-w-2xl">
-      <WorkspacePageHeader title="Registrar por foto" description="Toma una foto legible y revisa el borrador antes de confirmar. Tus saldos no cambian hasta entonces." context="Captura inteligente" />
+      <WorkspacePageHeader guide={["Usa una imagen legible con el monto y la fecha visibles.","Comprueba si existe un borrador en el Centro de revisión antes de volver a enviar la imagen. Corrige cualquier dato incorrecto antes de confirmar."]} title="Registrar por foto" description="Toma una foto legible y revisa el borrador antes de confirmar. Tus saldos no cambian hasta entonces." context="Captura inteligente" />
       <OcrUploadForm
         accounts={loadError ? [] : accounts ?? []}
         wallets={loadError ? [] : wallets ?? []}

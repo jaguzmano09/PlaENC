@@ -177,7 +177,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context={`${pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender`} />
+      <WorkspacePageHeader guide={["Abre cada pendiente y compara el valor, la fecha y el destino con el comprobante.","Corrige los datos antes de confirmar. Si ya registraste el movimiento, evita confirmarlo dos veces. Solo los confirmados afectan tus cifras."]} title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context={`${pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender`} />
       <ReviewCenterTabs current="/revision" />
 
       {reviewError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{reviewError}</p>}

@@ -168,6 +168,12 @@ export type Database = {
         }
         Relationships: []
       }
+      destination_preferences: {
+        Row: { user_id: string; pattern_key: string; destination: string | null; paused: boolean }
+        Insert: { user_id: string; pattern_key: string; destination?: string | null; paused?: boolean }
+        Update: { destination?: string | null; paused?: boolean }
+        Relationships: []
+      }
       categorization_rules: {
         Row: {
           account_id: string | null

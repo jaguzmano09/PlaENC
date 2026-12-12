@@ -29,7 +29,7 @@ export default async function RecurringPaymentsPage({ searchParams }: { searchPa
   const paid = new Set(((linked ?? []) as LinkedTransaction[]).filter((row) => row.status === 'confirmada' && row.recurring_obligation_id && row.recurring_due_date).map((row) => `${row.recurring_obligation_id}:${row.recurring_due_date}`))
 
   return <div className="mx-auto max-w-5xl space-y-6">
-    <WorkspacePageHeader title="Pagos recurrentes" description="Ten presentes las fechas. Un pago solo queda registrado cuando confirmas su gasto." context="Compromisos del mes" />
+    <WorkspacePageHeader guide={["Añade el compromiso y su frecuencia. Para una factura de luz usa un valor estimado o déjalo como desconocido.","Cuando pagues, elige «Registrar pago» y ajusta el importe real. Confirma el gasto para que quede registrado."]} title="Pagos recurrentes" description="Ten presentes las fechas. Un pago solo queda registrado cuando confirmas su gasto." context="Compromisos del mes" />
     <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-ledger-line bg-ledger-canvas/80 p-4">
       <div><p className="text-sm text-ledger-muted">Período consultado</p><h2 className="font-serif text-xl text-ledger-text">{formatYearMonth(period)}</h2></div>
       <nav aria-label="Cambiar período" className="flex gap-2"><Link className="btn btn-secondary" href={`/pagos-recurrentes?period=${shiftYearMonth(period, -1)}`}>Anterior</Link><Link className="btn btn-secondary" href={`/pagos-recurrentes?period=${shiftYearMonth(period, 1)}`}>Siguiente</Link></nav>

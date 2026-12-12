@@ -93,36 +93,6 @@ export async function confirmTransaction(formData: FormData) {
   if (error) redirect('/revision?error=save')
   if (!updated || updated.length === 0) redirect('/revision?error=unavailable')
 
-  // Learn from a corrected category after the transaction has been confirmed.
-  if (current.category_id !== category_id && description) {
-    const pattern = description.trim().toLowerCase()
-
-    const { data: existingRule } = await supabase
-      .from('categorization_rules')
-      .select('id, times_used')
-      .eq('user_id', user.id)
-      .eq('pattern', pattern)
-      .eq('match_type', 'contains')
-      .maybeSingle()
-
-    if (existingRule) {
-      await supabase
-        .from('categorization_rules')
-        .update({ category_id, times_used: existingRule.times_used + 1, last_used_at: new Date().toISOString() })
-        .eq('id', existingRule.id)
-    } else {
-      await supabase.from('categorization_rules').insert({
-        user_id: user.id,
-        pattern,
-        match_type: 'contains',
-        category_id,
-        source: 'auto_learned',
-        times_used: 1,
-        last_used_at: new Date().toISOString(),
-      })
-    }
-  }
-
   revalidatePath('/revision')
   revalidatePath('/transacciones')
   revalidatePath('/')

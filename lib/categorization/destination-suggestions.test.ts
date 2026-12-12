@@ -16,3 +16,13 @@ test('does not suggest ambiguous destinations or isolated examples', () => {
   assert.equal(suggestDestination('Spotify', 'Gasto', patterns), null)
   assert.equal(suggestDestination('Arroz', 'Gasto', patterns), null)
 })
+
+test('paused or conflicting phrases suppress similar suggestions', () => {
+  const rows = [row('Pollo del almuerzo'), row('Pollo del almuerzo'), row('Pollo para el almuerzo'), row('Pollo para el almuerzo')]
+  const patterns = buildDestinationPatterns(rows, true)
+  patterns[0].blocked = true
+  assert.equal(suggestDestination('Pollo para el almuerzo', 'Gasto', patterns), null)
+  const mixed = buildDestinationPatterns([...rows, row('Pollo del almuerzo', 'other', null)], true)
+  assert.ok(mixed[0].ambiguous)
+  assert.equal(suggestDestination('Pollo para el almuerzo', 'Gasto', mixed), null)
+})

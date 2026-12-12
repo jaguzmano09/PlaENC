@@ -123,7 +123,12 @@ export function NuevaTransaccionForm({
   const suggestion = suggestDestination(description, type, destinationPatterns)
   const suggestedAccount = suggestion && selectableAccounts.find((account) => account.id === suggestion.accountId)
   const suggestedWallet = suggestion?.walletId ? wallets.find((wallet) => wallet.id === suggestion.walletId && wallet.account_id === suggestion.accountId) : null
-  const validSuggestion = suggestion && suggestedAccount && (suggestedAccount.has_wallets ? suggestedWallet : !suggestion.walletId) && dismissedSuggestion !== `${type}:${description}` ? suggestion : null
+  const suggestedStatus = suggestion && statusByTarget.get(suggestion.walletId ? 'wallet:' + suggestion.walletId : 'account:' + suggestion.accountId)
+  const eligible = type !== 'Gasto' || (statusesMatchSelectedPeriod && !isLoadingStatuses && !statusLoadFailed && suggestedStatus?.category_id && suggestedStatus.budget_assigned)
+  const validSuggestion = suggestion && suggestedAccount && eligible &&
+    (suggestedAccount.has_wallets ? suggestedWallet : !suggestion.walletId) &&
+    (accountId !== suggestion.accountId || walletId !== (suggestion.walletId ?? '')) &&
+    dismissedSuggestion !== type + ':' + description ? suggestion : null
   const walletsForAccount = useMemo(
     () => wallets.filter((w) => w.account_id === accountId),
     [wallets, accountId]
@@ -281,7 +286,7 @@ export function NuevaTransaccionForm({
               <input type="checkbox" checked={reassignSourceCategory} onChange={(event) => setReassignSourceCategory(event.target.checked)} />
               Cambiar categoría de esta ubicación para {formatYearMonth(selectedPeriodMonth.slice(0, 7))}
             </label>}
-            <select id="transaction-category" value={(type === 'Transferencia' || type === 'Ingreso') && !reassignSourceCategory ? assignedSourceCategoryId : categoryId || assignedSourceCategoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && (!assignedSourceCategoryId || reassignSourceCategory))} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId && !reassignSourceCategory} className={inputClass}>
+            <select id="transaction-category" value={(type === 'Transferencia' || type === 'Ingreso') && !reassignSourceCategory && assignedSourceCategoryId ? assignedSourceCategoryId : categoryId || assignedSourceCategoryId} onChange={(e) => setCategoryId(e.target.value)} required={type === 'Ingreso' || (type === 'Transferencia' && (!assignedSourceCategoryId || reassignSourceCategory))} disabled={(type === 'Transferencia' || type === 'Ingreso') && !!assignedSourceCategoryId && !reassignSourceCategory} className={inputClass}>
                 <option value="">— Selecciona una categoría —</option>
                 {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
