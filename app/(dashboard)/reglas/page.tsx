@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
+import { ReviewCenterTabs } from '@/components/ReviewCenterTabs'
 import { createRule, toggleRuleActive, deleteRule } from '@/lib/actions/rules'
 
 interface Rule {
@@ -40,7 +41,8 @@ export default async function ReglasPage() {
 
   return (
     <div className="max-w-4xl">
-      <WorkspacePageHeader title="Reglas de categorización" description="Administra las reglas manuales y los aprendizajes de tus correcciones." context="Automatización" />
+      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Reglas de categorización" />
+      <ReviewCenterTabs current="/reglas" />
 
       <div className="mt-8 space-y-3">
         {rules.map((rule) => (

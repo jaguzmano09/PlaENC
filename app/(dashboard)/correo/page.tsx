@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
+import { ReviewCenterTabs } from '@/components/ReviewCenterTabs'
 import { createEmailSource, toggleEmailSourceActive } from '@/lib/actions/email-sources'
 import { isGeminiPrivateDataProcessingApproved } from '@/lib/gemini/client'
 
@@ -32,7 +33,8 @@ export default async function CorreoPage({
 
   return (
     <div className="max-w-4xl">
-      <WorkspacePageHeader title="Correo" description="Conecta tu correo bancario y administra las direcciones autorizadas." context="Integraciones" />
+      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context="Correo e integraciones" />
+      <ReviewCenterTabs current="/correo" />
 
       {connected && <p role="status" className="feedback feedback-success mt-4">Gmail conectado correctamente.</p>}
       {error && <p role="alert" className="feedback feedback-error mt-4">{decodeURIComponent(error)}</p>}

@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAV_ITEMS } from '@/lib/nav-items'
 
-export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string; isAdmin?: boolean }) {
+export function SidebarMenu({ userEmail, isAdmin = false, reviewCount = 0 }: { userEmail?: string; isAdmin?: boolean; reviewCount?: number }) {
   const [open, setOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -94,7 +94,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
       </div>
       <nav aria-label="Navegación principal" className="mx-auto hidden max-w-7xl items-center gap-1 overflow-x-auto px-6 pb-3 lg:flex lg:px-8">
         {navItems.map((item) => {
-          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+          const isActive = item.href === '/revision' ? ['/revision', '/reglas', '/correo'].includes(pathname) : item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
           return (
             <a
               key={item.href}
@@ -106,7 +106,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
                   : 'text-ledger-muted hover:bg-ledger-green/5 hover:text-ledger-green'
               }`}
             >
-              {item.label}
+              {item.label}{item.href === '/revision' && reviewCount > 0 && <span className="ml-2 rounded-full bg-ledger-green px-2 py-0.5 text-xs text-white" aria-label={`${reviewCount} por revisar`}>{reviewCount}</span>}
             </a>
           )
         })}
@@ -138,7 +138,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
 
             <nav aria-label="Navegación principal" className="mt-7 flex flex-col gap-1.5">
               {navItems.map((item) => {
-                const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+                const isActive = item.href === '/revision' ? ['/revision', '/reglas', '/correo'].includes(pathname) : item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
                 return (
                 <a
                   key={item.href}
@@ -151,7 +151,7 @@ export function SidebarMenu({ userEmail, isAdmin = false }: { userEmail?: string
                       : 'border-transparent text-ledger-text hover:border-ledger-green/15 hover:bg-ledger-green/10 hover:text-ledger-green'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}{item.href === '/revision' && reviewCount > 0 && <span className="ml-2 rounded-full bg-ledger-green px-2 py-0.5 text-xs text-white" aria-label={`${reviewCount} por revisar`}>{reviewCount}</span>}</span>
                   {isActive && <span className="h-1.5 w-1.5 rounded-full bg-ledger-green" aria-hidden="true" />}
                 </a>
                 )

@@ -161,3 +161,7 @@ The coordinating agent inspected login screenshots at desktop/mobile sizes: no h
 Unverified: empty-user setup with accounts/categories, password recovery, two-user isolation, backup restore, actual OAuth/Gemini/Paddle operation, and load capacity. The checked-in CI workflow has passed remotely; passing CI does not establish these end-to-end properties or the absence of external deployment controls.
 
 Keep this document current as evidence changes. Do not include personal account values, tokens, or email contents.
+# Review center navigation
+
+The main navigation groups the review queue, categorization rules, and email settings under “Centro de revisión”. The existing `/revision`, `/reglas`, and `/correo` routes remain direct links to the corresponding sections, preserving Gmail callbacks and OCR destinations. The navigation badge counts pending and duplicate transactions plus nonzero pending rollover reviews for the current Bogotá month; query failures omit the affected count.
+

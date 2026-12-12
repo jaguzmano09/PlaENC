@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
+import { ReviewCenterTabs } from '@/components/ReviewCenterTabs'
 import { ReviewCard } from './ReviewCard'
 import { resolveDuplicate } from '@/lib/actions/review'
 import { RolloverReviewCard } from './RolloverReviewCard'
@@ -176,7 +177,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <WorkspacePageHeader title="Bandeja de revisión" description="Revisa y confirma los movimientos que necesitan tu decisión." context={`${pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender`} />
+      <WorkspacePageHeader title="Centro de revisión" description="Revisa tus movimientos y administra las herramientas que te ayudan a organizarlos." context={`${pendientes.length + pendingRollovers.length + duplicadosConMatch.length} por atender`} />
+      <ReviewCenterTabs current="/revision" />
 
       {reviewError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{reviewError}</p>}
 

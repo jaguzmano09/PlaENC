@@ -4,9 +4,7 @@ export const NAV_ITEMS = [
   { href: '/pagos-recurrentes', label: 'Pagos recurrentes' },
   { href: '/inversiones', label: 'Portafolio' },
   { href: '/mercado', label: 'Lista de mercado' },
-  { href: '/revision', label: 'Revisión' },
+  { href: '/revision', label: 'Centro de revisión' },
   { href: '/presupuestos/categorias', label: 'Presupuesto por categoría' },
   { href: '/cuentas', label: 'Cuentas y bolsillos' },
-  { href: '/reglas', label: 'Reglas' },
-  { href: '/correo', label: 'Correo' },
 ]
