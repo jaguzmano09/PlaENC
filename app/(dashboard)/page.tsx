@@ -418,6 +418,7 @@ export default async function DashboardHomePage({
       {user && <FirstUseGuide
         userId={user.id}
         hasAccount={allCopAccounts.length + foreignAccounts.length > 0}
+        pocketAccountId={[...(accountsData ?? []), ...(foreignAccountsData ?? [])].find(account => account.has_wallets && !(walletsData ?? []).some(wallet => wallet.account_id === account.id && wallet.is_active))?.id}
         hasIncome={!firstIncomeError && Boolean(firstConfirmedIncome)}
         hasExpense={Boolean(firstIncomeError || firstExpenseError || firstConfirmedExpense)}
         resumed={filters.guide === 'completed'}

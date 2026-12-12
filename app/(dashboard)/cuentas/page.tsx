@@ -49,7 +49,7 @@ type MonthlyBudget = {
 export default async function CuentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string; focus?: string; guide?: string; guide_next?: string }>
+  searchParams: Promise<{ error?: string; success?: string; month?: string; created?: string; create?: string; focus?: string; guide?: string; guide_next?: string; wallet_created?: string }>
 }) {
   const params = await searchParams
   const yearMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : currentYearMonth()
@@ -75,7 +75,10 @@ export default async function CuentasPage({
   const locationStatuses = addEstimatedYieldToExpenseStatuses(locationStatusesRaw, allCurrencyYield)
   const accounts = accountsData as Account[] | null
   const createdAccount = (accounts ?? []).find((account) => account.id === params.created)
+  const guidedAccount = (accounts ?? []).find((account) => account.id === (params.created ?? params.focus))
   const wallets = walletsData as Wallet[] | null
+  const createdWallet = (wallets ?? []).find(wallet => wallet.id === params.wallet_created && wallet.account_id === guidedAccount?.id)
+  const guidedWallet = createdWallet ?? (wallets ?? []).find(wallet => wallet.account_id === guidedAccount?.id && wallet.is_active)
   const yieldConfigs = yieldConfigsData as YieldConfig[] | null
   const yieldRates = yieldRatesData as YieldRate[] | null
   const monthlyBudgets = (budgetsData ?? []) as MonthlyBudget[]
@@ -218,6 +221,7 @@ export default async function CuentasPage({
               )}
               <form action={createWallet} className="mt-5 flex flex-col gap-2 rounded-xl border border-dashed border-ledger-green/30 bg-ledger-green/[0.03] p-3 sm:flex-row">
                 <input type="hidden" name="account_id" value={account.id} />
+                {params.guide_next === '1' && guidedAccount?.id === account.id && <input type="hidden" name="guided" value="1" />}
                 <label htmlFor={`wallet-name-${account.id}`} className="sr-only">Nombre del bolsillo</label>
                 <input id={`wallet-name-${account.id}`} name="name" placeholder="Nombre del bolsillo, ej. viaje" required aria-describedby={`wallet-name-help-${account.id}`} className={`${inputClass} !mt-0 min-w-0 flex-1`} />
                 <button type="submit" className="btn btn-primary btn-sm shrink-0">
@@ -253,7 +257,7 @@ export default async function CuentasPage({
         Cuenta «{createdAccount.name}» creada. {createdAccount.has_wallets ? 'Crea su primer bolsillo para registrar movimientos.' : 'Ya puedes registrar su primer ingreso.'}{' '}
         <a className="font-semibold underline underline-offset-2" href={`#cuenta-${createdAccount.id}`}>Ir a la cuenta</a>
       </p>}
-      {createdAccount && params.guide_next === '1' && <div className="feedback feedback-success mt-3"><p>{createdAccount.has_wallets ? 'Crea un bolsillo en esta cuenta y después registra tu primer ingreso.' : 'El siguiente paso es registrar un ingreso en esta cuenta.'}</p><Link className="font-semibold underline underline-offset-2" href={`/transacciones/nueva?type=Ingreso&guide=1&account_id=${createdAccount.id}`}>Continuar con el ingreso</Link></div>}
+      {guidedAccount && params.guide_next === '1' && <div className="feedback feedback-success mt-3"><p>{guidedAccount.has_wallets && !guidedWallet ? `Crea el primer bolsillo de ${guidedAccount.name} para registrar allí el ingreso.` : 'El siguiente paso es registrar un ingreso en este destino.'}</p>{(!guidedAccount.has_wallets || guidedWallet) && <Link className="font-semibold underline underline-offset-2" href={`/transacciones/nueva?type=Ingreso&guide=1&account_id=${guidedAccount.id}${guidedWallet ? `&wallet_id=${guidedWallet.id}` : ''}`}>Continuar con el ingreso</Link>}{guidedAccount.has_wallets && !guidedWallet && <a href={`#cuenta-${guidedAccount.id}`} className="font-semibold underline underline-offset-2">Ir a crear el bolsillo</a>}</div>}
 
       {(accounts ?? []).length > 0 && <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
         <h2 className="font-serif text-2xl text-ledger-text">Tus cuentas</h2>

@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useGuideUser } from '@/components/ui/GuideUserContext'
+import { saveUserGuide } from '@/lib/actions/user-guides'
 
 type FirstUseGuideProps = {
   userId: string
   hasAccount: boolean
   hasIncome: boolean
   hasExpense: boolean
+  pocketAccountId?: string
   resumed?: boolean
 }
 
@@ -59,22 +62,29 @@ function FeatureGuide() {
   </details>
 }
 
-export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense, resumed = false }: FirstUseGuideProps) {
+export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense, pocketAccountId, resumed = false }: FirstUseGuideProps) {
   const [visible, setVisible] = useState(false)
   const [ready, setReady] = useState(false)
+  const guideUser = useGuideUser()
+  const onboarding = guideUser?.guides.find(item => item.route === '/onboarding')
   const storageKey = `plaenc:first-use-guide:v2:${userId}`
 
   useEffect(() => {
     try {
-      setVisible(resumed || (!hasExpense && window.localStorage.getItem(storageKey) !== 'dismissed'))
+      setVisible(resumed || (!hasExpense && !onboarding?.dismissed && window.localStorage.getItem(storageKey) !== 'dismissed'))
     } catch {
-      setVisible(resumed || !hasExpense)
+      setVisible(resumed || (!hasExpense && !onboarding?.dismissed))
     }
     setReady(true)
-  }, [hasExpense, storageKey, resumed])
+    if (guideUser?.isNew && !onboarding) void saveUserGuide('/onboarding', 0, false)
+  }, [hasExpense, storageKey, resumed, guideUser?.isNew, onboarding])
 
   if (!ready) return null
-  if (!visible) return <section aria-label="Ayuda de PlaENC" className="dashboard-help"><div className="dashboard-help__heading"><div><strong>Conoce tu espacio</strong><p>Encuentra ayuda para comenzar o explorar PlaENC.</p></div><button type="button" onClick={() => setVisible(true)} className="first-use-guide__reopen">Ver guía para empezar</button></div><FeatureGuide /></section>
+  if (!visible) return <section aria-label="Ayuda de PlaENC" className="dashboard-help"><div className="dashboard-help__heading"><div><strong>Conoce tu espacio</strong><p>Encuentra ayuda para comenzar o explorar PlaENC.</p></div><button type="button" onClick={() => {
+    try { window.localStorage.removeItem(storageKey) } catch { /* The guide remains usable without browser storage. */ }
+    void saveUserGuide('/onboarding', 0, false)
+    setVisible(true)
+  }} className="first-use-guide__reopen">Ver guía para empezar</button></div><FeatureGuide /></section>
 
   const complete = { account: hasAccount, income: hasIncome, expense: hasExpense }
   const currentIndex = steps.findIndex((step) => !complete[step.key])
@@ -94,6 +104,7 @@ export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense, resum
           } catch {
             // Dismissing the guide still works when browser storage is unavailable.
           }
+          void saveUserGuide('/onboarding', 0, true)
           setVisible(false)
         }} className="first-use-guide__dismiss">Ocultar guía</button>
       </div>
@@ -110,8 +121,8 @@ export function FirstUseGuide({ userId, hasAccount, hasIncome, hasExpense, resum
                   <span>{isComplete ? 'Listo' : isCurrent ? 'Siguiente' : 'Cuando quieras'}</span>
                 </div>
                 <p>{step.description}</p>
-                <Link href={step.href} className={isCurrent ? 'first-use-guide__action is-primary' : 'first-use-guide__action'}>
-                  {isComplete ? 'Revisar' : step.action}
+                <Link href={step.key === 'income' && !hasIncome && pocketAccountId ? `/cuentas?focus=${pocketAccountId}&guide_next=1#cuenta-${pocketAccountId}` : step.href} className={isCurrent ? 'first-use-guide__action is-primary' : 'first-use-guide__action'}>
+                  {step.key === 'income' && !hasIncome && pocketAccountId ? 'Crear el primer bolsillo' : isComplete ? 'Revisar' : step.action}
                 </Link>
               </div>
             </li>

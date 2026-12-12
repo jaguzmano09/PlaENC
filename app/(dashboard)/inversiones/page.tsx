@@ -103,7 +103,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
     {importedPositions.length > 0 && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Cortes disponibles por broker, activo y moneda.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity.toLocaleString('es-CO')} unidades · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}</article>})}</div></section>}
 
-    <section className="surface-card p-5 sm:p-6">
+    <section id="add-position" className="surface-card scroll-mt-24 p-5 sm:p-6">
       <h2 className="font-serif text-2xl text-ledger-text">Agregar posición manual</h2>
       <p className="mt-1 text-sm leading-6 text-ledger-muted">Para brokers aún no conectados, activos no disponibles en la importación o posiciones que prefieras mantener a mano. La moneda permanece separada y no afecta tus presupuestos.</p>
       <form action={savePortfolioPosition} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -122,7 +122,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
     <section aria-labelledby="manual-heading" className="space-y-4">
       <div><h2 id="manual-heading" className="font-serif text-2xl text-ledger-text">Posiciones manuales</h2><p className="mt-1 text-sm text-ledger-muted">Costos y valores agrupados por moneda.</p></div>
-      {!positions.length && !importedPositions.length && <div className="surface-card p-6 text-sm text-ledger-muted">Aún no hay posiciones. Enlaza Trii o registra una posición manualmente; PlaENC nunca pide las contraseñas de tus brokers.</div>}
+      {!positions.length && !importedPositions.length && <div className="surface-card p-6 text-sm text-ledger-muted"><p>Aún no hay posiciones para consultar. Agrega una posición manual o conecta un broker disponible. PlaENC nunca pide la contraseña de tu broker.</p><a href="#add-position" className="btn btn-secondary mt-3">Agregar una posición</a></div>}
       {Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup key={currency} currency={currency} rows={rows} today={today} />)}
     </section>
 

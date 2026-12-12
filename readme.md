@@ -74,7 +74,7 @@ The dashboard shows daily confirmed income, expenses and transfers and compares 
 
 ### Guidance and first use
 
-The dashboard offers a first-use checklist based on existing accounts and confirmed income and expenses, as well as a compact catalog of product areas. Optional guides in each supported view explain the task and can point to interface controls. During the guided setup, creating an account offers the income step; after a guided income or expense is confirmed, the dashboard shows the updated checklist. Individual instructions advance manually. First-visit visibility is stored per user and browser; progress within a guide is stored for the browser tab and does not sync across devices. OCR extraction and broker synchronization remain subject to their documented reliability limits.
+The dashboard offers a first-use checklist based on existing accounts and confirmed income and expenses, as well as a compact catalog of product areas. Optional guides explain tasks and point to controls. Guided account creation continues through the first pocket when needed and then to an income. Confirmed guided income and expense submissions return to the updated dashboard. Guide visibility, dismissal and progress are stored per account and available across devices. In the transaction form, a completed description advances the guide to the account step; other instructions remain available to advance manually. OCR extraction and broker synchronization remain subject to their documented reliability limits.
 
 ### Recurring payments
 

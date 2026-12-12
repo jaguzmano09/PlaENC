@@ -995,6 +995,12 @@ export type Database = {
           },
         ]
       }
+      user_guides: {
+        Row: { user_id: string; route: string; step: number; seen: boolean; dismissed: boolean; updated_at: string }
+        Insert: { user_id: string; route: string; step?: number; seen?: boolean; dismissed?: boolean; updated_at?: string }
+        Update: { user_id?: string; route?: string; step?: number; seen?: boolean; dismissed?: boolean; updated_at?: string }
+        Relationships: []
+      }
       user_profiles: {
         Row: {
           created_at: string

@@ -18,7 +18,7 @@ export async function GET() {
       .select('provider, broker_name, connected_at, granted_scopes')
       .eq('user_id', owner)
     if (providerConnectionError) throw new Error('export_unavailable')
-    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, rules, preferences, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, snapshots, snapshotPositions, providerMovements] = await Promise.all([
+    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, preferences, rules, guides, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, snapshots, snapshotPositions, providerMovements] = await Promise.all([
       readAll<Tables<'accounts'>>((from, to) => supabase.from('accounts').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'wallets'>>((from, to) => supabase.from('wallets').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'categories'>>((from, to) => supabase.from('categories').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -27,6 +27,7 @@ export async function GET() {
       readAll<Tables<'wallet_budgets'>>((from, to) => supabase.from('wallet_budgets').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'destination_preferences'>>((from, to) => supabase.from('destination_preferences').select('*').eq('user_id', owner).order('pattern_key').range(from, to)),
       readAll<Tables<'categorization_rules'>>((from, to) => supabase.from('categorization_rules').select('*').eq('user_id', owner).order('id').range(from, to)),
+      readAll<Tables<'user_guides'>>((from, to) => supabase.from('user_guides').select('*').eq('user_id', owner).order('route').range(from, to)),
       readAll<Tables<'duplicate_review_log'>>((from, to) => supabase.from('duplicate_review_log').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'email_sources'>>((from, to) => supabase.from('email_sources').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'budget_rollover_reviews'>>((from, to) => supabase.from('budget_rollover_reviews').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -52,7 +53,7 @@ export async function GET() {
 
     const data = {
       export: { formatVersion: '1.0', generatedAt: new Date().toISOString(), accountEmail: user.email ?? null, consistency: 'Tables are read independently; records may change during generation.', excluded: ['OAuth access and refresh tokens', 'Internal abuse-control counters', 'Provider mailbox contents that PlaENC does not store'] },
-      accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, categorizationRules: rules, destinationPreferences: preferences,
+      accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, categorizationRules: rules, destinationPreferences: preferences, userGuides: guides,
       duplicateReviews, emailSources, budgetRolloverReviews: rolloverReviews, stores, shoppingLists, shoppingItems,
       priceHistory, yieldConfigs, yieldRates, shoppingPurchaseDrafts: purchaseDrafts, shoppingPurchaseDraftLines,
       documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents, recurringObligations,

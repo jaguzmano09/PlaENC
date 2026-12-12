@@ -1,4 +1,4 @@
-﻿# Privacy commitments and initial data inventory
+# Privacy commitments and initial data inventory
 
 Status: Initial P0.8 design inventory. Source and selected hosted grants/RPC metadata have been reviewed; provider settings, retention, and backup policies remain to be verified before release. Gemini and configurable PaddleOCR integrations exist in source, but no production provider configuration is approved or verified for personal financial data.
 
@@ -74,3 +74,7 @@ Metric filters must not reveal a single person's activity through very small coh
 - Documentation accurately distinguishes source-level default-off gates from deployed environment state and approved providers.
 
 Exact retention periods, support contact, provider policy settings, and reporting-group thresholds remain open. Resolve them before affected public features launch.
+
+# Guidance preferences
+
+The `user_guides` table stores route names, current guide step, first-visit status and dismissal choice for each authenticated member. It contains no financial amounts or descriptions. Owner-only row-level security protects reads and writes. The personal-data export includes these preferences; deleting the Auth identity cascades to them.

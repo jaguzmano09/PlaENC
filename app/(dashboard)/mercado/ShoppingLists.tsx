@@ -353,7 +353,7 @@ export function ShoppingLists({
           </section>
         )
       })}
-      {!filteredLists.length && <p className="rounded-xl border border-black/10 bg-white/70 p-8 text-sm text-ledger-muted">{lists.length ? 'No encontramos listas con esos filtros.' : 'Todavía no tienes listas. Crea la primera arriba.'}</p>}
+      {!filteredLists.length && <div className="rounded-xl border border-black/10 bg-white/70 p-8 text-sm text-ledger-muted"><p>{lists.length ? 'No encontramos listas con esos filtros.' : 'Todavía no tienes listas. Crea la primera para organizar tu próxima compra.'}</p>{!lists.length && <a href="#nueva-lista" className="btn btn-secondary mt-3">Crear mi primera lista</a>}</div>}
       </div>
       <datalist id="shopping-item-suggestions">{itemSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
     </section>

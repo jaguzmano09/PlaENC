@@ -38,7 +38,7 @@ export default async function RecurringPaymentsPage({ searchParams }: { searchPa
     {filters.saved && <p role="status" className="feedback feedback-success">Compromiso guardado.</p>}
     {filters.paid && <p role="status" className="feedback feedback-success">El gasto quedó confirmado y asociado a este pago.</p>}
 
-    <section className="surface-card p-5 sm:p-6">
+    <section id="create-recurring" className="surface-card scroll-mt-24 p-5 sm:p-6">
       <h2 className="font-serif text-2xl text-ledger-text">Añadir un pago o compromiso</h2>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-ledger-muted">Servicios, arriendo, suscripciones, seguros y cualquier obligación que se repita. El valor puede variar o quedar vacío.</p>
       <form action={saveRecurringObligation} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -57,7 +57,7 @@ export default async function RecurringPaymentsPage({ searchParams }: { searchPa
 
     <section aria-labelledby="recurring-list-title" className="space-y-4">
       <div><h2 id="recurring-list-title" className="font-serif text-2xl text-ledger-text">Compromisos</h2><p className="mt-1 text-sm text-ledger-muted">Estado de cada vencimiento en {formatYearMonth(period)}. «Registrar pago» abre el gasto para que revises cuenta, categoría y valor.</p></div>
-      {entries.length === 0 && <div className="surface-card p-6 text-sm text-ledger-muted">Aún no tienes pagos guardados. Puedes empezar con una factura o suscripción.</div>}
+      {entries.length === 0 && <div className="surface-card p-6 text-sm text-ledger-muted"><p>Aún no tienes pagos guardados. Añade una factura, suscripción u otro compromiso para seguir sus vencimientos.</p><a href="#create-recurring" className="btn btn-secondary mt-3">Añadir un compromiso</a></div>}
       {entries.map((item) => {
         const archivedOn = item.archived_at ? todayInBogota(new Date(item.archived_at)) : null
         const dates = getOccurrenceDates(item, period).filter((date) => !archivedOn || date <= archivedOn)
