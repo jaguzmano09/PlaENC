@@ -8,7 +8,8 @@ type Account = { id: string; name: string; has_wallets: boolean }
 type Wallet = { id: string; name: string; account_id: string }
 
 const inputClass = 'input mt-1 w-full'
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+// Keep multipart requests comfortably below the server action and hosting limits.
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
 async function prepareUpload(file: File): Promise<File> {
   try {
@@ -35,7 +36,7 @@ async function prepareUpload(file: File): Promise<File> {
         scale *= 0.82
         quality *= 0.85
       }
-      throw new Error('No pudimos reducir la imagen a menos de 4 MB. Elige una imagen más pequeña.')
+      throw new Error('No pudimos reducir la imagen a menos de 2 MB. Elige una imagen más pequeña.')
     } finally {
       bitmap.close()
     }
@@ -148,7 +149,9 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
     } catch (error) {
       setPreparing(false)
       setBusy(false)
-      setFormError(error instanceof Error ? error.message : 'No pudimos procesar el comprobante. Inténtalo de nuevo.')
+      setFormError(error instanceof Error && /^No pudimos (?:preparar|reducir) la imagen/.test(error.message)
+        ? error.message
+        : 'No pudimos enviar el comprobante. Comprueba tu conexión e inténtalo de nuevo. Si ya aparece en Revisión, no lo envíes otra vez.')
     }
   }
 
@@ -174,7 +177,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
           <p aria-live="polite" className="text-sm font-semibold text-ledger-text">
             {isDragging ? 'Suelta aquí el comprobante' : selectedFile ? 'Comprobante añadido' : 'Arrastra una imagen o elígela abajo'}
           </p>
-          <p className="text-xs leading-5 text-ledger-muted">JPG, PNG o WebP · máximo 4 MB · la imagen no se conserva</p>
+          <p className="text-xs leading-5 text-ledger-muted">JPG, PNG o WebP · máximo 2 MB tras prepararla · la imagen no se conserva</p>
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <label className="btn btn-primary cursor-pointer gap-2 text-center focus-within:ring-2 focus-within:ring-ledger-green">
@@ -220,7 +223,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
             </div>
           </div>
         ) : null}
-        <p className="mt-3 text-xs leading-5 text-ledger-muted">Si la imagen supera los límites, intentaremos reducirla en tu dispositivo. El archivo final admite máximo 4 MB. PlaENC crea un borrador, pero no guarda la foto.</p>
+        <p className="mt-3 text-xs leading-5 text-ledger-muted">Si la imagen supera los límites, intentaremos reducirla en tu dispositivo. El archivo final admite máximo 2 MB. PlaENC crea un borrador, pero no guarda la foto.</p>
       </section>
 
       <section className="surface-card p-4 sm:p-5">
