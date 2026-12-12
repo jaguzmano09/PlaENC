@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { createTransactionFromReceipt } from '@/lib/actions/ocr'
 
 type Account = { id: string; name: string; has_wallets: boolean }
@@ -53,6 +54,7 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
   externalProviders: string[]
   error?: string
 }) {
+  const router = useRouter()
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '')
   const [walletId, setWalletId] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -144,8 +146,9 @@ export function OcrUploadForm({ accounts, wallets, submissionId, externalProvide
       formData.set(fieldName, await prepareUpload(file))
       setPreparing(false)
       setBusy(true)
-      await createTransactionFromReceipt(formData)
+      const result = await createTransactionFromReceipt(formData)
       setBusy(false)
+      if (result?.destination === '/revision') router.push(result.destination)
     } catch (error) {
       setPreparing(false)
       setBusy(false)

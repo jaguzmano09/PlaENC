@@ -303,5 +303,5 @@ export async function createTransactionFromReceipt(formData: FormData) {
   if (error) redirect('/revision?error=processing')
 
   revalidatePath('/revision')
-  redirect('/revision')
+  return { destination: '/revision' as const }
 }
