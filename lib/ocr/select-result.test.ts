@@ -42,4 +42,3 @@ test('returns an empty result when all image reads fail', () => {
     text: '', confidence: 0, amountConflict: false, dateConflict: false, documentKind: 'unclassified',
   })
 })
-
