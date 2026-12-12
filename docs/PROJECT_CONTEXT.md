@@ -164,4 +164,3 @@ Keep this document current as evidence changes. Do not include personal account 
 # Review center navigation
 
 The main navigation groups the review queue, categorization rules, and email settings under “Centro de revisión”. The existing `/revision`, `/reglas`, and `/correo` routes remain direct links to the corresponding sections, preserving Gmail callbacks and OCR destinations. The navigation badge counts pending and duplicate transactions plus nonzero pending rollover reviews for the current Bogotá month; query failures omit the affected count.
-
