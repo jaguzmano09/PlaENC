@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { getCanonicalPageUrl } from "@/lib/site-origin"
 
 const PUBLIC_PATHS = new Set(['/inicio', '/login', '/actualizar-contrasena', '/terminos', '/privacidad', '/seguridad', '/soporte', '/cuenta-eliminada'])
+const PUBLIC_WELL_KNOWN_PATHS = new Set(['/.well-known/oauth-client.json'])
 const PUBLIC_ASSET_PATHS = new Set(['/manifest.webmanifest', '/sw.js', '/offline.html', '/robots.txt', '/sitemap.xml'])
 
 export async function updateSession(request: NextRequest) {
@@ -11,6 +12,9 @@ export async function updateSession(request: NextRequest) {
 
   // Public installation assets must remain available without a session or database access.
   if (PUBLIC_ASSET_PATHS.has(request.nextUrl.pathname)) {
+    return NextResponse.next({ request })
+  }
+  if (PUBLIC_WELL_KNOWN_PATHS.has(request.nextUrl.pathname)) {
     return NextResponse.next({ request })
   }
 

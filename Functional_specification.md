@@ -440,11 +440,34 @@ account balances, budgets, or transaction calculations. A variation is shown
 only for positions with a current value. Manually entered valuation values
 older than 30 days are visibly flagged.
 
-This version does not connect brokers, import CSV files, retrieve market quotes,
-place trades, transfer money, or collect broker credentials/API keys. The
-portfolio is informational; source labels and entered values are user supplied,
-not verified by PlaENC. Positions are owner-RLS protected, included in personal
-data export, and removed with Auth account deletion.
+Trii is the first broker connector. Members initiate OAuth at Trii and grant only
+read scopes for balances, portfolio, and movements. PlaENC stores the
+OAuth payload encrypted with a dedicated AES-256-GCM key in a server-only vault;
+the Data API grants no `anon` or `authenticated` access to that vault. The
+connector filters MCP tools to read operations and never requests order
+creation/cancellation scopes. It imports positions and available buy/sell
+activity as informational portfolio data; imported activity does not create
+PlaENC transactions or affect budgets. Daily snapshots run at 08:00
+America/Bogota. History starts at the first successful snapshot; missing earlier
+dates are not estimated. Manual entries and Trii imports are grouped by original
+currency and are not converted into or added to account balances or budgets.
+
+The shared `portfolio_provider_connections`, `portfolio_snapshots`, and
+`portfolio_provider_movements` model is provider-neutral. Each imported record
+belongs to an explicit connection and retains its broker label, allowing later
+connectors to use the same aggregation and historical-date views. Trii is the
+only live adapter in this implementation; other providers are manual until a
+separate read-only connector passes its own availability, privacy, and accuracy
+checks. When a provider is temporarily unavailable, the latest successful
+snapshot remains visible with its capture date.
+
+Members can disconnect Trii, which deletes the local token and imported Trii
+snapshots/movements and attempts provider revocation. Manual positions remain
+owner-controlled. Other brokers remain manual until each connector is separately
+assessed. The broker's permissions, available tools, returned data, and provider
+terms require authenticated end-to-end validation before this feature is
+considered launch-ready. Positions and imported movements are included in
+personal-data export and removed with Auth account deletion.
 
 ---
 
@@ -461,11 +484,16 @@ PADDLEOCR_URL
 GOOGLE_OAUTH_CLIENT_ID
 GOOGLE_OAUTH_CLIENT_SECRET
 CRON_SECRET
+TRII_TOKEN_ENCRYPTION_KEY
 ```
 
 `PADDLEOCR_URL` is optional when Tesseract.js is used as the fallback.
 `.env.local` must not be committed or copied into shared documentation or
 snapshots.
+
+`TRII_TOKEN_ENCRYPTION_KEY` is a dedicated server-side AES-256 key and must be
+configured as a Vercel sensitive secret. It must be independent of Supabase
+service-role credentials and must never use the `NEXT_PUBLIC_` prefix.
 
 ---
 

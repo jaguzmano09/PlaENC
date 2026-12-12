@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/rollover", "schedule": "0 5 1 * *" },
-    { "path": "/api/gmail/sync", "schedule": "0 6 * * *" }
+    { "path": "/api/gmail/sync", "schedule": "0 6 * * *" },
+    { "path": "/api/portfolio/trii/sync", "schedule": "0 13 * * *" }
   ]
 }

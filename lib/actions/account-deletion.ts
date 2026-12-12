@@ -2,6 +2,8 @@
 
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { revokeGoogleOAuthToken } from '@/lib/gmail/client'
+import { decryptTriiTokens } from '@/lib/trii/vault'
+import { portfolioProviderAdapters } from '@/lib/portfolio/provider-adapters'
 
 export type DeleteAccountResult = { ok: true; accountClosed: boolean } | { ok: false; error: string }
 
@@ -50,10 +52,33 @@ export async function deleteMyAccount(input: {
     return { ok: false, error: 'No pudimos revocar el acceso de Gmail. Tu cuenta sigue activa; inténtalo más tarde.' }
   }
 
+  const { data: providerConnections, error: triiConnectionError } = await service
+    .from('portfolio_provider_connections')
+    .select('id, provider, broker_name, token_ciphertext')
+    .eq('user_id', user.id)
+  if (triiConnectionError) return { ok: false, error: 'No pudimos preparar la desconexión segura de tus brokers. Inténtalo más tarde.' }
+  for (const providerConnection of providerConnections ?? []) {
+    const adapter = portfolioProviderAdapters[providerConnection.provider]
+    if (!adapter) return { ok: false, error: 'Hay un broker conectado que necesita una revocación segura antes de eliminar la cuenta. Contacta soporte privado.' }
+    try {
+      const tokens = decryptTriiTokens<{ access_token?: string; refresh_token?: string | null }>(providerConnection.token_ciphertext)
+      const token = tokens.refresh_token || tokens.access_token
+      if (token && (!adapter || !(await adapter.revoke(token)))) return { ok: false, error: `No pudimos revocar el acceso de ${providerConnection.broker_name}. Tu cuenta sigue activa; revoca PlaENC desde las aplicaciones conectadas del broker e inténtalo de nuevo.` }
+    } catch {
+      return { ok: false, error: `No pudimos preparar la desconexión segura de ${providerConnection.broker_name}. Tu cuenta sigue activa; contacta soporte privado.` }
+    }
+  }
+  const [{ error: vaultError }, { error: movementError }, { error: snapshotsError }] = await Promise.all([
+    service.from('portfolio_provider_connections').delete().eq('user_id', user.id),
+    service.from('portfolio_provider_movements').delete().eq('user_id', user.id),
+    service.from('portfolio_snapshots').delete().eq('user_id', user.id),
+  ])
+  if (vaultError || movementError || snapshotsError) return { ok: false, error: 'Los brokers quedaron revocados, pero no pudimos retirar todos sus datos importados. Inténtalo más tarde desde soporte.' }
+
   const { error: preparationError } = await service.rpc('prepare_account_deletion', { p_user_id: user.id })
   if (preparationError) {
     if (googleToken) await service.from('gmail_connections').delete().eq('user_id', user.id)
-    return { ok: false, error: 'No pudimos completar la eliminación. Tu cuenta de PlaENC y tus datos siguen activos; Gmail quedó desconectado. Contacta soporte privado.' }
+    return { ok: false, error: 'No pudimos completar la eliminación. Tu cuenta sigue activa; las conexiones externas ya fueron revocadas. Contacta soporte privado.' }
   }
 
   const { error: deletionError } = await service.auth.admin.deleteUser(user.id, false)

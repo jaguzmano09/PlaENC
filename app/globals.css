@@ -589,6 +589,7 @@ a { color: inherit; text-decoration: none; }
 /* A translucent wash ties each workspace to the coffee palette and its scene. */
 .coffee-page-shell .workspace-content { --coffee-wash: 117 142 98; }
 .coffee-page-backdrop:is([data-coffee-scene="history"], [data-coffee-scene="record"], [data-coffee-scene="market"], [data-coffee-scene="drying"], [data-coffee-scene="packing"]) ~ .workspace-content { --coffee-wash: 205 156 88; }
+.coffee-page-backdrop[data-coffee-scene="portfolio"] ~ .workspace-content { --coffee-wash: 161 151 93; }
 .coffee-page-backdrop:is([data-coffee-scene="scan"], [data-coffee-scene="review"], [data-coffee-scene="rules"], [data-coffee-scene="mail"]) ~ .workspace-content { --coffee-wash: 180 107 94; }
 .coffee-page-shell .workspace-page-heading:not(.workspace-page-heading--critical) {
   background: linear-gradient(110deg, rgb(var(--canvas) / .91), rgb(var(--coffee-wash) / .34));

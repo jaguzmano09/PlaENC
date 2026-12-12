@@ -78,5 +78,10 @@
     "asset": "packing.webp",
     "source": "imagegen, approved coffee-pencil reference",
     "prompt": "Create a NEW scene in the exact fine hand-drawn COLORED PENCIL style, warm ivory paper and natural green, gold and cherry-red palette of the reference. An adult coffee worker carefully tying the mouth of a woven natural-fiber burlap coffee sack with twine, other tied sacks on a wooden finca floor, a few coffee cherries and a branch at the edge. Believable hands and practical work clothing, no text on sacks. Landscape 3:2 composition with subjects on the right and lower third; left half quiet ivory negative space. Directional pencil strokes, varied hand pressure, realistic natural proportions, soft irregular edges fade into ivory. Respectful depiction of rural work. No logos, writing, UI or currency."
+  },
+  {
+    "asset": "portfolio.webp",
+    "source": "imagegen, generated for the investments workspace using the owner-approved coffee-pencil visual direction",
+    "prompt": "Create a new original landscape illustration for PlaENC, a Colombian personal finance app with a subtle Colombian coffee-farm hand-drawn identity. Wide 3:2 composition, warm colored-pencil and watercolor sketch on textured pale cream paper, matching refined realistic pencil texture and muted botanical palette of existing Colombian coffee farm illustrations. Scene: a small hillside coffee nursery with a farmer's hands carefully tending three coffee plants at different stages of growth in rustic guadua planters; ripe red cherries on the mature branch, seedling and flowering plant nearby, subtle layered mountain contours and a small woven harvest basket. The idea is patient cultivation and a diversified portfolio, expressed only through the scene, no coins, no charts, no text, no logos, no financial symbols. Place the detailed scene mostly on the RIGHT half, let the left half fade softly into mostly empty cream paper so it can sit behind UI. Delicate, natural, intricate botanical drawing, authentic pencil hatching visible, organic imperfect strokes, restrained and elegant, not generic vector art, not photorealistic, no hard frame."
   }
 ]

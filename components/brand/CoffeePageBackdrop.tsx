@@ -7,6 +7,7 @@ const sceneByRoute = {
   '/': 'harvest',
   '/inicio': 'finca',
   '/cuentas': 'packing',
+  '/inversiones': 'portfolio',
   '/transacciones': 'history',
   '/transacciones/nueva': 'record',
   '/transacciones/ocr': 'scan',

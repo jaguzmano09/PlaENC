@@ -1,59 +1,210 @@
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { formatMoney } from '@/lib/finance/currency'
 import { deletePortfolioPosition, savePortfolioPosition } from '@/lib/actions/portfolio'
 import { todayInBogota } from '@/lib/date-utils'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
+const assetOptions = [['stock', 'Acción'], ['etf', 'ETF'], ['crypto', 'Criptoactivo'], ['fixed_income', 'Renta fija'], ['real_estate', 'Inmueble'], ['cash', 'Efectivo'], ['other', 'Otro']] as const
 type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; notes: string | null }
+type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string }
+type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
+type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string }> }) {
   const filters = await searchParams
   const supabase = await createClient()
-  const { data, error } = await supabase.from('portfolio_positions').select('*').order('broker_name').order('asset_name')
+  const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from('portfolio_positions').select('*').order('broker_name').order('asset_name'),
+    supabase.from('portfolio_provider_movements').select('id, movement_type, asset_name, ticker, quantity, amount, currency_code, occurred_at, provider, broker_name').order('occurred_at', { ascending: false }).limit(24),
+    readAllSnapshots(supabase),
+  ])
   if (error) throw new Error('Portfolio data could not be loaded')
   const positions = (data ?? []) as Position[]
+  const availableDays = Array.from(new Set(snapshots.map((snapshot) => bogotaDate(snapshot.captured_at))))
+  const selectedDay = filters.day && availableDays.includes(filters.day) ? filters.day : null
+  const isCurrentSnapshot = !selectedDay
+  const selectedSnapshots = latestSnapshotPerConnection(snapshots.filter((snapshot) => !selectedDay || bogotaDate(snapshot.captured_at) === selectedDay))
+  const latestSnapshots = latestSnapshotPerConnection(snapshots)
+  const selectedSnapshotIds = selectedSnapshots.map((snapshot) => snapshot.id)
+  const importedQuery = selectedSnapshotIds.length
+    ? supabase.from('portfolio_snapshot_positions').select('*').in('snapshot_id', selectedSnapshotIds).order('asset_name')
+    : null
+  const { data: importedData } = importedQuery ? await importedQuery : { data: [] }
+  const importedPositions = (importedData ?? []) as ImportedPosition[]
+  const movements = (movementsData ?? []) as Movement[]
+  const service = createServiceRoleClient()
+  const { data: connections, error: connectionsError } = user
+    ? await service.from('portfolio_provider_connections').select('id, provider, broker_name, connected_at, granted_scopes').eq('user_id', user.id)
+    : { data: [], error: null }
+  if (connectionsError) throw new Error('Portfolio connections could not be loaded')
+  const triiConnection = (connections ?? []).find((item) => item.provider === 'trii' && item.broker_name === 'Trii')
+  const triiConnected = Boolean(triiConnection)
+  const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
+  const snapshotById = new Map(selectedSnapshots.map((snapshot) => [snapshot.id, snapshot]))
   const today = todayInBogota()
-  const grouped = new Map<string, Position[]>()
-  positions.forEach((position) => grouped.set(position.currency_code, [...(grouped.get(position.currency_code) ?? []), position]))
+
+  const totals = new Map<string, { invested: number; investedKnown: boolean; current: number; unvaluedCount: number; count: number }>()
+  const addTotal = (currency: string, invested: number | null, current: number | null) => {
+    const total = totals.get(currency) ?? { invested: 0, investedKnown: true, current: 0, unvaluedCount: 0, count: 0 }
+    if (invested === null) total.investedKnown = false
+    else total.invested += invested
+    if (current === null) total.unvaluedCount++
+    else total.current += current
+    total.count++
+    totals.set(currency, total)
+  }
+  if (isCurrentSnapshot) {
+    positions.forEach((item) => addTotal(item.currency_code, item.quantity * item.cost_basis, item.current_value))
+    importedPositions.forEach((item) => addTotal(item.currency_code, item.cost_basis === null ? null : item.quantity * item.cost_basis, item.current_value))
+  } else importedPositions.forEach((item) => addTotal(item.currency_code, item.cost_basis === null ? null : item.quantity * item.cost_basis, item.current_value))
 
   return <div className="mx-auto max-w-5xl space-y-6">
-    <WorkspacePageHeader title="Portafolio de inversiones" description="Reúne tus posiciones de distintos brokers en una vista privada. Los datos de esta primera versión los ingresas y actualizas tú." context="Vista informativa · no conectada a brokers" />
+    <WorkspacePageHeader title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
     {filters.saved && <p role="status" className="feedback feedback-success">Posición guardada.</p>}
+    {filters.trii && <p role={filters.trii === 'connected' || filters.trii === 'synced' || filters.trii === 'disconnected' ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
+    {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
+
+    <section aria-labelledby="trii-heading" className="surface-card overflow-hidden p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Primer conector automático · solo lectura</p>
+          <h2 id="trii-heading" className="mt-1 font-serif text-2xl text-ledger-text">Trii</h2>
+          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. PlaENC solicita a Trii consulta de saldos, portafolio y movimientos, sin permisos para crear ni cancelar órdenes.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : <>
+            <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
+            <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
+          </>}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-ledger-line pt-3 text-xs leading-5 text-ledger-muted">
+        <span>{triiConnected ? `Enlazado desde ${formatDate(triiConnection?.connected_at ?? '')}` : 'Cuenta aún no enlazada'}</span>
+        <span>{triiLatestSnapshot ? `Último corte guardado: ${formatDate(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
+        <span>Sincronización automática diaria a las 8:00 a. m. (hora Colombia)</span>
+        {triiConnected && <span>La desconexión elimina el token y los datos importados de Trii.</span>}
+      </div>
+    </section>
+
+    {totals.size > 0 && <section aria-labelledby="portfolio-total-heading" className="surface-card p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="portfolio-total-heading" className="font-serif text-2xl text-ledger-text">Acumulado de inversiones</h2><p className="mt-1 text-sm text-ledger-muted">{isCurrentSnapshot ? 'Suma posiciones manuales y de todos los brokers por moneda, sin conversiones implícitas.' : `Corte guardado del ${formatDate(`${selectedDay}T12:00:00-05:00`)}; las posiciones manuales muestran su valor actual.`}</p></div></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">{Array.from(totals.entries()).map(([currency, total]) => <article key={currency} className="rounded-2xl border border-ledger-line bg-ledger-canvas/60 p-4"><div className="flex items-center justify-between"><h3 className="font-semibold text-ledger-text">{currency}</h3><span className="text-xs text-ledger-muted">{total.count} {total.count === 1 ? 'posición' : 'posiciones'}</span></div><p className="mt-3 text-xs text-ledger-muted">Valor actual conocido</p><p className="text-xl font-semibold text-ledger-green">{formatMoney(total.current, currency)}</p>{total.unvaluedCount > 0 && <p className="text-xs text-ledger-muted">{total.unvaluedCount} posición(es) sin valoración actual; no se incluyen en el subtotal.</p>}<p className="mt-2 text-xs text-ledger-muted">Capital invertido conocido: {total.investedKnown ? formatMoney(total.invested, currency) : `Parcial · ${formatMoney(total.invested, currency)}`}</p></article>)}</div>
+      {isCurrentSnapshot && <p className="mt-3 text-xs leading-5 text-ledger-muted">Para evitar duplicar una posición, no la ingreses manualmente si ya aparece importada desde un broker conectado. Los valores de distintos brokers se agrupan solo cuando usan la misma moneda.</p>}
+    </section>}
+
+    {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="history-heading" className="font-serif text-xl text-ledger-text">Historial de portafolio</h2><p className="mt-1 text-sm text-ledger-muted">Cada fecha muestra los cortes guardados de los brokers disponibles ese día. No se reconstruyen fechas sin captura.</p></div><div className="flex flex-wrap items-end gap-2"><form action="/inversiones" method="get" className="flex items-end gap-2"><label className="text-xs text-ledger-muted">Consultar un corte guardado<select name="day" defaultValue={selectedDay ?? ''} className="input mt-1 block min-w-48"><option value="">Actual</option>{availableDays.map((day) => <option key={day} value={day}>{formatDate(`${day}T12:00:00-05:00`)}</option>)}</select></label><button className="btn btn-secondary">Ver</button></form></div></div>
+    </section>}
+
+    {movements.length > 0 && <section aria-labelledby="activity-heading" className="surface-card p-5 sm:p-6"><h2 id="activity-heading" className="font-serif text-xl text-ledger-text">Actividad importada</h2><p className="mt-1 text-sm text-ledger-muted">Compras y ventas consultadas a tus brokers. No crean transacciones ni cambian presupuestos de PlaENC.</p><ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul></section>}
+
+    {importedPositions.length > 0 && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Cortes disponibles por broker, activo y moneda.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity.toLocaleString('es-CO')} unidades · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}</article>})}</div></section>}
+
     <section className="surface-card p-5 sm:p-6">
-      <h2 className="font-serif text-2xl text-ledger-text">Agregar posición</h2>
-      <p className="mt-1 text-sm leading-6 text-ledger-muted">Registra acciones, ETF, criptoactivos, renta fija y otros activos. La moneda se mantiene separada; no se mezcla con el disponible ni con el presupuesto del dashboard.</p>
+      <h2 className="font-serif text-2xl text-ledger-text">Agregar posición manual</h2>
+      <p className="mt-1 text-sm leading-6 text-ledger-muted">Para brokers aún no conectados, activos no disponibles en la importación o posiciones que prefieras mantener a mano. La moneda permanece separada y no afecta tus presupuestos.</p>
       <form action={savePortfolioPosition} className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="text-sm">Activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} placeholder="Ej. Fondo indexado global" /></label>
-        <label className="text-sm">Tipo<select className="input mt-1 w-full" name="asset_type" defaultValue="stock"><option value="stock">Acción</option><option value="etf">ETF</option><option value="crypto">Criptoactivo</option><option value="fixed_income">Renta fija</option><option value="real_estate">Inmueble</option><option value="cash">Efectivo</option><option value="other">Otro</option></select></label>
-        <label className="text-sm">Broker o custodio<input className="input mt-1 w-full" name="broker_name" required maxLength={100} placeholder="Ej. Trii, Airtm, Binance" /></label>
+        <label className="text-sm">Tipo<select className="input mt-1 w-full" name="asset_type" defaultValue="stock">{assetOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="text-sm">Broker o custodio<input className="input mt-1 w-full" name="broker_name" required maxLength={100} placeholder="Ej. otro broker, custodio" /></label>
         <label className="text-sm">Símbolo (opcional)<input className="input mt-1 w-full" name="ticker" maxLength={24} placeholder="Ej. CSPX" /></label>
         <label className="text-sm">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" /></label>
         <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" /></label>
         <label className="text-sm">Valor total actual (opcional)<input className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" /><span className="mt-1 block text-xs text-ledger-muted">Ingresa el valor total de la posición, no el precio por unidad.</span></label>
         <label className="text-sm">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} defaultValue="USD" placeholder="USD, COP, USDC…" /></label>
         <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} rows={2} /></label>
-        <button className="btn btn-primary sm:col-span-2 sm:justify-self-start">Guardar posición</button>
+        <button className="btn btn-primary sm:col-span-2 sm:justify-self-start">Guardar posición manual</button>
       </form>
     </section>
 
-    <section aria-labelledby="positions-heading" className="space-y-4">
-      <div><h2 id="positions-heading" className="font-serif text-2xl text-ledger-text">Tus posiciones</h2><p className="mt-1 text-sm text-ledger-muted">Costos y valores se resumen por moneda. La variación solo se calcula cuando registras un valor actual.</p></div>
-      {!positions.length && <div className="surface-card p-6 text-sm text-ledger-muted">Aún no hay posiciones. Puedes comenzar registrando una manualmente; esta vista no solicita credenciales de tus brokers.</div>}
-      {Array.from(grouped.entries()).map(([currency, rows]) => {
-        const invested = rows.reduce((sum, item) => sum + item.quantity * item.cost_basis, 0)
-        const valuedRows = rows.filter((item) => item.current_value !== null)
-        const current = valuedRows.reduce((sum, item) => sum + Number(item.current_value), 0)
-        const comparableCost = valuedRows.reduce((sum, item) => sum + item.quantity * item.cost_basis, 0)
-        return <div key={currency} className="space-y-3 rounded-2xl border border-ledger-line bg-ledger-canvas/50 p-4 sm:p-5">
-          <header className="flex flex-wrap justify-between gap-3"><div><h3 className="text-lg font-semibold text-ledger-text">{currency}</h3><p className="text-sm text-ledger-muted">{rows.length} {rows.length === 1 ? 'posición' : 'posiciones'}</p></div><div className="text-right text-sm"><p>Invertido: <strong>{formatMoney(invested, currency)}</strong></p><p>Valor actualizado: <strong>{valuedRows.length ? formatMoney(current, currency) : 'Sin valoración'}</strong></p>{valuedRows.length > 0 && <p className={current - comparableCost < 0 ? 'text-red-800' : 'text-ledger-green'}>Variación de posiciones valoradas: <strong>{formatMoney(current - comparableCost, currency)}</strong></p>}</div></header>
-          <div className="grid gap-3">{rows.map((item) => <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity.toLocaleString('es-CO')} unidades</p><p className="mt-1 text-xs text-ledger-muted">Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</p>{item.current_value !== null && <p className="mt-1 text-sm">Valor actual manual: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(new Date(item.valued_at))}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><form action={savePortfolioPosition} className="mt-3 grid min-w-64 gap-3 rounded-xl border border-ledger-line bg-ledger-paper p-4 sm:min-w-96 sm:grid-cols-2"><input type="hidden" name="id" value={item.id} /><label className="text-xs">Activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} defaultValue={item.asset_name} /></label><label className="text-xs">Tipo<select className="input mt-1 w-full" name="asset_type" defaultValue={item.asset_type}><option value="stock">Acción</option><option value="etf">ETF</option><option value="crypto">Criptoactivo</option><option value="fixed_income">Renta fija</option><option value="real_estate">Inmueble</option><option value="cash">Efectivo</option><option value="other">Otro</option></select></label><label className="text-xs">Broker<input className="input mt-1 w-full" name="broker_name" required maxLength={100} defaultValue={item.broker_name} /></label><label className="text-xs">Símbolo<input className="input mt-1 w-full" name="ticker" maxLength={24} defaultValue={item.ticker ?? ''} /></label><label className="text-xs">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" defaultValue={item.quantity} /></label><label className="text-xs">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={item.cost_basis} /></label><label className="text-xs">Valor total actual<input className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" defaultValue={item.current_value ?? ''} /></label><label className="text-xs">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} defaultValue={currency} /></label><label className="text-xs sm:col-span-2">Nota<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={item.notes ?? ''} rows={2} /></label><button className="btn btn-primary sm:col-span-2">Guardar posición</button></form></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
-          </article>)}</div>
-        </div>
-      })}
+    <section aria-labelledby="manual-heading" className="space-y-4">
+      <div><h2 id="manual-heading" className="font-serif text-2xl text-ledger-text">Posiciones manuales</h2><p className="mt-1 text-sm text-ledger-muted">Costos y valores agrupados por moneda.</p></div>
+      {!positions.length && !importedPositions.length && <div className="surface-card p-6 text-sm text-ledger-muted">Aún no hay posiciones. Enlaza Trii o registra una posición manualmente; PlaENC nunca pide las contraseñas de tus brokers.</div>}
+      {Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup key={currency} currency={currency} rows={rows} today={today} />)}
     </section>
-    <p className="text-xs leading-5 text-ledger-muted">Versión manual de consulta: no sincroniza brokers, no actualiza cotizaciones automáticamente y no ejecuta operaciones. No ingreses contraseñas, claves API ni datos de acceso de terceros. Las posiciones no afectan tus movimientos, cuentas ni presupuestos de PlaENC.</p>
+
+    <p className="text-xs leading-5 text-ledger-muted">La conexión observa datos que Trii permita consultar; no envía órdenes. Las compras/ventas importadas son informativas y no crean transacciones de PlaENC. El historial de broker solo existe desde la primera sincronización. No ingreses contraseñas ni claves de tus brokers.</p>
   </div>
+}
+
+function ManualCurrencyGroup({ currency, rows, today }: { currency: string; rows: Position[]; today: string }) {
+  const invested = rows.reduce((sum, item) => sum + item.quantity * item.cost_basis, 0)
+  const valuedRows = rows.filter((item) => item.current_value !== null)
+  const current = valuedRows.reduce((sum, item) => sum + Number(item.current_value), 0)
+  const comparableCost = valuedRows.reduce((sum, item) => sum + item.quantity * item.cost_basis, 0)
+  return <div className="space-y-3 rounded-2xl border border-ledger-line bg-ledger-canvas/50 p-4 sm:p-5">
+    <header className="flex flex-wrap justify-between gap-3"><div><h3 className="text-lg font-semibold text-ledger-text">{currency} · Manual</h3><p className="text-sm text-ledger-muted">{rows.length} {rows.length === 1 ? 'posición' : 'posiciones'}</p></div><div className="text-right text-sm"><p>Invertido: <strong>{formatMoney(invested, currency)}</strong></p><p>Valor conocido: <strong>{valuedRows.length ? formatMoney(current, currency) : 'Sin valoración'}</strong></p>{valuedRows.length > 0 && <p className={current - comparableCost < 0 ? 'text-red-800' : 'text-ledger-green'}>Variación conocida: <strong>{formatMoney(current - comparableCost, currency)}</strong></p>}</div></header>
+    <div className="grid gap-3">{rows.map((item) => <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity.toLocaleString('es-CO')} unidades</p><p className="mt-1 text-xs text-ledger-muted">Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</p>{item.current_value !== null && <p className="mt-1 text-sm">Valor actual manual: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {formatDate(item.valued_at)}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><form action={savePortfolioPosition} className="mt-3 grid min-w-64 gap-3 rounded-xl border border-ledger-line bg-ledger-paper p-4 sm:min-w-96 sm:grid-cols-2"><input type="hidden" name="id" value={item.id} /><label className="text-xs">Activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} defaultValue={item.asset_name} /></label><label className="text-xs">Tipo<select className="input mt-1 w-full" name="asset_type" defaultValue={item.asset_type}>{assetOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="text-xs">Broker<input className="input mt-1 w-full" name="broker_name" required maxLength={100} defaultValue={item.broker_name} /></label><label className="text-xs">Símbolo<input className="input mt-1 w-full" name="ticker" maxLength={24} defaultValue={item.ticker ?? ''} /></label><label className="text-xs">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" defaultValue={item.quantity} /></label><label className="text-xs">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={item.cost_basis} /></label><label className="text-xs">Valor total actual<input className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" defaultValue={item.current_value ?? ''} /></label><label className="text-xs">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} defaultValue={currency} /></label><label className="text-xs sm:col-span-2">Nota<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={item.notes ?? ''} rows={2} /></label><button className="btn btn-primary sm:col-span-2">Guardar posición</button></form></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
+    </article>)}</div>
+  </div>
+}
+
+function groupManualPositions(positions: Position[]) {
+  const grouped = new Map<string, Position[]>()
+  for (const position of positions) grouped.set(position.currency_code, [...(grouped.get(position.currency_code) ?? []), position])
+  return grouped
+}
+
+async function readAllSnapshots(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const snapshots: Snapshot[] = []
+  const pageSize = 500
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from('portfolio_snapshots')
+      .select('id, captured_at, provider, broker_name, connection_id')
+      .order('captured_at', { ascending: false })
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error('Portfolio history could not be loaded')
+    snapshots.push(...((data ?? []) as Snapshot[]))
+    if (!data || data.length < pageSize) return snapshots
+  }
+}
+
+function latestSnapshotPerConnection(snapshots: Snapshot[]) {
+  const latest = new Map<string, Snapshot>()
+  for (const snapshot of snapshots) {
+    const key = snapshot.connection_id ?? `${snapshot.provider}:${snapshot.broker_name}`
+    if (!latest.has(key)) latest.set(key, snapshot)
+  }
+  return Array.from(latest.values())
+}
+
+function bogotaDate(value: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+function formatDate(value: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return 'fecha no disponible'
+  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(new Date(value))
+}
+
+function movementLabel(type: string) {
+  return ({ buy: 'Compra', sell: 'Venta', dividend: 'Dividendo', deposit: 'Depósito', withdrawal: 'Retiro', fee: 'Comisión' } as Record<string, string>)[type] ?? 'Movimiento'
+}
+
+function triiMessage(status: string) {
+  return ({
+    connected: 'Trii quedó enlazado. Inicia una actualización para traer el primer corte de portafolio.',
+    synced: 'Portafolio Trii actualizado.',
+    disconnected: 'Trii se desconectó y se borraron sus datos importados de PlaENC.',
+    disconnected_provider: 'Los datos importados se borraron de PlaENC, pero Trii no confirmó la revocación. Revisa las aplicaciones conectadas desde tu cuenta de Trii.',
+    denied: 'No se autorizó el acceso de lectura a Trii.',
+    state: 'La autorización expiró o no coincidió. Intenta enlazar Trii de nuevo.',
+    token: 'Trii no completó la autorización. Intenta enlazar tu cuenta otra vez.',
+    scope: 'Para importar el portafolio se necesita el permiso de lectura del portafolio. No se aceptan permisos para operar.',
+    scope_revoke_failed: 'Trii devolvió permisos inesperados o no se pudo guardar el acceso. Revoca PlaENC desde las aplicaciones conectadas de Trii antes de volver a intentarlo.',
+    save: 'No pudimos guardar la conexión cifrada. Intenta de nuevo más tarde.',
+    error: 'No pudimos completar la conexión con Trii. Intenta de nuevo más tarde.',
+    sync_error: 'No se pudo actualizar el portafolio. Conservamos el último corte disponible.',
+    trii_reconnect_required: 'Trii requiere que vuelvas a autorizar el acceso de lectura.',
+    trii_read_tools_unavailable: 'Trii no publicó una herramienta de lectura compatible para esta cuenta.',
+    trii_portfolio_format_unavailable: 'Trii respondió, pero el formato de posiciones todavía no es compatible con PlaENC.',
+    not_connected: 'Primero enlaza tu cuenta Trii.',
+    disconnect_error: 'No se pudieron borrar todos los datos importados. Vuelve a intentarlo.',
+  } as Record<string, string>)[status] ?? 'No se pudo completar la acción de Trii.'
 }

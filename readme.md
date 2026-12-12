@@ -51,7 +51,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Gmail OAuth synchronization for bank notifications
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
-* A private, manually maintained investment portfolio across currencies
+* A private investment portfolio with a read-only Trii connection and manual entries across currencies
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -78,7 +78,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
-The private `/inversiones` view brings manually entered positions together across asset types and broker labels. Cost basis and optional current values are grouped by original currency; they are not converted into or added to account balances or budgets. Values are entered and refreshed by the member. This version does not connect brokers, fetch market quotes, or request brokerage credentials.
+The private `/inversiones` view aggregates manually entered positions and connected broker holdings across asset types and broker labels. Its shared connection, snapshot, and movement model is provider-neutral; Trii is the first live OAuth adapter, and other brokers can be added one at a time after read-only, coverage, privacy, and accuracy checks. PlaENC never collects broker passwords or sends/cancels orders. A daily Trii snapshot is scheduled for 8 a.m. Colombia time. Holdings remain grouped by original currency and never enter account balances or budgets. Portfolio history starts at the first successful snapshot; prior dates are not reconstructed, and the last successful cut stays visible during provider outages.
 
 ### 💳 Account & Wallet Management
 

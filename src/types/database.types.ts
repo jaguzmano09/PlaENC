@@ -776,6 +776,30 @@ export type Database = {
         Update: { asset_name?: string; asset_type?: string; broker_name?: string; cost_basis?: number; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; notes?: string | null; quantity?: number; ticker?: string | null; updated_at?: string; user_id?: string; valued_at?: string | null }
         Relationships: []
       }
+      portfolio_provider_movements: {
+        Row: { amount: number | null; asset_name: string | null; broker_name: string; connection_id: string; created_at: string; currency_code: string; external_movement_id: string; id: string; imported_at: string; occurred_at: string; provider: string; quantity: number | null; ticker: string | null; user_id: string; movement_type: string }
+        Insert: { amount?: number | null; asset_name?: string | null; broker_name?: string; connection_id: string; created_at?: string; currency_code: string; external_movement_id: string; id?: string; imported_at?: string; occurred_at: string; provider?: string; quantity?: number | null; ticker?: string | null; user_id: string; movement_type: string }
+        Update: { amount?: number | null; asset_name?: string | null; broker_name?: string; connection_id?: string; created_at?: string; currency_code?: string; external_movement_id?: string; id?: string; imported_at?: string; occurred_at?: string; provider?: string; quantity?: number | null; ticker?: string | null; user_id?: string; movement_type?: string }
+        Relationships: []
+      }
+      portfolio_snapshots: {
+        Row: { broker_name: string; captured_at: string; connection_id: string; id: string; provider: string; user_id: string }
+        Insert: { broker_name?: string; captured_at?: string; connection_id: string; id?: string; provider: string; user_id: string }
+        Update: { broker_name?: string; captured_at?: string; connection_id?: string; id?: string; provider?: string; user_id?: string }
+        Relationships: []
+      }
+      portfolio_snapshot_positions: {
+        Row: { asset_name: string; asset_type: string; cost_basis: number | null; created_at: string; currency_code: string; current_value: number | null; id: string; provider_asset_id: string; quantity: number; snapshot_id: string; ticker: string | null; user_id: string }
+        Insert: { asset_name: string; asset_type: string; cost_basis?: number | null; created_at?: string; currency_code: string; current_value?: number | null; id?: string; provider_asset_id: string; quantity: number; snapshot_id: string; ticker?: string | null; user_id: string }
+        Update: { asset_name?: string; asset_type?: string; cost_basis?: number | null; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; provider_asset_id?: string; quantity?: number; snapshot_id?: string; ticker?: string | null; user_id?: string }
+        Relationships: []
+      }
+      portfolio_provider_connections: {
+        Row: { broker_name: string; connected_at: string; granted_scopes: string[]; id: string; provider: string; token_ciphertext: string; token_key_version: number; updated_at: string; user_id: string }
+        Insert: { broker_name?: string; connected_at?: string; granted_scopes: string[]; id?: string; provider?: string; token_ciphertext: string; token_key_version?: number; updated_at?: string; user_id: string }
+        Update: { broker_name?: string; connected_at?: string; granted_scopes?: string[]; id?: string; provider?: string; token_ciphertext?: string; token_key_version?: number; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       support_requests: {
         Row: { admin_response: string | null; created_at: string; id: string; message: string; request_type: string; responded_at: string | null; status: string; subject: string; updated_at: string; user_id: string }
         Insert: { admin_response?: string | null; created_at?: string; id?: string; message: string; request_type: string; responded_at?: string | null; status?: string; subject: string; updated_at?: string; user_id: string }
