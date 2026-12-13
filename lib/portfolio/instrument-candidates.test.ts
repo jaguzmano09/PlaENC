@@ -35,3 +35,15 @@ test('ranks the exact imported local ticker above a misleading search symbol',()
  const falseMatch=candidate({ticker:'ECOPECOP',figi:'MISLEADING',exchange:'TRII',currency:'',triiCompatible:true})
  assert.equal(mergeInstrumentCandidates([falseMatch,ecop],[],[],'Ecopetrol')[0].ticker,'ECOPETROL')
 })
+
+test('matches a named catalog result to an imported ANT identity and keeps the old quote historical',()=>{
+ const previous=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'trii:us:ANT:USD',exchange:'US',currency:'USD',
+  triiCompatible:true,quoteVerified:false,lastPrice:29.4,lastPriceDate:'2026-12-13T12:00:00Z'})
+ const catalog=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'BBG0118LR3N0',exchange:'US',currency:'USD',securityType:'Common Stock'})
+ const [result]=mergeInstrumentCandidates([previous],[catalog],[],'Anthropic')
+ assert.equal(result.ticker,'ANT')
+ assert.equal(result.figi,'BBG0118LR3N0')
+ assert.equal(result.quoteVerified,false)
+ assert.equal(result.lastPrice,29.4)
+ assert.equal(result.lastPriceDate,'2026-12-13T12:00:00Z')
+})

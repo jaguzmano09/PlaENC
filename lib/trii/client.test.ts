@@ -571,3 +571,16 @@ test('previews ANT through the same generic bulk quote tool used by sync',async(
  assert.equal(quote?.unit_price,10)
  assert.equal(calls.find(c=>c.method==='tools/call')?.params?.name,'get_stock_quotes')
 })
+
+test('previews several candidates with one tool discovery and maps the ticker rather than FIGI',async()=>{
+ const calls=installMcpMock({quoteResult:{content:[{type:'text',text:JSON.stringify({quotes:[
+  {symbol:'ANT',market:'NASDAQ',currency:'USD',last_price:10,as_of:new Date().toISOString()},
+  {symbol:'AAPL',market:'NASDAQ',currency:'USD',last_price:200,as_of:new Date().toISOString()},
+ ]})}]}})
+ const {previewTriiQuotes}=await clientPromise
+ const quotes=await previewTriiQuotes(tokens,scopes,['trii:watch:us:ANT','trii:watch:us:AAPL'])
+ assert.deepEqual(quotes.map(q=>q?.ticker),['ANT','AAPL'])
+ const quoteCall=calls.find(c=>c.method==='tools/call')
+ assert.deepEqual(quoteCall?.params?.arguments?.symbols,['ANT','AAPL'])
+ assert.equal(calls.filter(c=>c.method==='tools/list').length,1)
+})

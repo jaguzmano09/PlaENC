@@ -178,9 +178,34 @@ async function requestPrice(key:string, marketTools:ReadableTool[], sessionHeade
 }
 
 export async function previewTriiQuote(tokens:TriiTokens, scopes:string[], key:string) {
-  if (!scopes.includes('market:read')) return null
-  const {readable,sessionHeaders} = await discoverReads(tokens, ['market:read'])
-  return requestPrice(key, readable, sessionHeaders, 10)
+  const [quote]=await previewTriiQuotes(tokens,scopes,[key])
+  return quote??null
+}
+
+export async function previewTriiQuotes(tokens:TriiTokens,scopes:string[],keys:string[]) {
+  if(!scopes.includes('market:read'))return keys.map(()=>null)
+  const {readable,sessionHeaders}=await discoverReads(tokens,['market:read'])
+  const positions:(NormalizedPosition|null)[]=keys.map(key=>{
+    const match=/^trii:watch:(us|local):([A-Z][A-Z0-9.-]{0,13})$/.exec(key)
+    if(!match)return null
+    const [,region,ticker]=match
+    return {provider_asset_id:key,asset_name:ticker,ticker,asset_type:'stock' as const,quantity:1,current_value:null,cost_basis:null,currency_code:region==='us'?'USD':'COP'}
+  })
+  const valid=positions.filter((p):p is NonNullable<typeof p>=>p!==null)
+  if(!valid.length)return keys.map(()=>null)
+  for(const tool of readable.filter(item=>item.kind==='market'&&item.marketPlans)) {
+    const eligible=valid.filter(p=>!tool.marketRegion||(tool.marketRegion==='us')===p.provider_asset_id.includes(':us:'))
+    if(!eligible.length)continue
+    for(const call of buildMarketCalls(tool,eligible)) {
+      try {
+        const response=await mcpRequest('tools/call',{name:tool.name,arguments:call.args},sessionHeaders,10)
+        if(response.result?.isError)continue
+        applyTriiQuotes(parseStructuredPayload(response.result),call.positions,new Date().toISOString())
+      } catch { continue }
+    }
+  }
+  const byKey=new Map(valid.map(p=>[p.provider_asset_id,p]))
+  return positions.map(p=>p?.price_source==='quote'?byKey.get(p.provider_asset_id)??null:null)
 }
 
 export async function searchTriiInstruments(tokens:TriiTokens, query:string, market:string) {

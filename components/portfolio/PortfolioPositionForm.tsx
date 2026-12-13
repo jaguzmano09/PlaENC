@@ -121,7 +121,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
         </button>
       </li>)}</ul>
       <div role="status">{selected && <p className="mt-2 font-semibold">{selected.name} · {venue(selected)} · {selected.figi}</p>}
-      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Cotización verificada · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad · Trii {quote.delayed?'· Con retraso':''} {quote.open===false?'· Mercado cerrado':''}</p>:<p>{triiConnected?'Sin cotización confirmada':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
+      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Cotización verificada · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad · Trii {quote.delayed?'· Con retraso':''} {quote.open===false?'· Mercado cerrado':''}</p>:selected.lastPrice!==undefined&&selected.lastPrice!==null?<p>Compatible con Trii · Último precio disponible {selected.lastPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{selected.lastPriceDate?' · '+new Date(selected.lastPriceDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Sin cotización confirmada':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
       {equity && (quote || watch) && <>
         <input type="hidden" name="market_symbol" value={quote?symbol:watch} />
         <label className="mt-3 flex items-start gap-2"><input type="checkbox" name="follow_price" key={symbol+code+assetType} defaultChecked={Boolean(watch)} />
