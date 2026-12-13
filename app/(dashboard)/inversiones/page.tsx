@@ -167,7 +167,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         </li>)}
       </ul>}
       {triiDiagnostics.catalog && triiDiagnostics.catalog.length > 0 && <p className="mt-3 text-xs leading-5 text-ledger-muted">Otras herramientas de lectura detectadas: {triiDiagnostics.catalog.join(', ')}.</p>}
-      <p className="mt-3 text-xs leading-5 text-ledger-muted">Este detalle se borra solo después de una hora. Úsalo para soporte; no cambia tus posiciones.</p>
+      <p className="mt-3 text-xs leading-5 text-ledger-muted">Generado: {triiDiagnostics.generated_at ? formatDateTime(triiDiagnostics.generated_at) : 'sin fecha'}. Este detalle se borra solo después de una hora. Úsalo para soporte; no cambia tus posiciones.</p>
     </details>}
 
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
@@ -303,6 +303,11 @@ function bogotaDate(value: string) {
 function formatDate(value: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'fecha no disponible'
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(new Date(value))
+}
+
+function formatDateTime(value: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return 'fecha no disponible'
+  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(new Date(value))
 }
 
 // Decodes the short-lived diagnostics cookie written by the Trii sync route.

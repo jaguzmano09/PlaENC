@@ -29,6 +29,7 @@ export type TriiQuoteDiagnostic = {
 }
 export type TriiSyncDiagnostics = {
   version: 1
+  generated_at: string
   positions: number
   quotable: number
   quoted: number
@@ -180,6 +181,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
 
   const diagnostics: TriiSyncDiagnostics = {
     version: 1,
+    generated_at: new Date().toISOString(),
     positions: positions.length,
     quotable: positions.filter(isQuotable).length,
     quoted: 0,
@@ -313,6 +315,9 @@ function readKind(name: string, description?: string): ReadKind | null {
   // Analysis, research and news tools can mention prices but are not quote
   // sources; calling them wastes attempts and, in production, returned errors.
   if (/(order|trade|buy|sell|create|cancel|simulate|history|status|session|analysis|research|news|sentiment|recommendation|forecast)/i.test(name)) return null
+  // Instrument search returns candidates, not a current price. A name that also
+  // says quote/price stays eligible, but a plain stock search does not.
+  if (/(^|[_-])search([_-]|$)/i.test(name) && !/(quote|price|cotizacion|precio)/i.test(name)) return null
   if (/(quote|price|market_data|marketdata|stock_price|stock_quote|market_snapshot|cotizacion|cotizaciones|precio|precios)/i.test(name)) return 'market'
   // Some catalogues use a generic name such as `lookup_instruments` and only
   // explain in the description that the tool returns current prices.
