@@ -53,6 +53,13 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     if (typeof next !== 'string' || next === cursor || page === 7) throw new Error('trii_provider_unavailable')
     cursor = next
   }
+  if (scopes.includes('market:read')) {
+    const quoteTools = Array.from(tools.values()).filter(tool => readKind(tool.name) === 'market')
+    const safeName = (name: string) => /^[a-z][a-z0-9_.-]{0,64}$/i.test(name) ? name : '?'
+    console.info('Trii market tools', JSON.stringify(quoteTools.map(tool => ({
+      name: safeName(tool.name), required: (tool.inputSchema?.required ?? tool.required ?? []).slice(0, 8).map(safeName),
+    }))))
+  }
   const granted = new Set(scopes)
   const readable = Array.from(tools.values()).flatMap(tool => {
     const kind = readKind(tool.name)
@@ -136,6 +143,8 @@ function readKind(name: string) {
   if (name === 'get_stock_positions') return 'portfolio'
   if (name === 'get_fund_balances') return 'balance'
   if (name === 'list_movements') return 'movements'
+  if (/(quote|price|market_data|stock_price|stock_quote|cotizacion|precio)/i.test(name)
+    && !/(order|trade|buy|sell|create|cancel)/i.test(name)) return 'market'
   return null
 }
 

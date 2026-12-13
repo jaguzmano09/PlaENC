@@ -82,6 +82,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
+Trii quote support is under verification. Its connection now requests `market:read`; a production catalog after reauthorization is still needed to identify the quote tool. Stock positions without broker prices remain unvalued.
+
 The default allocation lists instruments with their asset types and shares of known value. Filter by class or group by broker. Unpriced holdings are listed separately. The private operations journal is exported with account data and does not recalculate holdings.
 
 Manual stock, fund and ETF entry includes an optional [OpenFIGI](https://www.openfigi.com/api/documentation) search. It sends the search and security type on explicit request. Selecting a result copies its name and FIGI into editable fields. This identifies candidates only and supplies no prices.
