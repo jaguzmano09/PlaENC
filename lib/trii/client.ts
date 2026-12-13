@@ -62,7 +62,11 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
       if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return []
       const field = tool.inputSchema?.properties?.[key]
       if (key === 'context' && field && !field.enum && field.const === undefined && field.default === undefined) {
-        if (field.type === 'string') args.context = 'Consultar mis inversiones en Trii para actualizar mi portafolio de PlaENC.'
+        if (field.type === 'string') args.context = tool.name === 'get_stock_positions'
+          ? 'Consulta mis posiciones actuales de acciones. Para cada acción incluye mercado (local o Estados Unidos), nombre, ticker o símbolo bursátil exacto, cantidad de acciones, moneda, precio de mercado actual por acción, valor total actual de la posición y fecha u hora de cotización. Usa exclusivamente información disponible en Trii. Si el precio o el valor no está disponible, déjalo indicado como no disponible. No inventes ni estimes precios.'
+          : tool.name === 'get_fund_balances'
+            ? 'Consulta mis fondos actuales con saldo, moneda y fecha de valoración disponibles en Trii. No inventes datos.'
+            : 'Consulta mis inversiones en Trii para actualizar mi portafolio.'
         else if (field.type === 'object' && !field.required?.length) args.context = {}
         else {
           console.warn('Trii context schema', { object: field.type === 'object', required: field.required?.filter(k => /^[a-z_]{1,40}$/i.test(k)).slice(0, 8) })
