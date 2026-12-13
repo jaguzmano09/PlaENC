@@ -65,6 +65,10 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const reportingDay = selectedDay ?? today
   const copRates = await getDailyCopReferenceRates(Array.from(totals.keys()), reportingDay)
   const copEstimate = calculatePortfolioCopEstimate(totals, copRates, reportingDay)
+  const chartRates = Object.fromEntries([
+    ['COP', { rateToCop: 1, rateDate: reportingDay }],
+    ...copEstimate.usedRates.map((rate) => [rate.currency, { rateToCop: rate.rateToCop, rateDate: rate.rateDate }]),
+  ]) as Record<string, { rateToCop: number; rateDate: string }>
   const allocationPositions: AllocationPosition[] = [
     ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value })) : []),
     ...importedPositions.map(item => ({ id: item.id, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
@@ -112,7 +116,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {isCurrentSnapshot && <p className="mt-3 text-xs leading-5 text-ledger-muted">Para evitar duplicar una posición, no la ingreses manualmente si ya aparece importada desde un broker conectado. Los valores de distintos brokers se agrupan solo cuando usan la misma moneda.</p>}
     </section>}
 
-    {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} />}
+    {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
     {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="history-heading" className="font-serif text-xl text-ledger-text">Historial de portafolio</h2><p className="mt-1 text-sm text-ledger-muted">Cada fecha muestra los cortes guardados de los brokers disponibles ese día. No se reconstruyen fechas sin captura.</p></div><div className="flex flex-wrap items-end gap-2"><form action="/inversiones" method="get" className="flex items-end gap-2"><label className="text-xs text-ledger-muted">Consultar un corte guardado<select name="day" defaultValue={selectedDay ?? ''} className="input mt-1 block min-w-48"><option value="">Actual</option>{availableDays.map((day) => <option key={day} value={day}>{formatDate(`${day}T12:00:00-05:00`)}</option>)}</select></label><button className="btn btn-secondary">Ver</button></form></div></div>
