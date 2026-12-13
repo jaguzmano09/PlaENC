@@ -80,17 +80,42 @@ type McpTool = { name: string; inputSchema?: { required?: string[] }; required?:
 type McpResponse = { result?: { tools?: unknown; [key: string]: unknown }; error?: unknown; sessionId: string | null }
 
 async function mcpRequest(method: string, params: Record<string, unknown>, headers: Record<string, string>, id: number) {
-  const response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
-  if (!response.ok) throw new Error(response.status === 401 ? 'trii_reconnect_required' : 'trii_provider_unavailable')
+  let response: Response
+  try {
+    response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
+  } catch {
+    console.warn('Trii MCP request failed', { phase: method, reason: 'network_or_timeout' })
+    throw new Error('trii_provider_unavailable')
+  }
+  if (!response.ok) {
+    console.warn('Trii MCP request failed', { phase: method, status: response.status })
+    throw new Error(response.status === 401 ? 'trii_reconnect_required' : 'trii_provider_unavailable')
+  }
   const body = await response.text()
-  const payload = parseMcpBody(body)
-  if (payload.error) throw new Error('trii_provider_unavailable')
+  let payload: Record<string, unknown>
+  try { payload = parseMcpBody(body) } catch {
+    console.warn('Trii MCP request failed', { phase: method, reason: 'invalid_protocol_response' })
+    throw new Error('trii_provider_unavailable')
+  }
+  if (payload.error) {
+    console.warn('Trii MCP request failed', { phase: method, reason: 'provider_protocol_error' })
+    throw new Error('trii_provider_unavailable')
+  }
   return { ...payload, sessionId: response.headers.get('mcp-session-id') } as McpResponse
 }
 
 async function mcpNotification(method: string, headers: Record<string, string>) {
-  const response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(12_000), body: JSON.stringify({ jsonrpc: '2.0', method }) })
-  if (!response.ok && response.status !== 202) throw new Error('trii_provider_unavailable')
+  let response: Response
+  try {
+    response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(12_000), body: JSON.stringify({ jsonrpc: '2.0', method }) })
+  } catch {
+    console.warn('Trii MCP notification failed', { phase: method, reason: 'network_or_timeout' })
+    throw new Error('trii_provider_unavailable')
+  }
+  if (!response.ok && response.status !== 202) {
+    console.warn('Trii MCP notification failed', { phase: method, status: response.status })
+    throw new Error('trii_provider_unavailable')
+  }
 }
 
 function parseMcpBody(body: string): Record<string, unknown> {
