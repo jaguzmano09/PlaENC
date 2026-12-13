@@ -1221,6 +1221,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      portfolio_journal_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: { currency_code: string; sales: number; priced_sales: number; gross: number | null; dividends: number; fees: number }[]
+      }
       apply_monthly_rollovers: { Args: { p_rollovers: Json; p_source_month: string; p_target_month: string }; Returns: undefined }
       assign_rollover_category: { Args: { p_category_id: string; p_review_id: string }; Returns: undefined }
       prepare_account_deletion: { Args: { p_user_id: string }; Returns: undefined }

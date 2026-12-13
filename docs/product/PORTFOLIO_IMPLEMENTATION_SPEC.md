@@ -2,7 +2,7 @@
 
 ## Current owner checkpoint — 2026-12-13
 
-Manual sales accept an optional total acquisition cost for the units sold. Gross realized results exclude sales without cost. Dividends and fees are separate entries. Currency summaries cover only the latest 50 manual operations. Broker holdings, budgets and trades are independent.
+Manual sales accept an optional total acquisition cost for the units sold. Gross realized results exclude sales without cost. Dividends and fees are separate entries. Currency summaries cover all manual entries regardless of the selected broker date. The journal lists 50 entries per page. Migration `20261213212855_portfolio_journal_totals` is applied. A rolled-back 56-row fixture checked full totals, missing costs and cross-owner isolation. Broker holdings, budgets and trades are independent.
 
 The Trii connection is promoted before linking and compact after linking. Manual entry and CSV import have a separate panel. Current allocations show a selected percentage in the ring, possible manual/import overlaps remain counted with a warning, and the alert filter defaults to 3% on each visit. Broker history offers 7, 14 or 30 daily cuts and excludes current manual positions. A scheduled time is an estimate. A rolled-back authenticated-role check verified demo ownership, denied cross-owner reads and updates of a synthetic manual position, and hid the other owner’s snapshots. Live OAuth and repeated scheduled runs remain unverified.
 

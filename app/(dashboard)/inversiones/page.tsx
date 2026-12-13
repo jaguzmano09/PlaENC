@@ -19,7 +19,7 @@ type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: st
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
 type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; tools?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; tools?: string; journal?: string }> }) {
   const filters = await searchParams
   const supabase = await createClient()
   const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
@@ -72,7 +72,15 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: 'Valoración manual' })),
   ] : []
   const today = todayInBogota()
-  const activity = await supabase.from('portfolio_manual_activity').select('*').order('occurred_at',{ascending:false}).limit(50)
+  const page = Number(filters.journal)
+  const journalPage = Number.isSafeInteger(page) && page > 0 && page <= 1000000 ? page : 1
+  const start = (journalPage - 1) * 50
+  const [activity, summary] = await Promise.all([
+    supabase.from('portfolio_manual_activity').select('*', {count:'exact'})
+      .order('occurred_at', {ascending:false}).order('id').range(start, start + 49),
+    supabase.rpc('portfolio_journal_totals', {}),
+  ])
+  const journalUrl = (number: number) => '/inversiones?journal=' + number + (selectedDay ? '&day=' + selectedDay : '') + '#manual-activity'
   const history = await Promise.all(latestSnapshots.map(async broker => {
     const days = new Map<string,string>()
     for (const cut of snapshots) {
@@ -227,7 +235,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
     {movements.length > 0 && <details><summary>Movimientos del broker</summary><p className="mt-1 text-sm text-ledger-muted">Compras y ventas consultadas a tus brokers. No crean transacciones ni cambian presupuestos de PlaENC.</p><ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul></details>}
 
-    <details id="manual-activity" open={filters.saved === 'activity' || filters.error === 'activity'} className="scroll-mt-24">
+    <details id="manual-activity" open={Boolean(filters.journal) || filters.saved === 'activity' || filters.error === 'activity'} className="scroll-mt-24">
       <summary className="cursor-pointer font-serif text-xl">Diario de operaciones manuales</summary>
       <p className="my-2 text-sm">Este historial es independiente. Actualiza también la posición manual para reflejar la operación en tu portafolio. Los cortes del broker y tus presupuestos se mantienen separados.</p>
       <details><summary className="cursor-pointer font-medium">Registrar operación</summary>
@@ -240,20 +248,27 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
           <button className="btn btn-primary">Guardar operación</button>
         </form>
       </details>
-      <p className="mt-3 text-sm">{activity.error ? 'No se pudo consultar el historial.' : activity.data?.length ? 'Últimas 50 operaciones manuales' : 'Todavía no hay operaciones manuales.'}</p>
-      {Array.from(new Set(activity.data?.map(row => row.currency_code)), code => {
-        const rows = (activity.data ?? []).filter(row => row.currency_code === code)
-        const sales = rows.filter(row => row.movement_type === 'sell')
-        const known = sales.filter(row => row.sold_cost !== null)
-        const realized = known.reduce((sum,row) => sum + (row.amount - Number(row.sold_cost)), 0)
-        const sumOf = (kind: string) => rows.reduce((sum,row) => sum + (row.movement_type === kind ? row.amount : 0), 0)
-        if (!sales.length && !sumOf('fee') && !sumOf('dividend')) return null
-        return <article className="my-3 rounded-xl bg-ledger-canvas/70 p-4 text-sm" key={code}>
-          <h3 className="font-semibold">{code} · Operaciones de esta lista</h3>
-          {sales.length > 0 && <p>Resultado bruto realizado · {known.length ? formatMoney(realized,code) : 'Sin costo registrado'} ({known.length} de {sales.length} ventas con costo)</p>}
-          <p>Dividendos · {formatMoney(sumOf('dividend'),code)} · Comisiones · {formatMoney(sumOf('fee'),code)}</p>
-        </article>
-      })}
+      {summary.error ? <p role="alert">No pudimos calcular el resultado del diario. Vuelve a cargar el portafolio.</p> :
+        Boolean(summary.data?.length) && <section className="my-4">
+          <h3 className="font-semibold">Resultado de todo el diario manual</h3>
+          <p className="text-sm text-ledger-muted">Incluye todas las fechas, independientemente del corte del broker. El resultado bruto excluye ventas sin costo, dividendos y comisiones.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">{summary.data?.map(row =>
+            <article className="rounded-xl bg-ledger-canvas/70 p-4 text-sm" key={row.currency_code}>
+              <h4 className="font-semibold">{row.currency_code}</h4>
+              {row.sales > 0 && <>
+                <p>Resultado bruto realizado</p>
+                <strong className="text-xl tabular-nums">{row.gross === null ? 'Sin costo registrado' : formatMoney(row.gross,row.currency_code)}</strong>
+                <p>{row.priced_sales} de {row.sales} ventas con costo</p>
+              </>}
+              <p>Dividendos · {formatMoney(row.dividends,row.currency_code)}</p>
+              <p>Comisiones · {formatMoney(row.fees,row.currency_code)}</p>
+            </article>)}</div>
+        </section>}
+      {activity.error ? <p role="alert">No se pudo consultar el historial.</p> : <nav aria-label="Operaciones manuales" className="my-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span>{activity.data?.length ? (start + 1) + '–' + (start + activity.data.length) + ' de ' + activity.count + ' operaciones' : journalPage > 1 ? 'Esta página ya no tiene operaciones.' : 'Todavía no hay operaciones manuales.'}</span>
+        {journalPage > 1 && <a className="underline" href={journalUrl(activity.data?.length ? journalPage - 1 : 1)}>Ver más recientes</a>}
+        {start + 50 < (activity.count ?? 0) && <a className="underline" href={journalUrl(journalPage + 1)}>Ver anteriores</a>}
+      </nav>}
       {activity.data?.map(row => <form key={row.id} action={recordActivity} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
         <span className="break-words">{row.occurred_at} · {movementLabel(row.movement_type)} · {row.broker_name} · {row.asset_name} · {formatMoney(row.amount,row.currency_code)} {row.currency_code}{row.sold_cost !== null && <span className="block">Costo {formatMoney(row.sold_cost,row.currency_code)} · Resultado bruto {formatMoney(row.amount - row.sold_cost,row.currency_code)}</span>}{row.quantity && ' · ' + row.quantity + ' unidades'}</span>
         <button className="btn btn-secondary" name="remove" value={row.id}>Eliminar registro</button>
