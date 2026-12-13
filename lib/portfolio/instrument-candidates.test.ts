@@ -1,0 +1,31 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { mergeInstrumentCandidates, type InstrumentCandidate } from './instrument-candidates.ts'
+
+const candidate=(overrides:Partial<InstrumentCandidate>):InstrumentCandidate=>({name:'Ecopetrol',ticker:'ECOPETROL',figi:'FIGI1',exchange:'CB',currency:'COP',type:'stock',securityType:'Common Stock',participation:'',description:'Ecopetrol',...overrides})
+
+test('orders quote-confirmed Trii candidates, then compatible candidates, then catalog',()=>{
+ const result=mergeInstrumentCandidates(
+  [candidate({quoteVerified:true,verifiedPrice:100}),candidate({ticker:'ANT',figi:'FIGI2',name:'Anthropic',exchange:'US',currency:'USD',triiCompatible:true})],
+  [candidate({ticker:'OTHER',figi:'FIGI3',name:'Other',triiCompatible:false})],
+ )
+ assert.deepEqual(result.map(x=>x.ticker),['ECOPETROL','ANT','OTHER'])
+})
+
+test('keeps local shares, ADRs and ETFs distinct by identity',()=>{
+ const local=candidate({})
+ const adr=candidate({ticker:'EC',figi:'FIGI2',exchange:'US',currency:'USD',securityType:'ADR'})
+ const fic=candidate({ticker:'VOO',figi:'FIC123',exchange:'SFC',type:'fund',securityType:'FIC'})
+ const etf=candidate({ticker:'VOO',figi:'ETF123',exchange:'US',currency:'USD',type:'etf',securityType:'ETP'})
+ const result=mergeInstrumentCandidates([], [local,adr,fic,etf])
+ assert.equal(result.length,4)
+ assert.equal(result.find(x=>x.type==='fund')?.figi,'FIC123')
+})
+
+test('keeps catalog results when Trii has no candidates',()=>{
+ const catalog=[candidate({triiCompatible:false})]
+ const result=mergeInstrumentCandidates([],catalog)
+ assert.equal(result.length,1)
+ assert.equal(result[0].ticker,catalog[0].ticker)
+ assert.equal(result[0].triiCompatible,false)
+})

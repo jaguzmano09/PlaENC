@@ -176,6 +176,56 @@ export async function previewTriiQuote(tokens:TriiTokens, scopes:string[], key:s
   return requestPrice(key, readable, sessionHeaders, 10)
 }
 
+export async function searchTriiInstruments(tokens:TriiTokens, query:string, market:string) {
+  try {
+    const headers={Authorization:`Bearer ${tokens.access_token}`,Accept:'application/json, text/event-stream','Content-Type':'application/json'}
+    const initialized=await mcpRequest('initialize',{protocolVersion:PROTOCOL_VERSIONS[0],capabilities:{},clientInfo:{name:'PlaENC',version:'1.0.0'}},headers,1)
+    const version=initialized.result?.protocolVersion
+    if(typeof version!=='string'||!PROTOCOL_VERSIONS.includes(version))return []
+    const session={...headers,'MCP-Protocol-Version':version,...(initialized.sessionId?{'Mcp-Session-Id':initialized.sessionId}:{})}
+    await mcpNotification('notifications/initialized',session)
+    const listed=await mcpRequest('tools/list',{},session,2)
+    const tools=listed.result?.tools
+    if(!Array.isArray(tools))return []
+    const tool=tools.find((t:McpTool)=>typeof t.name==='string'&&/(search|find|lookup).*(stock|instrument|asset|security)|(stock|instrument|asset|security).*(search|find|lookup)/i.test(t.name)&&t.annotations?.readOnlyHint!==false&&!t.annotations?.destructiveHint)
+    if(!tool)return []
+    const props=tool.inputSchema?.properties??{}
+    const args:Record<string,unknown>={}
+    let querySet=false
+    for(const [key,rawField] of Object.entries(props)) {
+      const field=rawField as McpSchemaField
+      if(/query|search|prompt|question|symbol|ticker|name/i.test(key)){args[key]=query;querySet=true}
+      else if(/market|country|exchange|region/i.test(key)) {
+        const wanted=market==='CB'?/colombia|local|bvc|cb/i:market==='US'?/us|usa|united states|nasdaq|nyse/i:null
+        if(wanted&&field.enum?.some(v=>wanted.test(String(v))))args[key]=field.enum.find(v=>wanted.test(String(v)))
+        else if(market==='CB')args[key]='Colombia'
+        else if(market==='US')args[key]='US'
+      } else if(key==='limit'||key==='page_size')args[key]=20
+      else if(field.default!==undefined)args[key]=field.default
+      else if(field.const!==undefined)args[key]=field.const
+      else if((tool.inputSchema?.required??[]).includes(key))return []
+    }
+    if(!querySet)return []
+    const response=await mcpRequest('tools/call',{name:tool.name,arguments:args},session,3)
+    if(response.result?.isError)return []
+    const payload=parseStructuredPayload(response.result)
+    const rows:Record<string,unknown>[]=[]
+    const visit=(x:unknown,d=0)=>{if(d>5||!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(v=>visit(v,d+1));return}const r=x as Record<string,unknown>;if(firstString(r,['symbol','ticker','stock','instrument_symbol'])&&firstString(r,['name','asset_name','company','description']))rows.push(r);else Object.values(r).forEach(v=>visit(v,d+1))}
+    visit(payload)
+    return rows.slice(0,20).flatMap(r=>{
+      const ticker=firstString(r,['symbol','ticker','stock','instrument_symbol'])?.toUpperCase()
+      const name=firstString(r,['name','asset_name','company','description'])
+      const currency=firstString(r,['currency','currency_code','currencyCode'])?.toUpperCase()??''
+      const venue=firstString(r,['exchange','market','venue','mic'])??''
+      const kind=firstString(r,['type','asset_type','instrument_type','security_type'])??''
+      if(!ticker||!name)return []
+      const region=/colombia|bvc|bogota|local|\bcb\b/i.test(venue)?'CB':/nasdaq|nyse|usa|united states|\bus\b/i.test(venue)?'US':currency==='COP'?'CB':currency==='USD'?'US':''
+      if(market!=='auto'&&market!=='world'&&market!==region)return []
+      return [{name,ticker,figi:ticker,exchange:region||'TRII',currency,type:/etf/i.test(kind)?'etf':/fund|fic/i.test(kind)?'fund':'stock',securityType:kind,participation:'',description:name,triiCompatible:true,quoteVerified:false}]
+    })
+  } catch {return []}
+}
+
 export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[], watch: string[] = []) {
   const {readable,granted,tools,sessionHeaders} = await discoverReads(tokens,scopes)
   if (!readable.some(tool => tool.name === 'get_stock_positions') || (granted.has('balance:read') && tools.has('get_fund_balances') && !readable.some(tool => tool.name === 'get_fund_balances'))) {

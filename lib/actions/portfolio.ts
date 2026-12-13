@@ -4,11 +4,12 @@ import { readFundUnit } from '@/lib/portfolio/linked-prices'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { decryptTriiTokens } from '@/lib/trii/vault'
-import { previewTriiQuote, type TriiTokens } from '@/lib/trii/client'
+import { previewTriiQuote, searchTriiInstruments, type TriiTokens } from '@/lib/trii/client'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
+import { mergeInstrumentCandidates, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
 
 export async function recordActivity(form: FormData) {
   const db = await createClient()
@@ -58,6 +59,21 @@ export async function searchInstruments(query: string, market: string) {
   const db = await createClient()
   if (!(await db.auth.getUser()).data.user) return null
   const term = query.trim().toUpperCase()
+  let triiCandidates: InstrumentCandidate[] = []
+  try {
+    const {data:connection}=await createServiceRoleClient().from('portfolio_provider_connections')
+      .select('token_ciphertext,granted_scopes').eq('user_id',(await db.auth.getUser()).data.user!.id).eq('provider','trii').maybeSingle()
+    if(connection?.granted_scopes.includes('market:read')) {
+      const tokens=decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
+      triiCandidates=await searchTriiInstruments(tokens,query,market) as InstrumentCandidate[]
+      triiCandidates=await Promise.all(triiCandidates.map(async item=>{
+        const region=item.exchange==='CB'&&item.currency==='COP'?'local':item.exchange==='US'&&item.currency==='USD'?'us':null
+        if(!region||typeof item.ticker!=='string')return {...item,quoteVerified:false}
+        const quote=await previewTriiQuote(tokens,connection.granted_scopes,`trii:watch:${region}:${item.ticker}`)
+        return {...item,quoteVerified:Boolean(quote),verifiedPrice:quote?.unit_price??null}
+      }))
+    }
+  } catch { triiCandidates=[] }
   const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
   async function searchManager() {
     const url = new URL('https://www.datos.gov.co/resource/qhpu-8ixx.json')
@@ -109,12 +125,12 @@ export async function searchInstruments(query: string, market: string) {
       const response = await request('mapping', selected.map(m => ({idType:'TICKER',idValue:term,...m})))
       const exact = selected.flatMap((m,i) => parse(response[i]?.data,m.currency)
         .filter(item => item.exchange === m.exchCode && item.ticker.toUpperCase() === term))
-      if (exact.length) return [...exact.slice(0,20), ...(term === 'VOO' && market === 'auto' ? await searchManager() ?? [] : [])]
+      if (exact.length) return mergeInstrumentCandidates(triiCandidates,exact.slice(0,20) as InstrumentCandidate[],term === 'VOO' && market === 'auto' ? await searchManager() as InstrumentCandidate[] ?? [] : [])
     }
     const scope = selected.length === 1 ? selected[0] : undefined
     const response = await request('search',{query:term === 'NUBANK' ? 'NU HOLDINGS' : term,marketSecDes:'Equity',...scope})
     const candidates = parse(response.data,scope?.currency).filter(item => !fundQuery || item.type === 'fund').sort((a,b) => Number(b.ticker === term) - Number(a.ticker === term)).slice(0,20)
-    if (market !== 'auto') return candidates
+    if (market !== 'auto') return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[])
     const jobs = candidates.flatMap(item => markets.filter(m=>m.exchCode===item.exchange)
       .map(m=>({idType:'TICKER',idValue:item.ticker,...m}))).slice(0,10)
     if (jobs.length) {
@@ -126,8 +142,8 @@ export async function searchInstruments(query: string, market: string) {
         })
       } catch { /* Keep unconfirmed listings available for manual entry. */ }
     }
-    return candidates
-  } catch { return null }
+    return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[])
+  } catch { return mergeInstrumentCandidates(triiCandidates,[]) }
 }
 
 export async function importPositions(form: FormData) {

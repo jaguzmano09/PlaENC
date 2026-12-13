@@ -545,3 +545,20 @@ test('preview reads only the selected market and rejects incompatible listings',
     assert.deepEqual(calls.filter(c=>c.method==='tools/call').map(c=>c.params?.name),['get_us_stock_quote'])
   }
 })
+
+test('searches Trii instruments with the requested market and returns identity fields', async () => {
+  const calls=installMcpMock({extraTools:[{
+    name:'search_stocks',annotations:{readOnlyHint:true},
+    inputSchema:{required:['query','market'],properties:{query:{type:'string'},market:{type:'string',enum:['US','Colombia']}}},
+  }],quoteResults:{search_stocks:{content:[{type:'text',text:JSON.stringify({results:[
+    {name:'Ecopetrol SA',symbol:'EC',exchange:'NYSE',currency:'USD',type:'ADR'},
+    {name:'Ecopetrol SA',symbol:'ECOPETROL',exchange:'BVC',currency:'COP',type:'Common Stock'},
+  ]})}]}}})
+  const {searchTriiInstruments}=await clientPromise
+  const candidates=await searchTriiInstruments(tokens,'Ecopetrol','CB')
+  assert.deepEqual(candidates.map(x=>[x.ticker,x.exchange,x.currency,x.type]),[['ECOPETROL','CB','COP','stock']])
+  const call=calls.find(x=>x.method==='tools/call')
+  assert.equal(call?.params?.arguments?.query,'Ecopetrol')
+  assert.equal(call?.params?.arguments?.market,'Colombia')
+  assert.equal(calls.some(x=>x.params?.name==='get_stock_positions'),false)
+})

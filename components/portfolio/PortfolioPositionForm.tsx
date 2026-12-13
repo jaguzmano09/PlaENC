@@ -24,7 +24,7 @@ type PositionDraft = {
 }
 
 
-type Result = NonNullable<Awaited<ReturnType<typeof searchInstruments>>>[number]
+type Result = {name:string; ticker:string; figi:string; exchange:string; type:string; currency:string; securityType:string; participation:string; description:string; triiCompatible?:boolean; quoteVerified?:boolean; verifiedPrice?:number|null}
 export type ImportedIdentity = {broker:string; name:string; symbol:string|null; currency:string}
 function venue(item:Result) {
   if (item.figi === 'BBG000BD8ZK0') return 'NYSE · EE. UU.'
@@ -62,6 +62,12 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     setResults(undefined)
     setBusy('')
   }
+  function clearSelectedIdentity() {
+    reset()
+    setName('')
+    setSymbol('')
+    setCode('')
+  }
   async function search() {
     reset()
     if (!query.trim()) return
@@ -69,7 +75,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     setBusy('search')
     try {
       const items = await searchInstruments(query,market)
-      if (generation.current === id) setResults(items)
+      if (generation.current === id) setResults(items as Result[]|null)
     } catch { if (generation.current === id) setResults(null) }
     finally { if (generation.current === id) setBusy('') }
   }
@@ -95,10 +101,10 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     <section className="min-w-0 rounded-xl border border-ledger-line bg-ledger-canvas/70 p-4 sm:col-span-2">
       <label className="block font-semibold">Buscar por nombre o símbolo
         <input className="input mt-2 w-full" maxLength={80} placeholder="Ej. Nubank, TSM o Acciones y Valores" value={query}
-          onChange={e=>{reset();setQuery(e.target.value)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void search()}}} />
+          onChange={e=>{clearSelectedIdentity();setQuery(e.target.value)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void search()}}} />
       </label>
       <div className="my-2 flex flex-wrap gap-2">
-        <select className="input min-w-0 flex-1" aria-label="Mercado de búsqueda" value={market} onChange={e=>{reset();setMarket(e.target.value)}}>
+        <select className="input min-w-0 flex-1" aria-label="Mercado de búsqueda" value={market} onChange={e=>{clearSelectedIdentity();setMarket(e.target.value)}}>
           <option value="auto">Automático</option><option value="US">EE. UU.</option><option value="CB">Colombia</option><option value="world">Global</option>
         </select>
         <button type="button" className="btn btn-primary" disabled={!query.trim() || busy==='search'} onClick={search}>{busy==='search'?'Buscando…':'Buscar'}</button>
@@ -110,6 +116,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
           <strong className="block">{item.name}</strong>
           {item.description!==item.name && <span className="block">{item.description}</span>}
           {item.ticker || 'Sin símbolo'} · {venue(item)} · {item.currency || 'Moneda por confirmar'} · {assetOptions.find(a=>a[0]===item.type)?.[1]} {item.securityType==='ADR'?'· ADR':''}
+          <span className="mt-1 block text-xs">{item.triiCompatible?'Compatible con Trii':'Compatibilidad con Trii sin confirmar'} · {item.quoteVerified?'Precio verificado'+(item.verifiedPrice?' · '+Number(item.verifiedPrice).toLocaleString('es-CO')+' '+item.currency:''):'Sin precio confirmado'}</span>
           <span className="block text-xs">{item.participation?'Código '+item.figi+' · Clase '+item.participation:item.figi}</span>
         </button>
       </li>)}</ul>
