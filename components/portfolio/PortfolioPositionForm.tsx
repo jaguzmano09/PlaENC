@@ -55,7 +55,7 @@ export function PortfolioPositionForm({ position, currency = 'USD', compact = fa
           name.focus()
         }}>Usar este instrumento</button>
       </li>)}</ul>
-      <p>Al elegir una opción se copia el nombre y el identificador FIGI. La valoración sigue siendo manual.</p>
+      <p>Al elegir una opción se copia el nombre y el identificador FIGI. Después de guardar, abre Posiciones para vincular una fuente de precio compatible.</p>
     </details>}
     <label className="text-sm">{isFund ? 'Nombre del fondo' : 'Activo'}<input className="input mt-1 w-full" name="asset_name" required maxLength={120} defaultValue={position?.asset_name} placeholder={isFund ? 'Nombre y clase del fondo' : 'Ej. Acción o ETF'} /></label>
     <label className="text-sm">Tipo<select className="input mt-1 w-full" name="asset_type" value={assetType} onChange={(event) => { generation.current++; setResults(undefined); setAssetType(event.target.value) }}>{assetOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

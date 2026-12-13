@@ -1,3 +1,5 @@
+import { linkPrice } from '@/lib/actions/portfolio'
+import { FundUnitCalculator } from '@/components/portfolio/FundUnitCalculator'
 import { PortfolioPanels } from '@/components/portfolio/PortfolioPanels'
 import { OperationFields } from '@/components/portfolio/OperationFields'
 import { PortfolioPriceChangeNotice, type PortfolioPriceChange } from '@/components/portfolio/PortfolioPriceChangeNotice'
@@ -14,7 +16,7 @@ import { PortfolioPositionForm } from '@/components/portfolio/PortfolioPositionF
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', fund: 'Fondo de inversión', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
-type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; change_pct: number | null; change_compared_at: string | null; contribution_date: string | null; notes: string | null }
+type Position = { pricing_key:string|null; fund_units:number|null; updated_at:string; id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; change_pct: number | null; change_compared_at: string | null; contribution_date: string | null; notes: string | null }
 type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string; unit_price: number | null; price_source: string | null; quote_delayed: boolean | null; market_open: boolean | null; quoted_at: string | null; change_pct: number | null; change_compared_at: string | null }
 
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
@@ -70,7 +72,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       }),
     ...positions
       .filter((position) => (position.asset_type === 'stock' || position.asset_type === 'etf') && position.change_pct !== null)
-      .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: 'Valoración manual' })),
+      .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: position.pricing_key ? 'Cotización de Trii' : 'Valoración manual' })),
   ] : []
   const today = todayInBogota()
   const page = Number(filters.journal)
@@ -178,7 +180,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
   return <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
     <WorkspacePageHeader
-      guide={["Revisa primero la distribución y el valor de tus posiciones.","Cada cifra conserva su moneda; el equivalente en COP es una referencia estimada.","Para indicar lo que tienes, elige Agregar inversión. Para anotar una compra o venta, usa Registrar operación. Consulta el historial en Mis operaciones."]}
+      guide={["Revisa primero la distribución y el valor de tus posiciones.","Cada cifra conserva su moneda; el equivalente en COP es una referencia estimada.","Para indicar lo que tienes, elige Agregar inversión. Para anotar una compra o venta, usa Registrar operación. En Posiciones puedes vincular precios de Trii o de la SFC para inversiones manuales compatibles."]}
       title="Portafolio de inversiones"
       description="Una vista para entender cómo se reparte tu inversión y revisar cada posición."
       context="Valores informativos · separados de tus cuentas y presupuestos"
@@ -203,8 +205,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         </form>
         </> },
       ]} />
-    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
-    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'activity' ? 'Operaciones actualizadas.' : filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
+    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'pricing' ? 'No pudimos vincular la fuente. Revisa el activo y vuelve a consultar el precio.' : filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
+    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'pricing' ? 'Fuente de valoración actualizada.' : filters.saved === 'activity' ? 'Operaciones actualizadas.' : filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
     {filters.trii && <p role={['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
 
@@ -267,7 +269,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </li>)}</ul>
       </div>}
       {importedPositions.some(p => p.asset_type !== 'stock' && p.asset_type !== 'etf') && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Fondos y otros activos</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type !== 'stock' && p.asset_type !== 'etf').map(item => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.asset_name}</h3><span className="text-xs">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.asset_type === 'fund' || item.asset_type === 'cash' ? 'Saldo informado' : item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? 'Broker'}</p><p className="mt-2 text-sm">{item.current_value === null ? 'Sin valoración informada' : formatMoney(item.current_value,item.currency_code)}</p></article>})}</div></div>}
-      {isCurrentSnapshot && positions.length > 0 && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Posiciones manuales</h2>{Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup key={currency} currency={currency} rows={rows} today={today} />)}</div>}
+      {isCurrentSnapshot && positions.length > 0 && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Posiciones manuales</h2>{Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup key={currency} currency={currency} rows={rows} today={today} quotes={importedPositions} />)}</div>}
         </> }] : []),
         ...(movements.length ? [{ id: 'imported', title: 'Movimientos del broker', hint: 'Últimos movimientos importados. No afectan tus presupuestos.', content: <ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul> }] : []),
         { id: 'records', title: 'Mis operaciones', hint: 'Compras, ventas y otros movimientos que anotaste a mano. No modifican tus posiciones.', content: <>
@@ -285,7 +287,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
               </>}
               <p>Dividendos · {formatMoney(row.dividends,row.currency_code)}</p>
               <p>Comisiones · {formatMoney(row.fees,row.currency_code)}</p>
-            </article>)}</div>
+    </article>)}</div>
         </section>}
       {activity.error ? <p role="alert">No se pudo consultar el historial.</p> : <nav aria-label="Operaciones manuales" className="my-3 flex flex-wrap items-center justify-between gap-3 text-sm">
         <span>{activity.data?.length ? (start + 1) + '–' + (start + activity.data.length) + ' de ' + activity.count + ' operaciones' : journalPage > 1 ? 'Esta página ya no tiene operaciones.' : 'Todavía no hay operaciones manuales.'}</span>
@@ -302,7 +304,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   </div>
 }
 
-function ManualCurrencyGroup({ currency, rows, today }: { currency: string; rows: Position[]; today: string }) {
+function ManualCurrencyGroup({ currency, rows, today, quotes }: { quotes: ImportedPosition[]; currency: string; rows: Position[]; today: string }) {
   const invested = rows.reduce((sum, item) => sum + item.quantity * item.cost_basis, 0)
   const valuedRows = rows.filter((item) => item.current_value !== null)
   const current = valuedRows.reduce((sum, item) => sum + Number(item.current_value), 0)
@@ -310,7 +312,29 @@ function ManualCurrencyGroup({ currency, rows, today }: { currency: string; rows
   return <div className="space-y-3 rounded-2xl border border-ledger-line bg-ledger-canvas/50 p-4 sm:p-5">
     <header className="flex flex-wrap justify-between gap-3"><div><h3 className="text-lg font-semibold text-ledger-text">{currency} · Manual</h3><p className="text-sm text-ledger-muted">{rows.length} {rows.length === 1 ? 'posición' : 'posiciones'}</p></div><div className="text-right text-sm"><p>Invertido: <strong>{formatMoney(invested, currency)}</strong></p><p>Valor conocido: <strong>{valuedRows.length ? formatMoney(current, currency) : 'Sin valoración'}</strong></p>{valuedRows.length > 0 && <p className={current - comparableCost < 0 ? 'text-red-800' : 'text-ledger-green'}>Variación conocida: <strong>{formatMoney(current - comparableCost, currency)}</strong></p>}</div></header>
     <div className="grid gap-3">{rows.map((item) => <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type}{item.asset_type === 'fund' ? '' : ` · ${item.quantity.toLocaleString('es-CO')} unidades`}</p><p className="mt-1 text-xs text-ledger-muted">{item.asset_type === 'fund' ? <>Aporte registrado {formatMoney(item.cost_basis, currency)}{item.contribution_date && ` · ${item.contribution_date}`}</> : <>Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</>}</p>{item.current_value !== null && <p className="mt-1 text-sm">Valor actual manual: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {formatDate(item.valued_at)}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}{item.change_pct !== null && <p className={`mt-1 text-sm font-semibold ${item.change_pct < 0 ? 'text-red-800' : 'text-ledger-green'}`}>{item.change_pct > 0 ? '+' : ''}{item.change_pct.toLocaleString('es-CO', { maximumFractionDigits: 2 })}% desde la valoración manual anterior</p>}<Performance cost={item.quantity * item.cost_basis} value={item.current_value} code={currency} />{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><PortfolioPositionForm position={item} currency={currency} compact /></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type}{item.asset_type === 'fund' ? '' : ` · ${item.quantity.toLocaleString('es-CO')} unidades`}</p><p className="mt-1 text-xs text-ledger-muted">{item.asset_type === 'fund' ? <>Aporte registrado {formatMoney(item.cost_basis, currency)}{item.contribution_date && ` · ${item.contribution_date}`}</> : <>Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</>}</p>{item.current_value !== null && <p className="mt-1 text-sm">{item.pricing_key ? 'Última valoración vinculada' : 'Valor manual'}: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {formatDate(item.valued_at)}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}{item.change_pct !== null && <p className={`mt-1 text-sm font-semibold ${item.change_pct < 0 ? 'text-red-800' : 'text-ledger-green'}`}>{item.change_pct > 0 ? '+' : ''}{item.change_pct.toLocaleString('es-CO', { maximumFractionDigits: 2 })}% desde la valoración anterior</p>}<Performance cost={item.quantity * item.cost_basis} value={item.current_value} code={currency} />{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><PortfolioPositionForm position={item} currency={currency} compact /></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
+              {['fund','stock','etf'].includes(item.asset_type) && <div className="mt-3 border-t border-ledger-line pt-3 text-sm">
+        {item.pricing_key && <form action={linkPrice}>
+          <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
+          <p>Fuente vinculada · {item.fund_units ? 'SFC · ' + item.fund_units.toLocaleString('es-CO',{maximumFractionDigits:10}) + ' participaciones' : 'Trii · ' + item.pricing_key.split(':').at(-1)}</p>
+          <p>Si falta el precio, se conserva el último valor. Editar esta posición vuelve al modo manual.</p>
+          <button className="underline" name="mode" value="manual">Desactivar actualización</button>
+        </form>}
+        {item.asset_type === 'fund' ? <form action={linkPrice}>
+          <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
+          <input type="hidden" name="mode" value="fund" /><FundUnitCalculator linkCurrency={currency} />
+        </form> : !quotes.some(q => q.asset_type === item.asset_type && q.currency_code === currency && q.price_source === 'quote' && q.provider_asset_id.startsWith('trii:')) ? <p>Sin cotizaciones compatibles en el último corte de Trii para este tipo de activo en {currency}.</p> : <details><summary className="cursor-pointer text-ledger-green">Actualizar precio con Trii</summary>
+          <p>Elige exactamente el mismo activo y mercado de tu otra cuenta. Solo se actualiza el precio al sincronizar Trii. Las unidades se mantienen.</p>
+          <form action={linkPrice} className="grid min-w-0 gap-2">
+            <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
+            <select className="input min-w-0 w-full" aria-label="Cotización de Trii" required name="quote" defaultValue="">
+              <option value="">Selecciona una cotización en {currency}</option>
+              {quotes.filter(q => q.asset_type === item.asset_type && q.currency_code === currency && q.price_source === 'quote' && q.provider_asset_id.startsWith('trii:')).map(q => <option key={q.id} value={q.id}>{q.asset_name} · {q.ticker} · {q.provider_asset_id.startsWith('trii:us:') ? 'EE. UU.' : 'Local'}</option>)}
+            </select>
+            <button className="btn btn-secondary" name="mode" value="share">Confirmar y vincular precio</button>
+          </form>
+        </details>}
+      </div>}
     </article>)}</div>
   </div>
 }

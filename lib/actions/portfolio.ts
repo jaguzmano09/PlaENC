@@ -1,5 +1,6 @@
 'use server'
 
+import { readFundUnit } from '@/lib/portfolio/linked-prices'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -143,6 +144,7 @@ export async function savePortfolioPosition(formData: FormData) {
     current_value: currentValue,
     currency_code: currencyCode,
     valued_at: valuedAt,
+    pricing_key: null, fund_units: null, price_checked_at: null,
     change_pct: priceChange.change_pct,
     change_compared_at: priceChange.change_compared_at,
     notes: notes || null,
@@ -172,26 +174,38 @@ export async function lookupFundUnit(code: string, participation: string) {
   if (![code, participation].every(value => typeof value === 'string' && /^\d{1,12}$/.test(value))) return null
   const db = await createClient()
   if (!(await db.auth.getUser()).data.user) return null
-  const url = new URL('https://www.datos.gov.co/resource/qhpu-8ixx.json')
-  url.search = new URLSearchParams({
-    codigo_negocio: code, tipo_participacion: participation,
-    '$select': 'nombre_patrimonio,nombre_entidad,fecha_corte,valor_unidad_operaciones,principal_compartimento',
-    '$order': 'fecha_corte DESC', '$limit': '2',
-  }).toString()
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(6000), next: { revalidate: 3600 } })
-    if (!response.ok) return null
-    const rows = await response.json()
-    if (!Array.isArray(rows) || !rows.length) return null
-    const [row, previous] = rows
-    const day = row.fecha_corte?.slice(0, 10)
-    const price = Number(row.valor_unidad_operaciones)
-    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > todayInBogota()
-      || previous?.fecha_corte === row.fecha_corte || !Number.isFinite(price) || price <= 0
-      || typeof row.nombre_patrimonio !== 'string' || typeof row.nombre_entidad !== 'string') return null
-    return { day, price, name: row.nombre_patrimonio as string, manager: row.nombre_entidad as string,
-      compartment: String(row.principal_compartimento ?? 'Sin dato') }
-  } catch {
-    return null
-  }
+  return readFundUnit(code,participation)
+}
+
+export async function linkPrice(form: FormData) {
+  const db = await createClient()
+  const {data:{user}} = await db.auth.getUser()
+  if (!user) redirect('/login')
+  const get = (key:string) => String(form.get(key) ?? '').trim()
+  const fail = '/inversiones?error=pricing'
+  const {data:row} = await db.from('portfolio_positions').select('*').eq('user_id',user.id).eq('id',get('id')).maybeSingle()
+  if (!row || row.updated_at !== get('version')) redirect(fail)
+  let price: { pricing_key:string; fund_units:number|null; current_value:number; valued_at:string } | null = null
+  if (get('mode') === 'fund' && row.asset_type === 'fund') {
+    const [,code,kind] = get('key').split(':')
+    const unit = await readFundUnit(code,kind)
+    const units = Number(get('units'))
+    if (!unit || unit.key !== get('key') || !(units > 0 && units < 1e14) || !/^\d+(?:\.\d{1,10})?$/.test(get('units'))) redirect(fail)
+    price = {pricing_key:unit.key,fund_units:units,current_value:units * unit.price,valued_at:unit.day+'T12:00:00-05:00'}
+  } else if (get('mode') === 'share' && ['stock','etf'].includes(row.asset_type)) {
+    const {data:q} = await db.from('portfolio_snapshot_positions').select('*')
+      .eq('id',get('quote')).eq('user_id',user.id).eq('currency_code',row.currency_code)
+      .eq('asset_type',row.asset_type).eq('price_source','quote').maybeSingle()
+    if (!q?.provider_asset_id.startsWith('trii:') || !q.unit_price || !q.quoted_at || q.unit_price <= 0) redirect(fail)
+    price = {pricing_key:q.provider_asset_id,fund_units:null,current_value:row.quantity*q.unit_price,valued_at:q.quoted_at}
+  } else if (get('mode') !== 'manual') redirect(fail)
+  if (price && !(price.current_value > 0 && price.current_value < 1e14)) redirect(fail)
+  const now = new Date().toISOString()
+  const result = await db.from('portfolio_positions').update({
+    ...(price ?? {pricing_key:null,fund_units:null}), change_pct:null, change_compared_at:null,
+    price_checked_at:price ? now : null, updated_at:now,
+  }).eq('user_id',user.id).eq('id',row.id).eq('updated_at',row.updated_at).select('id').single()
+  if (result.error) redirect(fail)
+  revalidatePath('/inversiones')
+  redirect('/inversiones?saved=pricing#manual-activity')
 }

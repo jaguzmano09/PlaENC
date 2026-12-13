@@ -1,3 +1,4 @@
+import { refreshFunds, refreshShares } from '@/lib/portfolio/linked-prices'
 import { randomUUID } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
@@ -46,6 +47,7 @@ export async function GET(request: NextRequest) {
     .order('connected_at', { ascending: true })
   if (error) return NextResponse.json({ error: 'Portfolio sync unavailable' }, { status: 500 })
 
+  const funds = refreshFunds(service).catch(() => false)
   let succeeded = 0
   let failed = 0
   let skipped = 0
@@ -62,7 +64,7 @@ export async function GET(request: NextRequest) {
     }
     processed += batch.length
   }
-  return NextResponse.json({ ok: failed === 0, processed, succeeded, failed, skipped, deferred: connections.length - processed })
+  return NextResponse.json({ funds: await funds, ok: failed === 0, processed, succeeded, failed, skipped, deferred: connections.length - processed })
 }
 
 function verifyPortfolioCronRequest(request: NextRequest) {
@@ -150,6 +152,9 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
       }
     }
 
+    if (connection.provider === 'trii' && !await refreshShares(service, connection.user_id, positions).catch(() => false)) {
+      console.warn('Manual share refresh incomplete')
+    }
     succeeded = true
     return { ok: true }
   } catch (error) {

@@ -86,7 +86,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
-Manual funds can use statement units and a unit price in any supported currency. The optional [SFC lookup](https://www.datos.gov.co/d/qhpu-8ixx) sends only public business and participation codes. Members confirm the share class, date and currency because the source omits currency. Only the confirmed total is saved as a manual valuation. No background refresh is implied.
+Manual funds can use statement units and a unit price in any supported currency. The optional [SFC lookup](https://www.datos.gov.co/d/qhpu-8ixx) sends only public business and participation codes. Members confirm the share class, date and currency because the source omits currency. The calculator copies a manual total. After saving, members can separately opt into scheduled SFC pricing with confirmed units, business code, participation type and a fingerprint of the fund, manager and compartment. The signed portfolio job checks up to ten least recently checked funds per invocation. Stocks and ETFs can follow an explicitly selected same-owner Trii quote of matching type and currency during sync. Missing prices preserve the stored value. Editing a position disables the link. Migration `20261213220518_portfolio_linked_prices` is applied. Live scheduled refresh still needs observation.
 
 Manual sales accept an optional total acquisition cost for the units sold. Gross realized results exclude sales without cost. Dividends and fees are separate entries. Currency summaries cover all manual entries regardless of the selected broker date. The journal lists 50 entries per page. Broker holdings, budgets and trades are independent.
 
