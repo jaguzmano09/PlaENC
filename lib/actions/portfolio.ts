@@ -4,9 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isSupportedCurrency } from '@/lib/finance/currency'
+import { todayInBogota } from '@/lib/date-utils'
 
 const PORTFOLIO_PATH = '/inversiones'
-const ASSET_TYPES = ['stock', 'etf', 'crypto', 'fixed_income', 'real_estate', 'cash', 'other'] as const
+const ASSET_TYPES = ['stock', 'etf', 'fund', 'crypto', 'fixed_income', 'real_estate', 'cash', 'other'] as const
 
 export async function savePortfolioPosition(formData: FormData) {
   const supabase = await createClient()
@@ -18,8 +19,15 @@ export async function savePortfolioPosition(formData: FormData) {
   const assetType = String(formData.get('asset_type') ?? '') as typeof ASSET_TYPES[number]
   const brokerName = String(formData.get('broker_name') ?? '').trim()
   const ticker = String(formData.get('ticker') ?? '').trim().toUpperCase()
-  const quantity = Number(formData.get('quantity'))
-  const costBasis = Number(formData.get('cost_basis'))
+  const isFund = assetType === 'fund'
+  const quantity = isFund ? 1 : Number(formData.get('quantity'))
+  const costBasis = isFund ? Number(formData.get('contribution_amount')) : Number(formData.get('cost_basis'))
+  const contributionDate = isFund ? String(formData.get('contribution_date') ?? '') : null
+  const validContributionDate = contributionDate !== null
+    && /^\d{4}-\d{2}-\d{2}$/.test(contributionDate)
+    && Number.isFinite(Date.parse(`${contributionDate}T12:00:00Z`))
+    && new Date(`${contributionDate}T12:00:00Z`).toISOString().slice(0, 10) === contributionDate
+    && contributionDate <= todayInBogota()
   const valueRaw = String(formData.get('current_value') ?? '').trim()
   const currentValue = valueRaw ? Number(valueRaw) : null
   const currencyCode = String(formData.get('currency_code') ?? '').trim().toUpperCase()
@@ -30,7 +38,8 @@ export async function savePortfolioPosition(formData: FormData) {
     || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(costBasis) || costBasis < 0
     || quantity > 1e12 || costBasis > 1e12 || quantity * costBasis > 1e14
     || (currentValue !== null && (!Number.isFinite(currentValue) || currentValue < 0 || currentValue > 1e14))
-    || !isSupportedCurrency(currencyCode) || notes.length > 500) redirect(`${PORTFOLIO_PATH}?error=invalid`)
+    || !isSupportedCurrency(currencyCode) || notes.length > 500
+    || (isFund && (costBasis <= 0 || !validContributionDate))) redirect(`${PORTFOLIO_PATH}?error=invalid`)
 
   const values = {
     asset_name: assetName,
@@ -39,6 +48,7 @@ export async function savePortfolioPosition(formData: FormData) {
     ticker: ticker || null,
     quantity,
     cost_basis: costBasis,
+    contribution_date: contributionDate,
     current_value: currentValue,
     currency_code: currencyCode,
     valued_at: currentValue === null ? null : new Date().toISOString(),

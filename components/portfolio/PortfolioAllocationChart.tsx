@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/finance/currency'
 export type AllocationPosition = { id: string; assetType: string; broker: string; currency: string; value: number | null }
 
 const colors = ['#315440', '#b96a4c', '#c69b45', '#718b68', '#8d694b', '#a7a779', '#647b77']
-const labels: Record<string, string> = { stock: 'Acciones', etf: 'ETF', crypto: 'Criptoactivos', fixed_income: 'Renta fija', real_estate: 'Inmuebles', cash: 'Efectivo', other: 'Otros activos' }
+const labels: Record<string, string> = { stock: 'Acciones', etf: 'ETF', fund: 'Fondos de inversión', crypto: 'Criptoactivos', fixed_income: 'Renta fija', real_estate: 'Inmuebles', cash: 'Efectivo', other: 'Otros activos' }
 
 export function PortfolioAllocationChart({ positions }: { positions: AllocationPosition[] }) {
   const currencies = useMemo(() => Array.from(new Set(positions.map(item => item.currency))), [positions])
