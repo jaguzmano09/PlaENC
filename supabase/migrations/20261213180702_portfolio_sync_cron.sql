@@ -25,7 +25,8 @@ begin
     headers := pg_catalog.jsonb_build_object(
       'x-portfolio-cron-timestamp', v_timestamp,
       'x-portfolio-cron-signature', pg_catalog.encode(extensions.hmac(v_timestamp, v_secret, 'sha256'), 'hex')
-    )
+    ),
+    timeout_milliseconds := 50000
   ) into v_request_id;
 
   return v_request_id;
