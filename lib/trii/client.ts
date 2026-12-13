@@ -55,13 +55,12 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   let portfolioRead = false
   let callId = 10
   for (const tool of readable) {
-    if (tool.name.match(/portfolio|holding|position|balance/i)) {
-      if (/balance/i.test(tool.name) && !granted.has('balance:read')) continue
-      if (!/balance/i.test(tool.name) && !granted.has('portfolio:read')) continue
+    if (tool.name.match(/portfolio|holding|position/i)) {
+      if (!granted.has('portfolio:read')) continue
       try {
         const result = await mcpRequest('tools/call', { name: tool.name, arguments: {} }, sessionHeaders, callId++)
         const recognized = collectRows(result.result, positions, movements)
-        if (granted.has('portfolio:read') && /portfolio|holding|position/i.test(tool.name)) portfolioRead = portfolioRead || recognized
+        portfolioRead = portfolioRead || recognized
       } catch {
         if (/portfolio|holding|position/i.test(tool.name)) throw new Error('trii_portfolio_format_unavailable')
       }
@@ -110,6 +109,7 @@ function parseMcpBody(body: string): Record<string, unknown> {
 function collectRows(payload: unknown, positions: NormalizedPosition[], movements: NormalizedMovement[]) {
   const parsed = parseStructuredPayload(payload)
   if (parsed === null || parsed === undefined) return false
+  const positionCountBefore = positions.length
   for (const row of findRows(parsed)) {
     const movement = normalizeMovement(row)
     if (movement) { movements.push(movement); continue }
@@ -117,7 +117,7 @@ function collectRows(payload: unknown, positions: NormalizedPosition[], movement
     if (position) positions.push(position)
   }
   // An arbitrary response object is not evidence of a successfully decoded portfolio.
-  return positions.length > 0 || (Array.isArray(parsed) && parsed.length === 0)
+  return positions.length > positionCountBefore || (Array.isArray(parsed) && parsed.length === 0)
 }
 
 function parseStructuredPayload(payload: unknown): unknown {

@@ -3,6 +3,7 @@ import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { formatMoney } from '@/lib/finance/currency'
 import { deletePortfolioPosition, savePortfolioPosition } from '@/lib/actions/portfolio'
 import { todayInBogota } from '@/lib/date-utils'
+import { PortfolioAllocationChart, type AllocationPosition } from '@/components/portfolio/PortfolioAllocationChart'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
 const assetOptions = [['stock', 'Acción'], ['etf', 'ETF'], ['crypto', 'Criptoactivo'], ['fixed_income', 'Renta fija'], ['real_estate', 'Inmueble'], ['cash', 'Efectivo'], ['other', 'Otro']] as const
@@ -59,6 +60,10 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     positions.forEach((item) => addTotal(item.currency_code, item.quantity * item.cost_basis, item.current_value))
     importedPositions.forEach((item) => addTotal(item.currency_code, item.cost_basis === null ? null : item.quantity * item.cost_basis, item.current_value))
   } else importedPositions.forEach((item) => addTotal(item.currency_code, item.cost_basis === null ? null : item.quantity * item.cost_basis, item.current_value))
+  const allocationPositions: AllocationPosition[] = [
+    ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value })) : []),
+    ...importedPositions.map(item => ({ id: item.id, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
+  ]
 
   return <div className="mx-auto max-w-5xl space-y-6">
     <WorkspacePageHeader guide={["Importa tus posiciones o agrégalas manualmente. Evita incluir el mismo activo dos veces para el mismo broker.","Revisa la fecha del corte y compara por moneda. Las posiciones manuales conservan su valor actual incluso al consultar cortes anteriores."]} title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
@@ -94,6 +99,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{Array.from(totals.entries()).map(([currency, total]) => <article key={currency} className="rounded-2xl border border-ledger-line bg-ledger-canvas/60 p-4"><div className="flex items-center justify-between"><h3 className="font-semibold text-ledger-text">{currency}</h3><span className="text-xs text-ledger-muted">{total.count} {total.count === 1 ? 'posición' : 'posiciones'}</span></div><p className="mt-3 text-xs text-ledger-muted">Valor actual conocido</p><p className="text-xl font-semibold text-ledger-green">{formatMoney(total.current, currency)}</p>{total.unvaluedCount > 0 && <p className="text-xs text-ledger-muted">{total.unvaluedCount} posición(es) sin valoración actual; no se incluyen en el subtotal.</p>}<p className="mt-2 text-xs text-ledger-muted">Capital invertido conocido: {total.investedKnown ? formatMoney(total.invested, currency) : `Parcial · ${formatMoney(total.invested, currency)}`}</p></article>)}</div>
       {isCurrentSnapshot && <p className="mt-3 text-xs leading-5 text-ledger-muted">Para evitar duplicar una posición, no la ingreses manualmente si ya aparece importada desde un broker conectado. Los valores de distintos brokers se agrupan solo cuando usan la misma moneda.</p>}
     </section>}
+
+    {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} />}
 
     {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="history-heading" className="font-serif text-xl text-ledger-text">Historial de portafolio</h2><p className="mt-1 text-sm text-ledger-muted">Cada fecha muestra los cortes guardados de los brokers disponibles ese día. No se reconstruyen fechas sin captura.</p></div><div className="flex flex-wrap items-end gap-2"><form action="/inversiones" method="get" className="flex items-end gap-2"><label className="text-xs text-ledger-muted">Consultar un corte guardado<select name="day" defaultValue={selectedDay ?? ''} className="input mt-1 block min-w-48"><option value="">Actual</option>{availableDays.map((day) => <option key={day} value={day}>{formatDate(`${day}T12:00:00-05:00`)}</option>)}</select></label><button className="btn btn-secondary">Ver</button></form></div></div>

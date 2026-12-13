@@ -2,6 +2,8 @@
 
 Status: Proposed product and technical structure, based on owner feedback through 2026-12-12 and current repository/provider evidence. This is not authorization to make new provider, billing, or data-redistribution commitments. Existing manual positions and Trii connector code remain in place; the connector is not accepted as verified until the end-to-end gates below pass.
 
+Implementation progress (2026-12-12): `/inversiones` now displays a circular allocation of known manual/imported values by asset type or broker, within a selected original currency, plus a text list and a count of unvalued positions. It does not yet provide an estimated consolidated COP view, instrument lookup, or verified quote feed. The Trii parser no longer treats balances as holdings or a previously parsed tool response as proof that a later portfolio response decoded successfully. Its live schema and first successful import remain unverified.
+
 ## Product outcome
 
 Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.
