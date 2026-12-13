@@ -2,12 +2,12 @@ import type { Metadata } from 'next'
 import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 
 export const metadata: Metadata = {
-  title: 'Organiza tu plata en contexto',
-  description: 'Registra tus movimientos y entiende dónde está tu plata y para qué la separaste.',
+  title: 'Organiza tu plata y tu portafolio en contexto',
+  description: 'Registra tus movimientos, organiza tus cuentas y conecta Trii para consultar tus inversiones en un solo portafolio.',
   alternates: { canonical: '/inicio' },
   openGraph: {
-    title: 'Organiza tu plata en contexto | PlaENC',
-    description: 'Registra tus movimientos y entiende dónde está tu plata y para qué la separaste.',
+    title: 'Organiza tu plata y tu portafolio en contexto | PlaENC',
+    description: 'Registra tus movimientos, organiza tus cuentas y conecta Trii para consultar tus inversiones en un solo portafolio.',
     url: '/inicio',
   },
 }
@@ -36,6 +36,7 @@ export default function HomePage() {
               <a href="#como-funciona" className="btn btn-secondary">Ver cómo funciona</a>
             </div>
             <p className="mt-5 text-sm leading-6 text-ledger-muted">Para tus finanzas personales en Colombia. Montos en pesos colombianos.</p>
+            <p className="mt-2 text-sm leading-6 text-ledger-muted">¿Inviertes en Trii? <a href="#portfolio-feature-heading" className="font-medium text-ledger-green underline underline-offset-4">Conoce el portafolio.</a></p>
           </div>
 
           <figure aria-label="Ejemplo ilustrativo de cómo se relacionan una cuenta, un bolsillo y su categoría" className="relative mx-auto w-full max-w-lg">
@@ -70,6 +71,35 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section aria-labelledby="portfolio-feature-heading" className="border-y border-ledger-line bg-white/65">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:px-8">
+          <div>
+            <p className="text-sm font-semibold text-ledger-green">Una vista más amplia de tu plata</p>
+            <h2 id="portfolio-feature-heading" className="mt-3 max-w-xl font-serif text-4xl leading-tight tracking-tight text-ledger-text sm:text-5xl">
+              Tus inversiones también tienen su lugar.
+            </h2>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-ledger-muted">
+              Conecta tu cuenta de Trii con permisos de solo lectura y consulta las posiciones autorizadas junto a otras inversiones que agregues manualmente. Cada persona conecta su propia cuenta y conserva sus datos privados.
+            </p>
+            <ul className="mt-6 grid grid-cols-2 gap-3 text-sm leading-6 text-ledger-text sm:gap-4">
+              <li className="flex gap-3"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ledger-green" />Acciones y fondos en una sola vista</li>
+              <li className="flex gap-3"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ledger-harvest" />Valores en moneda original y estimado COP</li>
+              <li className="flex gap-3"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ledger-roast" />Trii se autoriza directamente; PlaENC no opera por ti</li>
+              <li className="flex gap-3"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ledger-green/50" />Otras posiciones se pueden agregar manualmente</li>
+            </ul>
+            <p className="mt-5 max-w-xl text-xs leading-5 text-ledger-muted">
+              Las cotizaciones pueden llegar diferidas y no son tiempo real. La conversión a COP es una referencia, no un saldo disponible.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <a href="/login" className="btn btn-primary">Explorar mi portafolio</a>
+              <a href="/privacidad" className="text-sm font-medium text-ledger-green underline underline-offset-4">Lee sobre privacidad</a>
+            </div>
+          </div>
+
+          <PortfolioIllustration />
+        </div>
+      </section>
+
       <section className="border-t border-ledger-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-7 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div><h2 className="font-serif text-3xl text-ledger-text">Tus registros merecen cuidado.</h2><p className="mt-3 max-w-2xl leading-7 text-ledger-muted">Los movimientos capturados por correo o foto requieren tu revisión antes de afectar los cálculos. Estas integraciones se habilitan progresivamente.</p></div>
@@ -77,5 +107,40 @@ export default function HomePage() {
         </div>
       </section>
     </>
+  )
+}
+
+function PortfolioIllustration() {
+  return (
+    <figure className="relative mx-auto w-full max-w-xl rounded-[2rem] border border-ledger-line bg-ledger-paper/75 p-5 sm:p-7">
+      <figcaption className="flex flex-wrap items-start justify-between gap-3 border-b border-ledger-line pb-4">
+        <div>
+          <p className="font-serif text-2xl text-ledger-text">Tu portafolio, en contexto</p>
+          <p className="mt-1 text-sm text-ledger-muted">Vista ilustrativa · no representa una cuenta real</p>
+        </div>
+        <span className="rounded-full border border-ledger-green/20 bg-white/75 px-3 py-1 text-xs font-semibold text-ledger-green">Conector disponible: Trii</span>
+      </figcaption>
+      <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-4 py-6 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-7">
+        <svg role="img" aria-labelledby="portfolio-chart-title portfolio-chart-desc" viewBox="0 0 128 128" className="h-28 w-28 sm:h-40 sm:w-40">
+          <title id="portfolio-chart-title">Ejemplo ilustrativo de distribución de inversiones</title>
+          <desc id="portfolio-chart-desc">Acciones 48 por ciento, fondos 32 por ciento y efectivo 20 por ciento. Son valores ficticios para explicar la vista.</desc>
+          <circle cx="64" cy="64" r="43" fill="none" stroke="rgb(var(--line))" strokeWidth="14" />
+          <circle cx="64" cy="64" r="43" fill="none" stroke="rgb(var(--moss))" strokeWidth="14" strokeDasharray="130 270" strokeDashoffset="0" transform="rotate(-90 64 64)" />
+          <circle cx="64" cy="64" r="43" fill="none" stroke="rgb(var(--harvest))" strokeWidth="14" strokeDasharray="86 270" strokeDashoffset="-133" transform="rotate(-90 64 64)" />
+          <circle cx="64" cy="64" r="43" fill="none" stroke="rgb(var(--roast))" strokeWidth="14" strokeDasharray="54 270" strokeDashoffset="-222" transform="rotate(-90 64 64)" />
+          <text x="64" y="61" textAnchor="middle" className="fill-ledger-text" fontSize="10" fontWeight="600">POR TIPO</text>
+          <text x="64" y="76" textAnchor="middle" className="fill-ledger-muted" fontSize="8">de activo</text>
+        </svg>
+        <ul aria-label="Composición ficticia del ejemplo" className="min-w-0 space-y-3 text-sm">
+          <li className="flex items-center justify-between gap-2 border-b border-ledger-line/80 pb-2"><span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-ledger-green" /><span>Acciones</span></span><strong className="tabular-nums">48%</strong></li>
+          <li className="flex items-center justify-between gap-2 border-b border-ledger-line/80 pb-2"><span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-ledger-harvest" /><span>Fondos</span></span><strong className="tabular-nums">32%</strong></li>
+          <li className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-ledger-roast" /><span>Efectivo</span></span><strong className="tabular-nums">20%</strong></li>
+        </ul>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ledger-line pt-4 text-xs text-ledger-muted">
+        <span>Trii · conexión de solo lectura</span>
+        <span>Autorizas desde tu cuenta de Trii</span>
+      </div>
+    </figure>
   )
 }

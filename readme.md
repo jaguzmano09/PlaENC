@@ -64,6 +64,10 @@ The application is designed around a simple principle:
 
 ## ✨ Features
 
+### Public homepage
+
+The public homepage introduces the personal-finance workflow and the member-owned investment portfolio. It explains that any member may connect their own Trii account with read-only authorization, add other positions manually, and view native-currency values alongside an estimated COP reference. The portfolio illustration uses fictional sample percentages and is labeled as illustrative; the page does not claim live quotes or automatic connections to other brokers.
+
 ### Search discovery
 
 The public sitemap lists indexable informational pages; the private support page remains accessible but is marked noindex and excluded from the sitemap. The robots policy permits crawling Next.js static assets needed to render public pages while retaining the existing restrictions on private routes. These settings do not guarantee indexing or replace authentication.
