@@ -414,6 +414,22 @@ test('imports cash balances by currency and aggregates repeated rows without val
   assert.ok(cash.every(position => position.quantity === 1 && position.unit_price === null && position.price_source === 'broker'))
 })
 
+test('keeps the portfolio when Trii returns an unsupported optional cash format', async () => {
+  installMcpMock({
+    extraTools: [{
+      name: 'get_cash_balances', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
+    }],
+    cashBalances: { cash_balances: { unrecognized: true } },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.ok(snapshot.positions.some(position => position.asset_name === 'ECOPETROL'))
+  assert.ok(snapshot.positions.some(position => position.asset_name === 'Fondo Vista'))
+  assert.equal(snapshot.positions.some(position => position.asset_type === 'cash'), false)
+})
+
 test('does not treat analysis tools as quote sources', async () => {
   installMcpMock({
     quoteTool: {

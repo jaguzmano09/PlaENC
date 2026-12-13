@@ -170,7 +170,9 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
         : extractHoldings(payload, tool.kind === 'balance')
       if (!rows) {
         console.warn('Trii holdings format', safeToolName(tool.name))
-        incomplete = true
+        // Cash is supplemental to positions and fund balances. A provider
+        // schema change in this optional feed must not discard valid holdings.
+        if (tool.kind !== 'cash') incomplete = true
         continue
       }
       positions.push(...rows)
