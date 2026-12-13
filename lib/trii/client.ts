@@ -115,11 +115,16 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     const deferred: DeferredArg[] = []
     let supported = true
     for (const key of requiredKeys) {
-      if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) {
+      const movementCursor = kind === 'movements' && isMovementCursorKey(key)
+      if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|account|user/i.test(key) || (/cursor/i.test(key) && !movementCursor)) {
         supported = false
         break
       }
       const field = tool.inputSchema?.properties?.[key]
+      if (movementCursor && field?.type === 'string' && field.default === undefined && field.const === undefined) {
+        args[key] = ''
+        continue
+      }
       if (isTextPromptKey(key) && field && !field.enum && field.const === undefined && field.default === undefined) {
         if (field.type === 'string') {
           args[key] = discoveryContext(kind)
@@ -267,10 +272,8 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   if (granted.has('movements:read')) {
     for (const tool of readable) {
       if (tool.kind !== 'movements') continue
-      try {
-        const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
-        if (!result.result?.isError) collectRows(result.result, [], movements)
-      } catch { /* Activity is supplemental; do not lose a valid holdings snapshot. */ }
+      const imported = await readMovementPages(tool, sessionHeaders, () => callId++)
+      movements.push(...imported)
     }
   }
 
@@ -345,6 +348,71 @@ function marketToolRegion(name: string): 'local' | 'us' | null {
 
 function isTextPromptKey(key: string) {
   return /^(context|query|prompt|question|instruction)$/i.test(key)
+}
+
+function isMovementCursorKey(key: string) {
+  return /^(cursor|page_token|pageToken|continuation_token|continuationToken)$/i.test(key)
+}
+
+async function readMovementPages(tool: ReadableTool, headers: Record<string, string>, nextCallId: () => number) {
+  const movements: NormalizedMovement[] = []
+  const cursorKey = tool.propertyKeys.find(isMovementCursorKey)
+  const args = { ...tool.args }
+  const seenCursors = new Set<string>()
+  const maxPages = 5
+
+  for (let page = 0; page < maxPages; page++) {
+    try {
+      const result = await mcpRequest('tools/call', { name: tool.name, arguments: args }, headers, nextCallId())
+      if (result.result?.isError) return []
+      const raw = parseStructuredPayload(result.result)
+      const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
+      collectRows(payload, [], movements)
+
+      const pagination = movementPageInfo(payload)
+      if (!pagination.hasMore) {
+        const unique = new Map<string, NormalizedMovement>()
+        for (const movement of movements) if (!unique.has(movement.external_movement_id)) unique.set(movement.external_movement_id, movement)
+        return Array.from(unique.values())
+      }
+
+      if (!cursorKey || !pagination.nextCursor || seenCursors.has(pagination.nextCursor)) {
+        console.warn('Trii movements pagination incomplete', { tool: safeToolName(tool.name), page: page + 1 })
+        return []
+      }
+      seenCursors.add(pagination.nextCursor)
+      args[cursorKey] = pagination.nextCursor
+    } catch {
+      // Activity is supplemental; do not lose a valid holdings snapshot.
+      return []
+    }
+  }
+
+  console.warn('Trii movements pagination limit reached', { tool: safeToolName(tool.name), pages: maxPages })
+  return []
+}
+
+function movementPageInfo(value: unknown, depth = 0): { hasMore: boolean; nextCursor: string | null } {
+  if (depth > 5 || !value || typeof value !== 'object') return { hasMore: false, nextCursor: null }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const pagination = movementPageInfo(item, depth + 1)
+      if (pagination.hasMore || pagination.nextCursor) return pagination
+    }
+    return { hasMore: false, nextCursor: null }
+  }
+
+  const row = value as Record<string, unknown>
+  const nextCursor = firstString(row, ['nextCursor', 'next_cursor', 'nextPageToken', 'next_page_token', 'continuationToken', 'continuation_token'])
+  const hasMore = row.hasMore === true || row.has_more === true || row.more === true || nextCursor !== null
+  if (hasMore || nextCursor) return { hasMore, nextCursor }
+
+  for (const key of ['pagination', 'pageInfo', 'page_info', 'meta', 'data', 'result', 'results']) {
+    if (!(key in row)) continue
+    const pagination = movementPageInfo(row[key], depth + 1)
+    if (pagination.hasMore || pagination.nextCursor) return pagination
+  }
+  return { hasMore: false, nextCursor: null }
 }
 
 function isSymbolKey(key: string) {

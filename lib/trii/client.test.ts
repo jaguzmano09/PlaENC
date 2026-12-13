@@ -40,6 +40,8 @@ function installMcpMock(options: {
   quoteResults?: Record<string, unknown | ((args: Record<string, unknown>) => unknown)>
   cashBalances?: unknown
   positions?: unknown
+  movementTool?: Record<string, unknown>
+  movementResult?: unknown | ((args: Record<string, unknown>) => unknown)
   extraTools?: Record<string, unknown>[]
   transientQuoteFailures?: number
 } = {}) {
@@ -64,7 +66,7 @@ function installMcpMock(options: {
       annotations: { readOnlyHint: true },
       inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
     },
-    {
+    options.movementTool ?? {
       name: 'list_movements',
       annotations: { readOnlyHint: true },
       inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
@@ -94,7 +96,7 @@ function installMcpMock(options: {
       content: [{ type: 'text', text: JSON.stringify({ fund_balances: [{ asset_name: 'Fondo Vista', currency: 'COP', current_value: 500000 }] }) }],
     },
     [quoteToolName]: options.quoteResult ?? defaultQuoteResult,
-    list_movements: { content: [{ type: 'text', text: JSON.stringify({ movements: [] }) }] },
+    list_movements: options.movementResult ?? { content: [{ type: 'text', text: JSON.stringify({ movements: [] }) }] },
   }
   Object.assign(toolResults, options.quoteResults ?? {})
   if (options.cashBalances !== undefined) {
@@ -428,6 +430,34 @@ test('keeps the portfolio when Trii returns an unsupported optional cash format'
   assert.ok(snapshot.positions.some(position => position.asset_name === 'ECOPETROL'))
   assert.ok(snapshot.positions.some(position => position.asset_name === 'Fondo Vista'))
   assert.equal(snapshot.positions.some(position => position.asset_type === 'cash'), false)
+})
+
+test('paginates Trii movements with bounded cursors and deduplicates repeated ids', async () => {
+  const calls = installMcpMock({
+    movementTool: {
+      name: 'list_movements', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['context'], properties: { context: { type: 'string' }, cursor: { type: 'string' } } },
+    },
+    movementResult: (args: Record<string, unknown>) => ({
+      content: [{ type: 'text', text: JSON.stringify(args.cursor
+        ? { movements: [
+          { id: 'm2', type: 'buy', ticker: 'NUCO', currency: 'COP', date: '2026-12-12T10:00:00Z', quantity: 2 },
+          { id: 'm3', type: 'sell', ticker: 'ECOPETROL', currency: 'COP', date: '2026-12-12T11:00:00Z', quantity: 1 },
+        ], has_more: false }
+        : { movements: [
+          { id: 'm1', type: 'buy', ticker: 'NUCO', currency: 'COP', date: '2026-12-11T10:00:00Z', quantity: 1 },
+          { id: 'm2', type: 'buy', ticker: 'NUCO', currency: 'COP', date: '2026-12-12T10:00:00Z', quantity: 2 },
+        ], has_more: true, next_cursor: 'opaque-page-token' }) }],
+    }),
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  const callsForMovements = calls.filter(call => call.method === 'tools/call' && call.params?.name === 'list_movements')
+  assert.equal(callsForMovements.length, 2)
+  assert.equal(callsForMovements[0]?.params?.arguments?.cursor, undefined)
+  assert.equal(callsForMovements[1]?.params?.arguments?.cursor, 'opaque-page-token')
+  assert.deepEqual(snapshot.movements.map(movement => movement.external_movement_id), ['m1', 'm2', 'm3'])
 })
 
 test('does not treat analysis tools as quote sources', async () => {
