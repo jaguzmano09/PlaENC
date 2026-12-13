@@ -74,6 +74,23 @@ export async function searchInstruments(query: string, market: string) {
       }))
     }
   } catch { triiCandidates=[] }
+  if(['auto','US','CB','world'].includes(market)) {
+    const {data:snapshot}=await db.from('portfolio_snapshots').select('id,captured_at')
+      .eq('provider','trii').eq('broker_name','Trii').order('captured_at',{ascending:false}).limit(1).maybeSingle()
+    if(snapshot) {
+      const {data:rows}=await db.from('portfolio_snapshot_positions').select('provider_asset_id,asset_name,asset_type,ticker,quantity,current_value,currency_code,unit_price,quoted_at')
+        .eq('snapshot_id',snapshot.id)
+      const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+      const words=normalize(query).split(/\s+/).filter(Boolean)
+      const saved=(rows??[]).filter(row=>['stock','etf'].includes(row.asset_type)
+        && words.every(word=>normalize(`${row.ticker??''} ${row.asset_name}`).includes(word)))
+        .filter(row=>{const isUs=row.provider_asset_id.includes(':us:');return market==='auto'||market==='world'||(market==='US'&&isUs)||(market==='CB'&&!isUs)})
+        .map(row=>({name:row.asset_name,ticker:row.ticker??'',figi:row.provider_asset_id,exchange:row.provider_asset_id.includes(':us:')?'US':'CB',type:row.asset_type,currency:row.currency_code,
+          securityType:row.asset_type==='etf'?'ETF':'Common Stock',participation:'',description:row.asset_name,triiCompatible:true,quoteVerified:false,verifiedPrice:null,
+          lastPrice:row.unit_price??(row.quantity>0&&row.current_value!==null?row.current_value/row.quantity:null),lastPriceDate:row.quoted_at??snapshot.captured_at})) as InstrumentCandidate[]
+      triiCandidates=[...triiCandidates,...saved]
+    }
+  }
   const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
   async function searchManager() {
     const url = new URL('https://www.datos.gov.co/resource/qhpu-8ixx.json')
@@ -125,12 +142,12 @@ export async function searchInstruments(query: string, market: string) {
       const response = await request('mapping', selected.map(m => ({idType:'TICKER',idValue:term,...m})))
       const exact = selected.flatMap((m,i) => parse(response[i]?.data,m.currency)
         .filter(item => item.exchange === m.exchCode && item.ticker.toUpperCase() === term))
-      if (exact.length) return mergeInstrumentCandidates(triiCandidates,exact.slice(0,20) as InstrumentCandidate[],term === 'VOO' && market === 'auto' ? await searchManager() as InstrumentCandidate[] ?? [] : [])
+      if (exact.length) return mergeInstrumentCandidates(triiCandidates,exact.slice(0,20) as InstrumentCandidate[],term === 'VOO' && market === 'auto' ? await searchManager() as InstrumentCandidate[] ?? [] : [],query)
     }
     const scope = selected.length === 1 ? selected[0] : undefined
     const response = await request('search',{query:term === 'NUBANK' ? 'NU HOLDINGS' : term,marketSecDes:'Equity',...scope})
     const candidates = parse(response.data,scope?.currency).filter(item => !fundQuery || item.type === 'fund').sort((a,b) => Number(b.ticker === term) - Number(a.ticker === term)).slice(0,20)
-    if (market !== 'auto') return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[])
+    if (market !== 'auto') return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[],[],query)
     const jobs = candidates.flatMap(item => markets.filter(m=>m.exchCode===item.exchange)
       .map(m=>({idType:'TICKER',idValue:item.ticker,...m}))).slice(0,10)
     if (jobs.length) {
@@ -142,8 +159,8 @@ export async function searchInstruments(query: string, market: string) {
         })
       } catch { /* Keep unconfirmed listings available for manual entry. */ }
     }
-    return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[])
-  } catch { return mergeInstrumentCandidates(triiCandidates,[]) }
+    return mergeInstrumentCandidates(triiCandidates,candidates as InstrumentCandidate[],[],query)
+  } catch { return mergeInstrumentCandidates(triiCandidates,[],[],query) }
 }
 
 export async function importPositions(form: FormData) {

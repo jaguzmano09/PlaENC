@@ -24,7 +24,7 @@ type PositionDraft = {
 }
 
 
-type Result = {name:string; ticker:string; figi:string; exchange:string; type:string; currency:string; securityType:string; participation:string; description:string; triiCompatible?:boolean; quoteVerified?:boolean; verifiedPrice?:number|null}
+type Result = {name:string; ticker:string; figi:string; exchange:string; type:string; currency:string; securityType:string; participation:string; description:string; triiCompatible?:boolean; quoteVerified?:boolean; verifiedPrice?:number|null; lastPrice?:number|null; lastPriceDate?:string|null}
 export type ImportedIdentity = {broker:string; name:string; symbol:string|null; currency:string}
 function venue(item:Result) {
   if (item.figi === 'BBG000BD8ZK0') return 'NYSE · EE. UU.'
@@ -116,7 +116,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
           <strong className="block">{item.name}</strong>
           {item.description!==item.name && <span className="block">{item.description}</span>}
           {item.ticker || 'Sin símbolo'} · {venue(item)} · {item.currency || 'Moneda por confirmar'} · {assetOptions.find(a=>a[0]===item.type)?.[1]} {item.securityType==='ADR'?'· ADR':''}
-          <span className="mt-1 block text-xs">{item.triiCompatible?'Compatible con Trii':'Compatibilidad con Trii sin confirmar'} · {item.quoteVerified?'Precio verificado'+(item.verifiedPrice?' · '+Number(item.verifiedPrice).toLocaleString('es-CO')+' '+item.currency:''):'Sin precio confirmado'}</span>
+          <span className="mt-1 block text-xs">{item.triiCompatible?'Compatible con Trii':'Compatibilidad con Trii sin confirmar'} · {item.quoteVerified?'Precio verificado'+(item.verifiedPrice?' · '+Number(item.verifiedPrice).toLocaleString('es-CO')+' '+item.currency:''):item.lastPrice!==undefined&&item.lastPrice!==null?'Último precio disponible · '+Number(item.lastPrice).toLocaleString('es-CO')+' '+item.currency+(item.lastPriceDate?' · '+new Date(item.lastPriceDate).toLocaleDateString('es-CO'):''):'Sin precio confirmado'}</span>
           <span className="block text-xs">{item.participation?'Código '+item.figi+' · Clase '+item.participation:item.figi}</span>
         </button>
       </li>)}</ul>

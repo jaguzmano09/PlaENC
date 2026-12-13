@@ -29,3 +29,9 @@ test('keeps catalog results when Trii has no candidates',()=>{
  assert.equal(result[0].ticker,catalog[0].ticker)
  assert.equal(result[0].triiCompatible,false)
 })
+
+test('ranks the exact imported local ticker above a misleading search symbol',()=>{
+ const ecop=candidate({triiCompatible:true})
+ const falseMatch=candidate({ticker:'ECOPECOP',figi:'MISLEADING',exchange:'TRII',currency:'',triiCompatible:true})
+ assert.equal(mergeInstrumentCandidates([falseMatch,ecop],[],[],'Ecopetrol')[0].ticker,'ECOPETROL')
+})

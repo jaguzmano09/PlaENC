@@ -153,21 +153,28 @@ async function requestPrice(key:string, marketTools:ReadableTool[], sessionHeade
   const match = /^trii:watch:(us|local):([A-Z][A-Z0-9.-]{0,13})$/.exec(key)
   if (!match) return null
   const [,region,ticker] = match
-  const name = region === 'us' ? 'get_us_stock_quote' : 'get_stock_quote'
-  const tool = marketTools.find(candidate => candidate.name === name)
-  if (!tool?.marketPlans) return null
   const sample: NormalizedPosition = {
     provider_asset_id:key, asset_name:ticker, ticker, asset_type:'stock', quantity:1,
     current_value:null, cost_basis:null, currency_code:region === 'us' ? 'USD' : 'COP',
   }
-  const call = buildMarketCalls(tool, [sample])[0]
-  if (!call || call.args[region === 'us' ? 'symbol' : 'stock'] !== ticker) return null
-  try {
-    const response = await mcpRequest('tools/call', {name, arguments:call.args}, sessionHeaders, callId)
-    if (response.result?.isError) return null
-    const stats = applyTriiQuotes(parseStructuredPayload(response.result), [sample], new Date().toISOString())
-    return stats.applied === 1 ? sample : null
-  } catch { return null }
+  for (const tool of marketTools) {
+    if (!tool.marketPlans || (tool.marketRegion && (tool.marketRegion==='us') !== (region==='us'))) continue
+    const call=buildMarketCalls(tool,[sample])[0]
+    if(!call)continue
+    const symbolPlan=tool.marketPlans.find((plan):plan is Extract<MarketArgPlan,{kind:'symbols'}>=>plan.kind==='symbols')
+    if(symbolPlan) {
+      const supplied=call.args[symbolPlan.key]
+      const values=Array.isArray(supplied)?supplied:[String(supplied??'')]
+      if(!values.some(value=>String(value).trim().toUpperCase()===ticker))continue
+    }
+    try {
+      const response=await mcpRequest('tools/call',{name:tool.name,arguments:call.args},sessionHeaders,callId++)
+      if(response.result?.isError)continue
+      const stats=applyTriiQuotes(parseStructuredPayload(response.result),[sample],new Date().toISOString())
+      if(stats.applied===1)return sample
+    } catch { continue }
+  }
+  return null
 }
 
 export async function previewTriiQuote(tokens:TriiTokens, scopes:string[], key:string) {
@@ -882,8 +889,9 @@ function symbolKeys(value: string) {
 
 function marketMatchesPosition(position: NormalizedPosition, market: string) {
   const isUs = position.provider_asset_id.includes(':us:')
-  if (/(^|[^a-z])(us|usa|eeuu|united states|estados unidos|nyse|nasdaq|amex|arca|otc|bats|xnas|xase|arcx|xnys|otcm)([^a-z]|$)/.test(market)) return isUs
-  if (/(^|[^a-z])(local|colombia|colombian|bvc|bogota|bolsa de valores de colombia|co|xbog)([^a-z]|$)/.test(market)) return !isUs
+  const normalized=market.toLowerCase().replace(/[^a-z0-9]/g,'')
+  if (/(us|usa|unitedstates|nyse|nasdaq|amex|arca|otc|bats|xnas|xase|arcx|xnys|otcm)/.test(normalized)) return isUs
+  if (/(local|colombia|colombian|bvc|bogota|bolsadevaloresdecolombia|xbog|^cb$)/.test(normalized)) return !isUs
   return !position.provider_asset_id.startsWith('trii:watch:')
 }
 

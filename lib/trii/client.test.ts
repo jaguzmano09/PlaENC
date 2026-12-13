@@ -562,3 +562,12 @@ test('searches Trii instruments with the requested market and returns identity f
   assert.equal(call?.params?.arguments?.market,'Colombia')
   assert.equal(calls.some(x=>x.params?.name==='get_stock_positions'),false)
 })
+
+test('previews ANT through the same generic bulk quote tool used by sync',async()=>{
+ const calls=installMcpMock({quoteResult:{content:[{type:'text',text:JSON.stringify({quotes:[{symbol:'ANT',market:'NASDAQ',currency:'USD',last_price:10,as_of:new Date().toISOString()}]})}]}})
+ const {previewTriiQuote}=await clientPromise
+ const quote=await previewTriiQuote(tokens,scopes,'trii:watch:us:ANT')
+ assert.equal(quote?.ticker,'ANT')
+ assert.equal(quote?.unit_price,10)
+ assert.equal(calls.find(c=>c.method==='tools/call')?.params?.name,'get_stock_quotes')
+})
