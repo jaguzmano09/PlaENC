@@ -10,6 +10,8 @@ The working brand draws on Colombian coffee-growing culture, with a focus on cla
 
 [Open PlaENC](https://plaenc.vercel.app/) · [Product direction](PRODUCT.md) · [Brand identity](docs/brand/plaenc/README.md)
 
+**Repository navigation:** Start with [AGENTS.md](AGENTS.md) for contributor and agent invariants, then use the [documentation index](docs/README.md) to find current product decisions, implementation status, and historical evidence.
+
 *Working brand identity; final visual system and name clearance remain under review.*
 
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js\&logoColor=white)](https://nextjs.org/)

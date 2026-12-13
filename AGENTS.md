@@ -1,49 +1,44 @@
-# Working context
+# Agent entry point
 
-This project was explored on 2026-11-11. Before changing it, read:
+Start here, then open only the documents relevant to the task.
 
-1. `docs/PROJECT_CONTEXT.md`: architecture, modules, invariants, and evidence limits.
-2. `Functional_specification.md`: intended business rules; reconcile with implementation and actual schema.
-3. `docs/PLATFORM_REVIEW_2026-11-11.md`: critical assessment and known risks.
-4. `docs/PUBLIC_RELEASE_PLAN.md`: proposed product direction and release gates.
-5. `docs/ROADMAP.md`: phased execution draft, task IDs, dependencies, acceptance criteria, and owner decisions. The owner accepted its overall direction and added requirements; detailed decisions remain open. Listed tasks are not automatically implemented or completed.
-6. `docs/product/PRODUCT_BRIEF.md`, `docs/product/FINANCIAL_MODEL_PROPOSAL.md`, and `docs/product/PRIVACY_DATA_MAP.md`: P0 decisions, proposed financial semantics, and privacy boundaries. Only explicitly confirmed decisions are approved; proposals do not rewrite existing data.
-7. `docs/implementation/FOUNDATION_PROGRESS.md`: first local fixes and reproducible HTTP evidence.
+## Current project map
 
-These files provide durable repository context, not guaranteed automatic memory across sessions. Update them when decisions, flows, or risks change. Distinguish implemented behavior, verified behavior, and proposals. Recommendations are not owner-approved decisions.
+- `docs/README.md`: documentation index and status conventions.
+- `docs/PROJECT_CONTEXT.md`: architecture, owner decisions, invariants, current verified state, and known evidence limits.
+- `Functional_specification.md`: intended financial behavior. Reconcile it with implementation and schema before changing calculations.
+- `docs/ROADMAP.md`: release phases, task dependencies, owner decisions, and remaining gates. A task is not complete merely because it is listed.
+- `docs/product/PRODUCT_BRIEF.md`: confirmed product decisions and proposals.
+- `docs/product/FINANCIAL_MODEL_PROPOSAL.md`: proposed balance and budget semantics.
+- `docs/product/PRIVACY_DATA_MAP.md` and `docs/SECURITY_THREAT_MODEL.md`: privacy boundaries and security risks.
+- `docs/product/PORTFOLIO_IMPLEMENTATION_SPEC.md`: portfolio implementation, evidence, and release limitations.
+- `docs/implementation/`: migration, privacy, and validation records. These are historical evidence, not general setup instructions.
 
-## Owner preferences
+## Working agreements
 
-- Communicate with the owner in Spanglish, as requested on 2026-11-11.
-- Write code comments and all new or updated documentation in English.
-- Create meaningful, scoped Git commits as work progresses and push completed commits when appropriate, as explicitly requested by the owner. Use English Conventional Commit subjects and explanatory bodies with relevant validation/limitations. Inspect the branch, remote, and diff; stage explicit paths, preserve unrelated changes, and never include secrets, generated build output, or real financial data. Do not rewrite shared history or force-push without explicit authorization.
-- Keep product interface messages in Spanish unless the owner requests otherwise.
-- Every new or substantially changed feature must include an accessible, clear user experience for new and existing members. Provide concise contextual guidance where it helps, meaningful empty and error states, and a way to revisit or dismiss guidance. Review desktop and mobile behavior and avoid implying that unverified or unfinished capabilities work. Update the README and existing project documentation when behavior or evidence changes, and remove obsolete documentation rather than duplicating it.
-- The owner wants a critical assessment and coherent identity before public release. Initial audience is confirmed: personal finances in Colombia, COP, America/Bogota. The primary benefit is recording/organizing movements; Gmail/OCR become available progressively after reliability checks. Business model and final brand name remain unconfirmed.
-- The public homepage must attract prospective customers immediately and clearly explain the platform's value. Brand identity must be distinctive and expressed through an effective, enjoyable product experience.
-- The owner's account must retain ordinary personal-account functionality and also provide a protected administrative area for product/operational metrics. This is a planned requirement, not evidence that privileges were changed.
-- Privacy is a cross-phase release requirement. Administrative analytics must preserve personal financial isolation and avoid routine access to other users' transactions, balances, receipts, emails, or credentials; use appropriately aggregated product metrics.
+- Communicate with the owner in Spanglish. Write code comments and repository documentation in English. Keep product UI in Spanish.
+- Make scoped changes, preserve unrelated work, stage explicit paths, and use English Conventional Commit subjects. Push completed commits when appropriate. Never rewrite shared history or expose secrets or personal financial data.
+- Every new or substantially changed feature needs clear, accessible Spanish guidance, empty/error states, and desktop/mobile consideration. Update the README and the existing relevant documentation without creating duplicate status files.
+- Treat privacy and owner isolation as release requirements. RLS is required even where UI filters exist. Administrative analytics must not expose individual financial records.
 
 ## Invariants
 
-- Only `confirmada` transactions affect calculations. OCR/Gmail entries require review; duplicates and discarded entries stay excluded.
-- Preserve user isolation in reads, writes, relationships, and RPCs. UI filtering does not replace RLS.
+- Only confirmed transactions affect financial calculations. OCR and imported entries require review; duplicates and discarded entries stay excluded.
 - Reuse `lib/supabase/client.ts` and `lib/supabase/server.ts`; the latter reexports `src/lib/supabase/server.ts`.
-- Canonical database types: `src/types/database.types.ts`; `lib/types/database.types.ts` is a compatibility reexport.
-- Never publish secrets or copy `.env.local` values into documentation or logs.
-- Do not replay historical migrations wholesale against a fresh or public database: the baseline schema is missing, and personal DALE repairs include deletions. Prepare a safe baseline first.
-- Preserve preexisting user changes. `lib/supabase/middleware.ts` was already modified when this review started.
-- Distinguish financial balances, budget allocations, and estimated yield.
+- Canonical database types are in `src/types/database.types.ts`; the `lib/types` copy is a compatibility reexport.
+- Never copy environment secrets into code, docs, logs, or test output.
+- Do not replay the historical migrations wholesale against a fresh/public database. The baseline is incomplete and some personal repair migrations are destructive. Reconcile schema and prepare a safe baseline first.
+- Keep balances, budget allocations, and estimated yield distinct.
 
 ## Validation
 
-On Windows PowerShell use `npm.cmd` if execution policy blocks `npm.ps1`.
+Use Windows PowerShell `npm.cmd` if script execution blocks `npm`.
 
 ```text
 npm.cmd run typecheck
-node --experimental-strip-types --test lib/yield-calculation.test.ts
 npm.cmd run lint
+npm.cmd run test:unit
 npm.cmd run build
 ```
 
-Lint is now configured and runs noninteractively; it currently reports six warnings. The CI workflow is awaiting its first remote run. Do not run build and dev simultaneously against `.next`. Financial changes need meaningful transfer, rollover, concurrency, and isolation cases in addition to existing yield tests.
+Run only checks relevant to the change, and report what actually ran. Avoid running build and dev simultaneously against the same `.next` directory. Financial changes need meaningful transfer, rollover, concurrency, and owner-isolation coverage. See `docs/README.md` for setup and evidence references.

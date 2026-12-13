@@ -1,6 +1,13 @@
 # Project memory
 
-Exploration date: 2026-11-11. Findings concern local source. No financial records or secret values were inspected. Subsequent authorized remote privacy remediations are recorded in the relevant migration notes and roadmap.
+Last reviewed: 2026-12-13. This file is a navigation aid and durable working memory, not proof of current runtime behavior. Verify the code, database state, and deployment for the task at hand. No financial records or secret values were inspected during repository reviews. For document ownership and status conventions, see [docs/README.md](README.md).
+
+## Current repository state
+
+- Main is the shared delivery branch. The latest portfolio search and quote-preview change is commit `a0ba1fb`; its synthetic browser checks and build are recorded in that commit work, while live account behavior remains unverified.
+- The portfolio manual-entry flow uses explicit catalog selection, then an optional read-only Trii price preview. For SFC fund lookup, verify manager, participation class, fund identity, currency, and user-provided units. Never equate the Colombian FIC Acciones USA VOO with the US ETF VOO. See [portfolio specification](product/PORTFOLIO_IMPLEMENTATION_SPEC.md).
+- The original discovery and validation report below is dated 2026-11-11. Treat it as historical baseline evidence. Newer dated notes in this file and the linked implementation records supersede it where they conflict.
+- Do not run duplicate portfolio research or repeat prior implementation merely from this summary. Inspect current code and the latest roadmap gates first.
 
 ## Product and owner intent
 
