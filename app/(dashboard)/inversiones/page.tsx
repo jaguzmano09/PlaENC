@@ -44,10 +44,6 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     ? await service.from('portfolio_provider_connections').select('id, provider, broker_name, connected_at, granted_scopes, last_sync_at, last_success_at, last_error_code, consecutive_failures').eq('user_id', user.id)
     : { data: [], error: null }
   if (connectionsError) throw new Error('Portfolio connections could not be loaded')
-  const { data: profile } = user
-    ? await service.from('user_profiles').select('role').eq('user_id', user.id).maybeSingle()
-    : { data: null }
-  const canConnectTrii = profile?.role === 'admin'
   const triiConnection = (connections ?? []).find((item) => item.provider === 'trii' && item.broker_name === 'Trii')
   const triiConnected = Boolean(triiConnection)
   const needsTriiReauthorization = filters.trii === 'trii_reconnect_required' || triiConnection?.last_error_code === 'trii_reconnect_required'
@@ -134,10 +130,10 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Primer conector automático · solo lectura</p>
           <h2 id="trii-heading" className="mt-1 font-serif text-2xl text-ledger-text">Trii</h2>
-          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. PlaENC solicita saldos, posiciones, movimientos y cotizaciones de lectura; no puede crear ni cancelar órdenes. Al enlazar, autorizas que esos datos se consulten y guarden en tu portafolio hasta que desconectes Trii o elimines los datos importados. <a href="/privacidad" className="font-medium text-ledger-green underline">Lee cómo se tratan estos datos.</a></p>
+          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. Al enlazar, autorizas a PlaENC a consultar y guardar saldos, posiciones, movimientos y cotizaciones de lectura en tu portafolio. La conexión no permite crear ni cancelar órdenes y no requiere tu contraseña de Trii. PlaENC cifra el token de acceso en el servidor; al desconectar, elimina el token y los datos importados e intenta revocar el permiso en Trii. Las cotizaciones pueden estar diferidas y no son tiempo real. <a href="/privacidad" className="font-medium text-ledger-green underline">Lee cómo se tratan estos datos.</a></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!triiConnected && canConnectTrii ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : !triiConnected ? <p className="max-w-sm text-sm text-ledger-muted">La conexión automática está limitada mientras confirmamos los términos de uso de datos de Trii para productos de terceros. Puedes agregar posiciones manuales o por CSV.</p> : <>
+          {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : <>
             {needsTriiReauthorization && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
             <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
             <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
@@ -347,7 +343,6 @@ function triiMessage(status: string) {
     sync_error: 'No se pudo actualizar el portafolio. Conservamos el último corte disponible.',
     sync_in_progress: 'La actualización ya está en curso. Conservamos el último corte disponible; vuelve a intentarlo en un momento.',
     sync_throttled: 'El portafolio se actualizó hace poco. Espera un minuto antes de solicitar otra lectura.',
-    provider_review: 'La conexión automática con Trii está en revisión para confirmar los términos de uso de sus datos en productos de terceros. El registro manual sigue disponible.',
     trii_reconnect_required: 'Trii requiere que vuelvas a autorizar el acceso de lectura.',
     trii_read_tools_unavailable: 'PlaENC inició la conexión con Trii, pero aún no pudo consultar tus inversiones. Conservamos el último corte si existe. No necesitas volver a enlazar la cuenta.',
     trii_initialize_failed: 'No se pudo iniciar la sesión de consulta con Trii. Tus posiciones guardadas se conservan. Puedes seguir usando el registro manual.',
