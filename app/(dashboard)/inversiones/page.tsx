@@ -91,7 +91,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     }
     if (days.size < 2) return null
     const { data: rows, error: historyError, count } = await supabase.from('portfolio_snapshot_positions')
-      .select('snapshot_id,currency_code,current_value',{count:'exact'}).in('snapshot_id',Array.from(days.values()))
+      .select('snapshot_id,currency_code,current_value,provider_asset_id,asset_name,asset_type,unit_price,price_source,quoted_at',{count:'exact'}).in('snapshot_id',Array.from(days.values()))
     if (historyError || count !== rows.length) return <p key={broker.id}>Historial incompleto para {broker.broker_name}.</p>
     return Array.from(new Set(rows.map(row => row.currency_code)), currency => {
       const points = Array.from(days, ([day,id]) => {
@@ -99,7 +99,18 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         const value = !items.length || items.some(row => row.current_value === null) ? null : items.reduce((sum,row) => sum + Number(row.current_value),0)
         return { day, value }
       }).reverse()
-      return <PortfolioHistory key={broker.id + currency} broker={broker.broker_name} currency={currency} points={points} />
+      const quotes = rows.filter(row => row.currency_code === currency && row.price_source === 'quote'
+        && (row.asset_type === 'stock' || row.asset_type === 'etf') && row.quoted_at && Number(row.unit_price) > 0)
+      const instruments = Array.from(new Set(quotes.map(row => row.provider_asset_id)), id => {
+        const observations = quotes.filter(row => row.provider_asset_id === id)
+        const prices = new Map(observations.map(row => [row.snapshot_id, row.unit_price]))
+        return {
+          id,
+          name: observations[0].asset_name + (id.startsWith('trii:us:') ? ' · EE. UU.' : id.startsWith('trii:local:') ? ' · Local' : ''),
+          points: points.map(({day}) => ({day, value: prices.get(days.get(day)!) ?? null})),
+        }
+      }).sort((a,b) => a.name.localeCompare(b.name, 'es'))
+      return <PortfolioHistory instruments={instruments} key={broker.id + currency} broker={broker.broker_name} currency={currency} points={points} />
     })
   }))
 
