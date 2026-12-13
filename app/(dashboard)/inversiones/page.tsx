@@ -50,6 +50,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const canConnectTrii = profile?.role === 'admin'
   const triiConnection = (connections ?? []).find((item) => item.provider === 'trii' && item.broker_name === 'Trii')
   const triiConnected = Boolean(triiConnection)
+  const needsTriiReauthorization = filters.trii === 'trii_reconnect_required' || triiConnection?.last_error_code === 'trii_reconnect_required'
   const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
   const snapshotById = new Map(selectedSnapshots.map((snapshot) => [snapshot.id, snapshot]))
   const today = todayInBogota()
@@ -137,7 +138,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         </div>
         <div className="flex flex-wrap gap-2">
           {!triiConnected && canConnectTrii ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : !triiConnected ? <p className="max-w-sm text-sm text-ledger-muted">La conexión automática está limitada mientras confirmamos los términos de uso de datos de Trii para productos de terceros. Puedes agregar posiciones manuales o por CSV.</p> : <>
-            {filters.trii === 'trii_reconnect_required' && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
+            {needsTriiReauthorization && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
             <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
             <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
           </>}
@@ -148,7 +149,9 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <span>{triiConnection?.last_success_at ? `Última sincronización correcta: ${formatDateTime(triiConnection.last_success_at)}` : triiLatestSnapshot ? `Último corte guardado: ${formatDateTime(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
         {triiConnection?.last_sync_at && <span>Último intento: {formatDateTime(triiConnection.last_sync_at)}</span>}
         <span>Actualización automática 3 veces por día hábil y 1 vez el fin de semana (hora Colombia) · también puedes actualizar manualmente. Las cotizaciones pueden ser diferidas y no son tiempo real.</span>
-        {Boolean(triiConnection?.consecutive_failures) && <span role="status" className="text-amber-900">La última actualización tuvo un problema. Conservamos el último corte correcto.</span>}
+        {triiConnection?.last_error_code === 'trii_reconnect_required'
+          ? <span role="alert" className="text-amber-900">Trii requiere renovar el permiso de lectura. Conservamos el último corte correcto.</span>
+          : Boolean(triiConnection?.consecutive_failures) && <span role="status" className="text-amber-900">La última actualización tuvo un problema. Conservamos el último corte correcto.</span>}
         {triiConnected && <span>La desconexión elimina el token y los datos importados de Trii.</span>}
       </div>
     </section>
