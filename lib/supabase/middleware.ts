@@ -72,10 +72,22 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (!user && !isPublicPath && !request.nextUrl.pathname.startsWith('/api/')) {
-    return redirectWithCookies(request.nextUrl.pathname === '/' ? '/inicio' : '/login')
+    if (request.nextUrl.pathname === '/') return redirectWithCookies('/inicio')
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`)
+    return redirectWithCookies(`${loginUrl.pathname}${loginUrl.search}`)
   }
 
   if (user && request.nextUrl.pathname === '/login') {
+    const requestedPath = request.nextUrl.searchParams.get('next')
+    if (requestedPath && requestedPath.startsWith('/') && !requestedPath.startsWith('//')) {
+      try {
+        const target = new URL(requestedPath, request.url)
+        if (target.origin === request.nextUrl.origin) return redirectWithCookies(`${target.pathname}${target.search}${target.hash}`)
+      } catch {
+        // Invalid return paths fall back to the authenticated home route.
+      }
+    }
     return redirectWithCookies('/')
   }
 
@@ -94,7 +106,9 @@ export async function updateSession(request: NextRequest) {
     const isMissingAcceptance = (activeDocuments ?? []).some((document) => !acceptedDocumentIds.has(document.id))
 
     if (isMissingAcceptance) {
-      return redirectWithCookies('/consentimiento')
+      const consentUrl = new URL('/consentimiento', request.url)
+      consentUrl.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`)
+      return redirectWithCookies(`${consentUrl.pathname}${consentUrl.search}`)
     }
   }
 

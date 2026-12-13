@@ -91,7 +91,7 @@ export default function HomePage() {
               Las cotizaciones pueden llegar diferidas y no son tiempo real. La conversión a COP es una referencia, no un saldo disponible.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a href="/login" className="btn btn-primary">Explorar mi portafolio</a>
+              <a href="/login?next=%2Finversiones" className="btn btn-primary">Explorar mi portafolio</a>
               <a href="/privacidad" className="text-sm font-medium text-ledger-green underline underline-offset-4">Lee sobre privacidad</a>
             </div>
           </div>

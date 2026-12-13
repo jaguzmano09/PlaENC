@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
-export async function acceptCurrentDocuments() {
+export async function acceptCurrentDocuments(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -15,5 +15,15 @@ export async function acceptCurrentDocuments() {
   }
 
   revalidatePath('/', 'layout')
-  redirect('/')
+  redirect(getSafeReturnPath(formData.get('next')))
+}
+
+function getSafeReturnPath(value: FormDataEntryValue | null) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/'
+  try {
+    const target = new URL(value, 'https://plaenc.invalid')
+    return target.origin === 'https://plaenc.invalid' ? `${target.pathname}${target.search}${target.hash}` : '/'
+  } catch {
+    return '/'
+  }
 }

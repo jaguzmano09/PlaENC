@@ -1,7 +1,7 @@
 import { acceptCurrentDocuments } from '@/lib/actions/consent'
 
-export default async function ConsentimientoPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams
+export default async function ConsentimientoPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+  const { error, next } = await searchParams
 
   return (
     <div className="mx-auto max-w-2xl py-6 sm:py-10">
@@ -21,6 +21,7 @@ export default async function ConsentimientoPage({ searchParams }: { searchParam
           </div>
           {error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{decodeURIComponent(error)}</p>}
           <form action={acceptCurrentDocuments} className="mt-7">
+            {next && <input type="hidden" name="next" value={next} />}
             <button className="btn btn-primary min-h-12 w-full" type="submit">He leído y acepto los documentos vigentes</button>
           </form>
           <p className="mt-4 text-center text-xs leading-5 text-ledger-muted">La aceptación queda asociada a la versión vigente de cada documento. Si cambian de forma relevante, te pediremos revisarlos de nuevo.</p>

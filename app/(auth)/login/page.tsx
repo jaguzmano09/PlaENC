@@ -46,11 +46,11 @@ export default function LoginPage() {
     const supabase = createClient()
     let active = true
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (active && event === 'SIGNED_IN' && session) window.location.replace('/')
+      if (active && event === 'SIGNED_IN' && session) window.location.replace(getSafeReturnPath())
     })
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
-      if (data.session) window.location.replace('/')
+      if (data.session) window.location.replace(getSafeReturnPath())
       else {
         setError('No pudimos completar la confirmación. Solicita un enlace nuevo e inténtalo otra vez.')
         setCanResend(true)
@@ -286,7 +286,8 @@ export default function LoginPage() {
 
 function getEmailConfirmationReturnUrl() {
   const origin = process.env.NODE_ENV === 'production' ? 'https://plaenc.vercel.app' : window.location.origin
-  return `${origin}/login`
+  const returnPath = getSafeReturnPath()
+  return `${origin}/login${returnPath === '/' ? '' : `?next=${encodeURIComponent(returnPath)}`}`
 }
 
 function getPasswordRecoveryReturnUrl() {
@@ -296,7 +297,13 @@ function getPasswordRecoveryReturnUrl() {
 
 function getSafeReturnPath() {
   const next = new URLSearchParams(window.location.search).get('next')
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return '/'
+  try {
+    const target = new URL(next, window.location.origin)
+    return target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : '/'
+  } catch {
+    return '/'
+  }
 }
 
 function Feature({ number, title, description }: { number: string; title: string; description: string }) {
