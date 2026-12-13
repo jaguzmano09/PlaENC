@@ -4,7 +4,7 @@ import { readFundUnit } from '@/lib/portfolio/linked-prices'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { decryptTriiTokens } from '@/lib/trii/vault'
-import { previewTriiQuote, searchTriiInstruments, type TriiTokens } from '@/lib/trii/client'
+import { previewTriiQuote, previewTriiQuotes, searchTriiInstruments, type TriiTokens } from '@/lib/trii/client'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
@@ -66,12 +66,15 @@ export async function searchInstruments(query: string, market: string) {
     if(connection?.granted_scopes.includes('market:read')) {
       const tokens=decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
       triiCandidates=await searchTriiInstruments(tokens,query,market) as InstrumentCandidate[]
-      triiCandidates=await Promise.all(triiCandidates.map(async item=>{
+      const quoteCandidates=triiCandidates.filter(item=>{
         const region=item.exchange==='CB'&&item.currency==='COP'?'local':item.exchange==='US'&&item.currency==='USD'?'us':null
-        if(!region||typeof item.ticker!=='string')return {...item,quoteVerified:false}
-        const quote=await previewTriiQuote(tokens,connection.granted_scopes,`trii:watch:${region}:${item.ticker}`)
+        return Boolean(region&&item.ticker)
+      }).slice(0,8)
+      const quotes=await previewTriiQuotes(tokens,connection.granted_scopes,quoteCandidates.map(item=>`trii:watch:${item.exchange==='CB'?'local':'us'}:${item.ticker}`))
+      triiCandidates=triiCandidates.map(item=>{
+        const index=quoteCandidates.indexOf(item),quote=index>=0?quotes[index]:null
         return {...item,quoteVerified:Boolean(quote),verifiedPrice:quote?.unit_price??null}
-      }))
+      })
     }
   } catch { triiCandidates=[] }
   if(['auto','US','CB','world'].includes(market)) {
