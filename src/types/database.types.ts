@@ -777,8 +777,8 @@ export type Database = {
         Relationships: []
       }
       portfolio_manual_activity: {
-        Row: { id: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
-        Insert: { id?: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
+        Row: { sold_cost: number | null; id: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
+        Insert: { sold_cost?: number | null; id?: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
         Update: never
         Relationships: []
       }

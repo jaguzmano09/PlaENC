@@ -14,17 +14,24 @@ export async function recordActivity(form: FormData) {
   if (!user) redirect('/login')
   const get = (key: string) => String(form.get(key) ?? '').trim()
   const currency_code = get('currency_code').toUpperCase()
-  if (!get('remove') && !isSupportedCurrency(currency_code)) redirect('/inversiones?error=activity')
+  const movement = get('movement_type')
+  const soldCost = movement === 'sell' && get('sold_cost') ? Number(get('sold_cost')) : null
+  if (!get('remove') && (!isSupportedCurrency(currency_code)
+    || !['buy','sell','deposit','withdrawal','dividend','fee'].includes(movement)
+    || (soldCost !== null && (!Number.isFinite(soldCost) || soldCost < 0.000001 || soldCost >= 1e14))
+    || !Number.isFinite(Number(get('amount'))) || Number(get('amount')) <= 0)) {
+    redirect('/inversiones?error=activity#manual-activity')
+  }
   const { error } = get('remove')
     ? await db.from('portfolio_manual_activity').delete().eq('user_id',user.id).eq('id',get('remove'))
     : await db.from('portfolio_manual_activity').insert({
       user_id: user.id, broker_name: get('broker_name'), asset_name: get('asset_name'),
-      movement_type: get('movement_type'), occurred_at: get('occurred_at'), currency_code,
+      movement_type: movement, sold_cost: soldCost, occurred_at: get('occurred_at'), currency_code,
       amount: Number(get('amount')), quantity: get('quantity') ? Number(get('quantity')) : null,
     })
   if (error) redirect('/inversiones?error=activity')
   revalidatePath('/inversiones')
-  redirect('/inversiones#manual-activity')
+  redirect('/inversiones?saved=activity#manual-activity')
 }
 
 export async function searchInstruments(query: string, type: string) {

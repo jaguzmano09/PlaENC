@@ -1,3 +1,4 @@
+import { OperationFields } from '@/components/portfolio/OperationFields'
 import { PortfolioPriceChangeNotice, type PortfolioPriceChange } from '@/components/portfolio/PortfolioPriceChangeNotice'
 import { PortfolioHistory } from '@/components/portfolio/PortfolioHistory'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
@@ -162,8 +163,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       description="Una vista para entender cómo se reparte tu inversión y revisar cada posición."
       context="Valores informativos · separados de tus cuentas y presupuestos"
     />
-    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
-    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
+    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
+    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'activity' ? 'Diario actualizado.' : filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
     {filters.trii && <p role={['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
 
@@ -226,24 +227,35 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
     {movements.length > 0 && <details><summary>Movimientos del broker</summary><p className="mt-1 text-sm text-ledger-muted">Compras y ventas consultadas a tus brokers. No crean transacciones ni cambian presupuestos de PlaENC.</p><ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul></details>}
 
-    <details id="manual-activity" className="scroll-mt-24">
+    <details id="manual-activity" open={filters.saved === 'activity' || filters.error === 'activity'} className="scroll-mt-24">
       <summary className="cursor-pointer font-serif text-xl">Diario de operaciones manuales</summary>
       <p className="my-2 text-sm">Este historial es independiente. Actualiza también la posición manual para reflejar la operación en tu portafolio. Los cortes del broker y tus presupuestos se mantienen separados.</p>
       <details><summary className="cursor-pointer font-medium">Registrar operación</summary>
         <form action={recordActivity} className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label>Operación<select className="input w-full" name="movement_type"><option value="buy">Compra</option><option value="sell">Venta</option><option value="deposit">Aporte</option><option value="withdrawal">Retiro</option></select></label>
+          <OperationFields />
           <label>Fecha<input className="input w-full" type="date" max={today} defaultValue={today} name="occurred_at" required /></label>
           <label>Broker<input className="input w-full" name="broker_name" maxLength={100} required /></label>
           <label>Activo<input className="input w-full" name="asset_name" maxLength={120} required /></label>
-          <label>Monto total<input className="input w-full" type="number" min="0.000001" step="any" name="amount" required /></label>
           <label>Moneda<input className="input w-full" name="currency_code" defaultValue="COP" maxLength={5} required /></label>
-          <label>Unidades (opcional)<input className="input w-full" type="number" min="0.0000000001" step="any" name="quantity" /></label>
           <button className="btn btn-primary">Guardar operación</button>
         </form>
       </details>
       <p className="mt-3 text-sm">{activity.error ? 'No se pudo consultar el historial.' : activity.data?.length ? 'Últimas 50 operaciones manuales' : 'Todavía no hay operaciones manuales.'}</p>
+      {Array.from(new Set(activity.data?.map(row => row.currency_code)), code => {
+        const rows = (activity.data ?? []).filter(row => row.currency_code === code)
+        const sales = rows.filter(row => row.movement_type === 'sell')
+        const known = sales.filter(row => row.sold_cost !== null)
+        const realized = known.reduce((sum,row) => sum + (row.amount - Number(row.sold_cost)), 0)
+        const sumOf = (kind: string) => rows.reduce((sum,row) => sum + (row.movement_type === kind ? row.amount : 0), 0)
+        if (!sales.length && !sumOf('fee') && !sumOf('dividend')) return null
+        return <article className="my-3 rounded-xl bg-ledger-canvas/70 p-4 text-sm" key={code}>
+          <h3 className="font-semibold">{code} · Operaciones de esta lista</h3>
+          {sales.length > 0 && <p>Resultado bruto realizado · {known.length ? formatMoney(realized,code) : 'Sin costo registrado'} ({known.length} de {sales.length} ventas con costo)</p>}
+          <p>Dividendos · {formatMoney(sumOf('dividend'),code)} · Comisiones · {formatMoney(sumOf('fee'),code)}</p>
+        </article>
+      })}
       {activity.data?.map(row => <form key={row.id} action={recordActivity} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
-        <span className="break-words">{row.occurred_at} · {movementLabel(row.movement_type)} · {row.broker_name} · {row.asset_name} · {formatMoney(row.amount,row.currency_code)} {row.currency_code}{row.quantity && ' · ' + row.quantity + ' unidades'}</span>
+        <span className="break-words">{row.occurred_at} · {movementLabel(row.movement_type)} · {row.broker_name} · {row.asset_name} · {formatMoney(row.amount,row.currency_code)} {row.currency_code}{row.sold_cost !== null && <span className="block">Costo {formatMoney(row.sold_cost,row.currency_code)} · Resultado bruto {formatMoney(row.amount - row.sold_cost,row.currency_code)}</span>}{row.quantity && ' · ' + row.quantity + ' unidades'}</span>
         <button className="btn btn-secondary" name="remove" value={row.id}>Eliminar registro</button>
       </form>)}
     </details>
