@@ -86,6 +86,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
+The Trii connection is promoted before linking and compact after linking. Manual entry and CSV import have a separate panel. Current allocations show a selected percentage in the ring, possible manual/import overlaps remain counted with a warning, and the alert filter defaults to 3% on each visit. Broker history offers 7, 14 or 30 daily cuts and excludes current manual positions. A scheduled time is an estimate.
+
 Trii quote support is implemented defensively and had its first live verification on 2026-12-13: a manual sync valued all five imported stocks and both funds, and the owner confirmed the chart. Its connection requests `market:read`; holdings are read before recognized read-only quote tools. Local and US tools only receive matching positions; analysis/research/news and instrument-search tools are excluded. A compatible fresh market quote now determines a stock/ETF market value (`unit price × quantity`); if no quote is available, the most recent broker-reported value remains as a labeled fallback. Trii does not return an observation timestamp, so PlaENC records its fetch time and never calls it real-time.
 
 The default allocation lists instruments with their asset types and shares of known value. Filter by class or group by broker. Unpriced holdings are listed separately. The private operations journal is exported with account data and does not recalculate holdings.
