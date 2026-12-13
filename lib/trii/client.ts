@@ -61,33 +61,37 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     }))))
   }
   const granted = new Set(scopes)
-  const readable = Array.from(tools.values()).flatMap(tool => {
+  const readable: ReadableTool[] = Array.from(tools.values()).flatMap(tool => {
     const kind = readKind(tool.name)
     if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) return []
     const args: Record<string, unknown> = {}
+    const deferred: DeferredArg[] = []
     for (const key of [...(tool.required ?? []), ...(tool.inputSchema?.required ?? [])]) {
       if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return []
       const field = tool.inputSchema?.properties?.[key]
-      if (key === 'context' && field && !field.enum && field.const === undefined && field.default === undefined) {
-        if (field.type === 'string') args.context = tool.name === 'get_stock_positions'
-          ? 'Consulta mis posiciones actuales de acciones. Para cada acción incluye mercado (local o Estados Unidos), nombre, ticker o símbolo bursátil exacto, cantidad de acciones, moneda, precio de mercado actual por acción, valor total actual de la posición y fecha u hora de cotización. Usa exclusivamente información disponible en Trii. Si el precio o el valor no está disponible, déjalo indicado como no disponible. No inventes ni estimes precios.'
-          : tool.name === 'get_fund_balances'
-            ? 'Consulta mis fondos actuales con saldo, moneda y fecha de valoración disponibles en Trii. No inventes datos.'
-            : readKind(tool.name) === 'market'
-              ? 'Consulta en Trii las cotizaciones actuales de estas acciones de mi portafolio. Devuelve para cada una símbolo exacto, mercado local o Estados Unidos, moneda, último precio negociado y fecha/hora de cotización. Solicito solo lectura. No inventes valores: ' + positions.map(position => `${position.ticker ?? position.asset_name} (${position.currency_code}, ${position.provider_asset_id.includes(':us:') ? 'US' : 'local'})`).join('; ')
-            : 'Consulta mis inversiones en Trii para actualizar mi portafolio.'
-        else if (field.type === 'object' && !field.required?.length) args.context = {}
+      if (isTextPromptKey(key) && field && !field.enum && field.const === undefined && field.default === undefined) {
+        if (field.type === 'string') {
+          args[key] = discoveryContext(kind)
+          deferred.push({ key, kind: 'text' })
+        } else if (field.type === 'object' && !field.required?.length) args[key] = {}
         else {
           console.warn('Trii context schema', { object: field.type === 'object', required: field.required?.filter(k => /^[a-z_]{1,40}$/i.test(k)).slice(0, 8) })
           return []
         }
         continue
       }
+      if (kind === 'market' && isSymbolListKey(key) && field && !field.enum && field.const === undefined && field.default === undefined) {
+        if (field.type === 'array' || field.type === 'string') {
+          args[key] = field.type === 'array' ? [] : ''
+          deferred.push({ key, kind: 'symbols', type: field.type })
+          continue
+        }
+      }
       const value = field?.const ?? field?.default ?? (field?.enum?.length === 1 ? field.enum[0] : undefined)
       if (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number') return []
       args[key] = value
     }
-    return [{ name: tool.name, kind, args }]
+    return [{ name: tool.name, kind, args, deferred }]
   })
   if (!readable.some(tool => tool.name === 'get_stock_positions') || (granted.has('balance:read') && tools.has('get_fund_balances') && !readable.some(tool => tool.name === 'get_fund_balances'))) {
     const identifier = (name: string) => /^[a-z][a-z_.-]{0,64}$/i.test(name) ? name : '?'
@@ -102,44 +106,65 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   let portfolioRead = false
   let incomplete = false
   let callId = 10
+
+  // Holdings must be resolved before market quotes: quote context is derived from
+  // the imported positions, and quote tools may appear earlier in the catalogue.
   for (const tool of readable) {
-    if (tool.kind === 'portfolio' || tool.kind === 'balance') {
-      if (!granted.has('portfolio:read')) continue
-      try {
-        const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
-        if (result.result?.isError) throw new Error('trii_provider_unavailable')
-        const raw = parseStructuredPayload(result.result)
-        const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
-        const rows = extractHoldings(payload, tool.kind === 'balance')
-        if (!rows) {
-          console.warn('Trii holdings format', tool.name)
-          incomplete = true
-          continue
-        }
-        positions.push(...rows)
-        portfolioRead = true
-      } catch (error) {
-        if (error instanceof Error && error.message.startsWith('trii_')) throw error
-        throw new Error('trii_portfolio_format_unavailable')
+    if (tool.kind !== 'portfolio' && tool.kind !== 'balance') continue
+    if (!granted.has('portfolio:read')) continue
+    try {
+      const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
+      if (result.result?.isError) throw new Error('trii_provider_unavailable')
+      const raw = parseStructuredPayload(result.result)
+      const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
+      const rows = extractHoldings(payload, tool.kind === 'balance')
+      if (!rows) {
+        console.warn('Trii holdings format', safeToolName(tool.name))
+        incomplete = true
+        continue
       }
-    } else if (tool.kind === 'market') {
-      if (!granted.has('market:read') || !positions.length) continue
-      try {
-        const quoteArgs = { ...tool.args }
-        if (typeof quoteArgs.context === 'string') quoteArgs.context = 'Consulta en Trii las cotizaciones actuales de estas acciones. Devuelve símbolo exacto, mercado, moneda, último precio y fecha/hora. No inventes datos: ' + positions.map(position => `${position.ticker ?? position.asset_name} (${position.currency_code}; ${position.provider_asset_id.includes(':us:') ? 'US' : 'local'})`).join('; ')
-        const result = await mcpRequest('tools/call', { name: tool.name, arguments: quoteArgs }, sessionHeaders, callId++)
-        if (!result.result?.isError) applyTriiQuotes(parseStructuredPayload(result.result), positions)
-      } catch { /* Quotes are optional. Keep holdings and the previous snapshot when quotes fail. */ }
-    } else if (tool.kind === 'movements') {
-      if (!granted.has('movements:read')) continue
+      positions.push(...rows)
+      portfolioRead = true
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('trii_')) throw error
+      throw new Error('trii_portfolio_format_unavailable')
+    }
+  }
+  if (!portfolioRead || incomplete) throw new Error('trii_portfolio_format_unavailable')
+
+  if (granted.has('market:read') && positions.length) {
+    // Funds are not stock quotes. Sending a fund name to a stock quote tool can
+    // invalidate the whole response and overwrite a broker-reported balance.
+    const quotable = positions.filter(isQuotable)
+    if (quotable.length) {
+      for (const tool of readable) {
+        if (tool.kind !== 'market') continue
+        try {
+          const result = await mcpRequest('tools/call', { name: tool.name, arguments: materializeArgs(tool, quotable) }, sessionHeaders, callId++)
+          if (result.result?.isError) {
+            console.warn('Trii quotes unavailable', { tool: safeToolName(tool.name), reason: 'provider_tool_error' })
+            continue
+          }
+          const quotes = applyTriiQuotes(parseStructuredPayload(result.result), quotable)
+          console.info('Trii quotes', JSON.stringify({ tool: safeToolName(tool.name), applied: quotes.applied }))
+        } catch {
+          console.warn('Trii quotes unavailable', { tool: safeToolName(tool.name), reason: 'call_failed' })
+        }
+      }
+    }
+  }
+
+  if (granted.has('movements:read')) {
+    for (const tool of readable) {
+      if (tool.kind !== 'movements') continue
       try {
         const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
         if (!result.result?.isError) collectRows(result.result, [], movements)
       } catch { /* Activity is supplemental; do not lose a valid holdings snapshot. */ }
     }
   }
-  if (!portfolioRead || incomplete) throw new Error('trii_portfolio_format_unavailable')
-  return { positions, movements: granted.has('movements:read') ? movements : [], capturedAt: new Date().toISOString() }
+
+  return { positions, movements, capturedAt: new Date().toISOString() }
 }
 
 type McpTool = {
@@ -149,38 +174,129 @@ type McpTool = {
   required?: string[]
 }
 
-function readKind(name: string) {
+type ReadKind = 'portfolio' | 'balance' | 'movements' | 'market'
+type DeferredArg = { key: string; kind: 'text' | 'symbols'; type?: string }
+type ReadableTool = { name: string; kind: ReadKind; args: Record<string, unknown>; deferred: DeferredArg[] }
+
+function readKind(name: string): ReadKind | null {
   if (name === 'get_stock_positions') return 'portfolio'
   if (name === 'get_fund_balances') return 'balance'
   if (name === 'list_movements') return 'movements'
-  if (/(quote|price|market_data|stock_price|stock_quote|cotizacion|precio)/i.test(name)
-    && !/(order|trade|buy|sell|create|cancel)/i.test(name)) return 'market'
+  if (/(quote|price|market_data|marketdata|stock_price|stock_quote|market_snapshot|cotizacion|cotizaciones|precio|precios)/i.test(name)
+    && !/(order|trade|buy|sell|create|cancel|simulate|history|status|session)/i.test(name)) return 'market'
   return null
 }
 
-function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[], depth = 0) {
-  if (depth > 6 || !payload || typeof payload !== 'object') return
-  if (Array.isArray(payload)) {
-    for (const item of payload) applyTriiQuotes(item, positions, depth + 1)
-    return
+function isTextPromptKey(key: string) {
+  return /^(context|query|prompt|question|instruction)$/i.test(key)
+}
+
+function isSymbolListKey(key: string) {
+  return /^(symbols|tickers|instruments|stock_symbols)$/i.test(key)
+}
+
+function isQuotable(position: NormalizedPosition) {
+  return !position.provider_asset_id.startsWith('trii:fund:')
+    && (position.asset_type === 'stock' || position.asset_type === 'etf')
+}
+
+function safeToolName(name: string) {
+  return /^[a-z][a-z0-9_.-]{0,64}$/i.test(name) ? name : '?'
+}
+
+function discoveryContext(kind: ReadKind) {
+  if (kind === 'portfolio') return 'Consulta mis posiciones actuales de acciones. Para cada acción incluye mercado (local o Estados Unidos), nombre, ticker o símbolo bursátil exacto, cantidad de acciones, moneda, precio de mercado actual por acción, valor total actual de la posición y fecha u hora de cotización. Usa exclusivamente información disponible en Trii. Si el precio o el valor no está disponible, déjalo indicado como no disponible. No inventes ni estimes precios.'
+  if (kind === 'balance') return 'Consulta mis fondos actuales con saldo, moneda y fecha de valoración disponibles en Trii. No inventes datos.'
+  if (kind === 'market') return 'Consulta en Trii las cotizaciones actuales de las acciones de mi portafolio. Devuelve para cada una símbolo exacto, mercado local o Estados Unidos, moneda, último precio negociado y fecha/hora de cotización. Solicito solo lectura. No inventes valores.'
+  return 'Consulta mis movimientos e inversiones en Trii para actualizar mi portafolio.'
+}
+
+function materializeArgs(tool: ReadableTool, positions: NormalizedPosition[]) {
+  if (tool.kind !== 'market' || !tool.deferred.length) return tool.args
+  const args = { ...tool.args }
+  for (const deferred of tool.deferred) {
+    if (deferred.kind === 'text') {
+      args[deferred.key] = 'Consulta en Trii las cotizaciones actuales de estas acciones. Devuelve símbolo exacto, mercado, moneda, último precio y fecha/hora. No inventes datos: '
+        + positions.map(position => `${position.ticker ?? position.asset_name} (${position.currency_code}; ${position.provider_asset_id.includes(':us:') ? 'US' : 'local'})`).join('; ')
+      continue
+    }
+    const symbols = Array.from(new Set(positions.flatMap(position => [position.ticker, position.asset_name]).filter((value): value is string => Boolean(value))))
+    args[deferred.key] = deferred.type === 'string' ? symbols.join(',') : symbols
   }
-  const row = payload as Record<string, unknown>
-  const symbol = firstString(row, ['ticker','symbol','stock','asset','instrument','name'])
-  const currency = firstString(row, ['currency','currency_code','currencyCode'])?.toUpperCase()
-  const market = firstString(row, ['market','exchange','country'])?.toLowerCase()
-  const price = firstNumber(row, ['lastPrice','last_price','price','last','close','quote','currentPrice','current_price'])
-  const observedAt = firstString(row, ['timestamp','asOf','as_of','quotedAt','quoted_at','date','updatedAt'])
-  const fresh = !observedAt || (Number.isFinite(Date.parse(observedAt)) && Date.now() - Date.parse(observedAt) >= 0 && Date.now() - Date.parse(observedAt) <= 7 * 86_400_000)
-  if (symbol && currency && price !== null && fresh) {
-    const key = symbol.toLowerCase().replace(/[^a-z0-9]/g,'')
-    const candidates = positions.filter(position => {
-      const names = [position.ticker, position.asset_name].filter(Boolean).map(value => value!.toLowerCase().replace(/[^a-z0-9]/g,''))
-      const marketMatches = !market || (position.provider_asset_id.includes(':us:') ? /us|united states|eeuu|usa/.test(market) : /local|colombia|bvc|bogota/.test(market))
-      return names.includes(key) && position.currency_code === currency && marketMatches
-    })
-    if (candidates.length === 1) candidates[0].current_value = price * candidates[0].quantity
+  return args
+}
+
+function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[]) {
+  let applied = 0
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 6 || !value || typeof value !== 'object') return
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1)
+      return
+    }
+    const row = value as Record<string, unknown>
+    const symbol = firstString(row, ['ticker', 'symbol', 'stock', 'asset', 'instrument', 'name', 'symbolCode', 'symbol_code', 'stockSymbol', 'stock_symbol', 'code'])
+    const currency = firstString(row, ['currency', 'currency_code', 'currencyCode', 'moneda'])?.toUpperCase()
+    const market = firstString(row, ['market', 'exchange', 'country', 'marketId', 'market_id', 'countryCode', 'country_code'])?.toLowerCase()
+    const price = firstNumber(row, ['lastPrice', 'last_price', 'marketPrice', 'market_price', 'currentPrice', 'current_price', 'unitPrice', 'unit_price', 'pricePerShare', 'price_per_share', 'price', 'last', 'close', 'closePrice', 'close_price', 'quote'])
+    const observedAt = firstTimestamp(row, ['timestamp', 'asOf', 'as_of', 'quotedAt', 'quoted_at', 'updatedAt', 'updated_at', 'date', 'dateTime', 'datetime'])
+    if (symbol && price !== null && price > 0 && isFreshQuote(observedAt)) {
+      const keys = symbolKeys(symbol)
+      const candidates = positions.filter(position => {
+        const names = [position.ticker, position.asset_name].filter(Boolean).flatMap(value => Array.from(symbolKeys(value!)))
+        if (!names.some(name => keys.has(name))) return false
+        if (currency && position.currency_code !== currency) return false
+        if (market && !marketMatchesPosition(position, market)) return false
+        return true
+      })
+      if (candidates.length === 1) {
+        candidates[0].current_value = price * candidates[0].quantity
+        applied++
+      }
+    }
+    for (const [key, child] of Object.entries(row)) {
+      if (['quotes', 'prices', 'data', 'results', 'items', 'stocks', 'local', 'us', 'assets', 'instruments', 'marketData', 'market_data'].includes(key.toLowerCase())) visit(child, depth + 1)
+    }
   }
-  for (const [key, value] of Object.entries(row)) if (['quotes','prices','data','results','items','stocks','local','us'].includes(key.toLowerCase())) applyTriiQuotes(value,positions,depth+1)
+  visit(payload, 0)
+  return { applied }
+}
+
+function symbolKeys(value: string) {
+  const keys = new Set<string>()
+  const add = (candidate: string) => {
+    const normalized = candidate.toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (normalized) keys.add(normalized)
+  }
+  add(value)
+  add(value.replace(/\.[a-z]{1,4}$/i, ''))
+  return keys
+}
+
+function marketMatchesPosition(position: NormalizedPosition, market: string) {
+  const isUs = position.provider_asset_id.includes(':us:')
+  if (/(^|[^a-z])(us|usa|eeuu|united states|estados unidos|nyse|nasdaq|amex|arca|otc|bats)([^a-z]|$)/.test(market)) return isUs
+  if (/(^|[^a-z])(local|colombia|colombian|bvc|bogota|bolsa de valores de colombia|co)([^a-z]|$)/.test(market)) return !isUs
+  return true
+}
+
+function firstTimestamp(row: Record<string, unknown>, keys: string[]): string | number | null {
+  for (const key of keys) {
+    const value = row[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+  }
+  return null
+}
+
+function isFreshQuote(observedAt: string | number | null) {
+  if (observedAt === null) return true
+  const parsed = typeof observedAt === 'number'
+    ? (observedAt > 1e12 ? observedAt : observedAt > 1e9 ? observedAt * 1000 : NaN)
+    : Date.parse(observedAt)
+  if (!Number.isFinite(parsed)) return false
+  const age = Date.now() - parsed
+  return age >= 0 && age <= 7 * 86_400_000
 }
 
 function extractHoldings(payload: unknown, fund: boolean, depth = 0): NormalizedPosition[] | null {
@@ -207,11 +323,15 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
           || typeof entry.currency !== 'string' || !/^[A-Za-z]{3,8}$/.test(entry.currency)) return null
         const stock = entry.stock.trim()
         const currency = entry.currency.toUpperCase()
+        const reportedValue = firstNumber(entry, ['market_value', 'current_value', 'marketValue', 'total_market_value', 'position_value'])
+        const unitPrice = firstNumber(entry, ['unit_price', 'unitPrice', 'price_per_share', 'pricePerShare', 'market_price', 'marketPrice', 'last_price', 'lastPrice', 'current_price', 'currentPrice', 'price'])
         positions.push({
           provider_asset_id: ['trii', market, stock, currency].join(':'),
           asset_name: stock, ticker: stock.length <= 24 ? stock : null, asset_type: 'stock',
           quantity: entry.quantity, currency_code: currency, cost_basis: null,
-          current_value: firstNumber(entry, ['market_value', 'current_value', 'marketValue']),
+          // Prefer a broker-reported position total. Only derive it from an explicit
+          // per-share price and the reported quantity; never guess a missing price.
+          current_value: reportedValue ?? (unitPrice !== null && unitPrice > 0 ? unitPrice * entry.quantity : null),
         })
       }
     }
@@ -222,12 +342,14 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
   }
   const amount = firstNumber(row, ['current_value','currentValue','total_market_value','position_value','market_value','total_value','totalValue','marketValue','balance','amount','total_balance','saldo','valor'])
   const units = firstNumber(row, ['quantity','units','shares','total_shares','participations','stock_quantity','cantidad'])
+  const unitPrice = firstNumber(row, ['unit_price','unitPrice','price_per_share','pricePerShare','market_price','marketPrice','last_price','lastPrice','current_price','currentPrice','price'])
+  const derivedStockValue = !fund && units !== null && unitPrice !== null && unitPrice > 0 ? unitPrice * units : undefined
   const position = normalizePosition({
     ...row,
     asset_name: row.asset_name ?? row.stock_name ?? row.fund_name ?? row.company_name ?? row.fundName ?? row.nombre,
     currency: row.currency ?? row.moneda,
     quantity: units ?? (fund && amount !== null ? 1 : undefined),
-    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? amount : undefined),
+    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? amount : derivedStockValue),
     asset_type: row.asset_type ?? row.assetType ?? (fund ? 'fund' : 'stock'),
     id: row.id ?? row.stock_id ?? row.fund_id,
   })
