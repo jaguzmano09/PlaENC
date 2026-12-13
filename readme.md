@@ -82,6 +82,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
+Trii stock quantities can arrive without prices. They remain visible outside valued totals. Historical charts use saved broker cuts by currency.
+
 The CSV template previews up to 100 manual positions across brokers before a single insert. Use semicolons and decimal points. Open-position comparisons use known positive costs and known valuations per currency. They exclude dividends and closed positions.
 
 Trii connection and import are separate steps. Production discovery confirmed the stock, fund and movement read tools. A successful holdings import still needs verification. See the [connector findings](docs/product/PORTFOLIO_IMPLEMENTATION_SPEC.md).

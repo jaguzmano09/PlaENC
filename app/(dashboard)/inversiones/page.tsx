@@ -49,6 +49,37 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
   const snapshotById = new Map(selectedSnapshots.map((snapshot) => [snapshot.id, snapshot]))
   const today = todayInBogota()
+  const history = await Promise.all(latestSnapshots.map(async broker => {
+    const days = new Map<string,string>()
+    for (const cut of snapshots) {
+      if (cut.connection_id !== broker.connection_id || cut.broker_name !== broker.broker_name || cut.provider !== broker.provider) continue
+      const day = bogotaDate(cut.captured_at)
+      if (!days.has(day)) days.set(day,cut.id)
+      if (days.size === 30) break
+    }
+    if (days.size < 2) return null
+    const { data: rows, error: historyError, count } = await supabase.from('portfolio_snapshot_positions')
+      .select('snapshot_id,currency_code,current_value',{count:'exact'}).in('snapshot_id',Array.from(days.values()))
+    if (historyError || count !== rows.length) return <p key={broker.id}>Historial incompleto para {broker.broker_name}.</p>
+    return Array.from(new Set(rows.map(row => row.currency_code)), currency => {
+      const points = Array.from(days, ([day,id]) => {
+        const items = rows.filter(row => row.snapshot_id === id && row.currency_code === currency)
+        const value = !items.length || items.some(row => row.current_value === null) ? null : items.reduce((sum,row) => sum + Number(row.current_value),0)
+        return { day, value }
+      }).reverse()
+      const max = Math.max(1,...points.map(p => p.value ?? 0))
+      return <figure key={broker.id + currency} className="mt-4">
+        <figcaption>{broker.broker_name} · {currency} · Valor por corte diario</figcaption>
+        <div className="mt-2 flex h-32 items-end gap-1 border-b border-ledger-line" aria-hidden="true">
+          {points.map(p => <div key={p.day} className="flex-1 rounded-t bg-ledger-green" title={p.day + ' · ' + (p.value === null ? 'Sin dato' : formatMoney(p.value,currency))} style={{height: 100 * (p.value ?? 0) / max + '%'}} />)}
+        </div>
+        <div className="flex justify-between text-xs"><span>{points[0].day}</span><span>{points[points.length-1].day}</span></div>
+        <details><summary className="cursor-pointer text-sm">Ver cifras por fecha</summary>
+          {points.map(p => <p key={p.day}>{p.day} · {p.value === null ? 'Sin valoración completa' : formatMoney(p.value,currency)}</p>)}
+        </details>
+      </figure>
+    })
+  }))
 
   const totals = new Map<string, { invested: number; investedKnown: boolean; current: number; unvaluedCount: number; count: number }>()
   const addTotal = (currency: string, invested: number | null, current: number | null) => {
@@ -123,7 +154,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <p className="mt-2 text-xs leading-5 text-ledger-muted">{copEstimate.complete ? 'Incluye todas las posiciones valoradas del corte.' : `Subtotal parcial: ${copEstimate.unvaluedPositions} sin valoración y ${copEstimate.missingRates} moneda(s) sin tasa COP. No representa el valor completo del portafolio.`} Esta referencia no es saldo disponible ni cambia tus presupuestos.</p>
         {copEstimate.usedRates.length > 0 && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ledger-muted">{copEstimate.usedRates.map((rate) => <li key={rate.currency}>1 {rate.currency} = {formatMoney(rate.rateToCop, 'COP')} · referencia {rate.rateDate}</li>)}</ul>}
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">{Array.from(totals.entries()).map(([currency, total]) => <article key={currency} className="rounded-2xl border border-ledger-line bg-ledger-canvas/60 p-4"><div className="flex items-center justify-between"><h3 className="font-semibold text-ledger-text">{currency}</h3><span className="text-xs text-ledger-muted">{total.count} {total.count === 1 ? 'posición' : 'posiciones'}</span></div><p className="mt-3 text-xs text-ledger-muted">Valor actual conocido</p><p className="text-xl font-semibold text-ledger-green">{formatMoney(total.current, currency)}</p>{total.unvaluedCount > 0 && <p className="text-xs text-ledger-muted">{total.unvaluedCount} posición(es) sin valoración actual; no se incluyen en el subtotal.</p>}<p className="mt-2 text-xs text-ledger-muted">Capital invertido conocido: {total.investedKnown ? formatMoney(total.invested, currency) : `Parcial · ${formatMoney(total.invested, currency)}`}</p></article>)}</div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">{Array.from(totals.entries()).map(([currency, total]) => <article key={currency} className="rounded-2xl border border-ledger-line bg-ledger-canvas/60 p-4"><div className="flex items-center justify-between"><h3 className="font-semibold text-ledger-text">{currency}</h3><span className="text-xs text-ledger-muted">{total.count} {total.count === 1 ? 'posición' : 'posiciones'}</span></div><p className="mt-3 text-xs text-ledger-muted">Valor actual conocido</p><p className="text-xl font-semibold text-ledger-green">{total.count === total.unvaluedCount ? 'Sin valoración' : formatMoney(total.current, currency)}</p>{total.unvaluedCount > 0 && <p className="text-xs text-ledger-muted">{total.unvaluedCount} posición(es) sin valoración actual; no se incluyen en el subtotal.</p>}<p className="mt-2 text-xs text-ledger-muted">Capital invertido conocido: {total.investedKnown ? formatMoney(total.invested, currency) : `Parcial · ${formatMoney(total.invested, currency)}`}</p></article>)}</div>
       <details className="mt-4">
         <summary className="cursor-pointer font-semibold">Variación frente al costo por moneda</summary>
         <p className="my-2 text-sm text-ledger-muted">Comparamos el valor registrado con el costo de las posiciones abiertas. Excluimos las que no tienen ambos datos o tienen costo cero. No incluye ventas ni dividendos.</p>
@@ -138,12 +169,14 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
     {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
+      <p className="text-sm text-ledger-muted">La evolución necesita dos días con cortes. Incluye hasta 30 días registrados por broker. Las compras y retiros también cambian el valor.</p>
+      {history}
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="history-heading" className="font-serif text-xl text-ledger-text">Historial de portafolio</h2><p className="mt-1 text-sm text-ledger-muted">Cada fecha muestra los cortes guardados de los brokers disponibles ese día. No se reconstruyen fechas sin captura.</p></div><div className="flex flex-wrap items-end gap-2"><form action="/inversiones" method="get" className="flex items-end gap-2"><label className="text-xs text-ledger-muted">Consultar un corte guardado<select name="day" defaultValue={selectedDay ?? ''} className="input mt-1 block min-w-48"><option value="">Actual</option>{availableDays.map((day) => <option key={day} value={day}>{formatDate(`${day}T12:00:00-05:00`)}</option>)}</select></label><button className="btn btn-secondary">Ver</button></form></div></div>
     </section>}
 
     {movements.length > 0 && <section aria-labelledby="activity-heading" className="surface-card p-5 sm:p-6"><h2 id="activity-heading" className="font-serif text-xl text-ledger-text">Actividad importada</h2><p className="mt-1 text-sm text-ledger-muted">Compras y ventas consultadas a tus brokers. No crean transacciones ni cambian presupuestos de PlaENC.</p><ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul></section>}
 
-    {importedPositions.length > 0 && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Cortes disponibles por broker, activo y moneda.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}<Performance cost={item.cost_basis === null ? 0 : item.cost_basis * item.quantity} value={item.current_value} code={item.currency_code} /></article>})}</div></section>}
+    {importedPositions.length > 0 && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Si el broker informa unidades sin precio, verás la posición sin valoración. Se incluirá en el gráfico cuando tenga valor de mercado.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}<Performance cost={item.cost_basis === null ? 0 : item.cost_basis * item.quantity} value={item.current_value} code={item.currency_code} /></article>})}</div></section>}
 
     <section id="add-position" className="surface-card scroll-mt-24 p-5 sm:p-6">
       <h2 className="font-serif text-2xl text-ledger-text">Agregar posición manual</h2>

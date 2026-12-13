@@ -99,7 +99,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
         const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
         const rows = extractHoldings(payload, tool.kind === 'balance')
         if (!rows) {
-          console.warn('Trii holdings format', tool.name, JSON.stringify(shape(payload)), JSON.stringify(shape(result.result)))
+          console.warn('Trii holdings format', tool.name)
           incomplete = true
           continue
         }
@@ -135,15 +135,6 @@ function readKind(name: string) {
   return null
 }
 
-function shape(value: unknown, depth = 0): unknown {
-  if (value === null) return 'null'
-  if (depth >= 5 || typeof value !== 'object') return typeof value
-  if (Array.isArray(value)) return value.length ? [shape(value[0], depth + 1)] : []
-  return Object.fromEntries(Object.entries(value).slice(0, 16)
-    .filter(([key]) => /^[a-z][a-zA-Z_]{0,39}$/.test(key))
-    .map(([key, child]) => [key, shape(child, depth + 1)]))
-}
-
 function extractHoldings(payload: unknown, fund: boolean, depth = 0): NormalizedPosition[] | null {
   if (depth > 5 || !payload || typeof payload !== 'object') return null
   if (Array.isArray(payload)) {
@@ -157,6 +148,27 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
   }
   const row = payload as Record<string, unknown>
   if (row.has_more || row.hasMore || row.next_cursor || row.nextCursor || row.error) return null
+  if (!fund && ('local' in row || 'us' in row)) {
+    const positions: NormalizedPosition[] = []
+    for (const market of ['local', 'us']) {
+      const entries = row[market]
+      if (!Array.isArray(entries)) return null
+      for (const entry of entries) {
+        if (!entry || typeof entry.stock !== 'string' || !entry.stock.trim() || entry.stock.length > 140
+          || typeof entry.quantity !== 'number' || !Number.isFinite(entry.quantity) || entry.quantity < 0
+          || typeof entry.currency !== 'string' || !/^[A-Za-z]{3,8}$/.test(entry.currency)) return null
+        const stock = entry.stock.trim()
+        const currency = entry.currency.toUpperCase()
+        positions.push({
+          provider_asset_id: ['trii', market, stock, currency].join(':'),
+          asset_name: stock, ticker: stock.length <= 24 ? stock : null, asset_type: 'stock',
+          quantity: entry.quantity, currency_code: currency, cost_basis: null,
+          current_value: firstNumber(entry, ['market_value', 'current_value', 'marketValue']),
+        })
+      }
+    }
+    return positions
+  }
   for (const key of ['data','result','results','positions','stock_positions','stockPositions','stocks','holdings','funds','fund_balances','fundBalances','balances','items','assets','portfolio','investments','fondos','acciones','posiciones']) {
     if (key in row && typeof row[key] === 'object') return extractHoldings(row[key], fund, depth + 1)
   }
