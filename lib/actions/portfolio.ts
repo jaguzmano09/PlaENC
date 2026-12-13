@@ -5,6 +5,26 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isSupportedCurrency } from '@/lib/finance/currency'
 import { todayInBogota } from '@/lib/date-utils'
+import { parsePositions } from '@/lib/portfolio/csv'
+
+export async function importPositions(form: FormData) {
+  const db = await createClient()
+  const { data: { user } } = await db.auth.getUser()
+  if (!user) redirect('/login')
+  let rows
+  try { rows = parsePositions(String(form.get('csv') ?? '')) }
+  catch { redirect('/inversiones?error=invalid') }
+  const { data, error } = await db.from('portfolio_positions').select('asset_name,ticker,broker_name,currency_code').eq('user_id', user.id)
+  if (error || rows.some(row => (row.contribution_date && row.contribution_date > todayInBogota()) ||
+    data.some(old => old.currency_code === row.currency_code && old.broker_name.toLowerCase() === row.broker_name.toLowerCase()
+      && (old.ticker || old.asset_name).toLowerCase() === (row.ticker || row.asset_name).toLowerCase()))) redirect('/inversiones?error=csv')
+  const result = await db.from('portfolio_positions').insert(rows.map(row => ({
+    ...row, user_id: user.id, valued_at: row.current_value === null ? null : new Date().toISOString(),
+  })))
+  if (result.error) redirect('/inversiones?error=save')
+  revalidatePath('/inversiones')
+  redirect('/inversiones?saved=csv')
+}
 
 const PORTFOLIO_PATH = '/inversiones'
 const ASSET_TYPES = ['stock', 'etf', 'fund', 'crypto', 'fixed_income', 'real_estate', 'cash', 'other'] as const

@@ -87,6 +87,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   const positions: NormalizedPosition[] = []
   const movements: NormalizedMovement[] = []
   let portfolioRead = false
+  let incomplete = false
   let callId = 10
   for (const tool of readable) {
     if (tool.kind === 'portfolio' || tool.kind === 'balance') {
@@ -98,8 +99,9 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
         const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
         const rows = extractHoldings(payload, tool.kind === 'balance')
         if (!rows) {
-          console.warn('Trii holdings format', { tool: tool.name, array: Array.isArray(payload), object: typeof payload === 'object' })
-          throw new Error('trii_portfolio_format_unavailable')
+          console.warn('Trii holdings format', tool.name, JSON.stringify(shape(payload)), JSON.stringify(shape(result.result)))
+          incomplete = true
+          continue
         }
         positions.push(...rows)
         portfolioRead = true
@@ -115,7 +117,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
       } catch { /* Activity is supplemental; do not lose a valid holdings snapshot. */ }
     }
   }
-  if (!portfolioRead) throw new Error('trii_portfolio_format_unavailable')
+  if (!portfolioRead || incomplete) throw new Error('trii_portfolio_format_unavailable')
   return { positions, movements: granted.has('movements:read') ? movements : [], capturedAt: new Date().toISOString() }
 }
 
@@ -133,6 +135,15 @@ function readKind(name: string) {
   return null
 }
 
+function shape(value: unknown, depth = 0): unknown {
+  if (value === null) return 'null'
+  if (depth >= 5 || typeof value !== 'object') return typeof value
+  if (Array.isArray(value)) return value.length ? [shape(value[0], depth + 1)] : []
+  return Object.fromEntries(Object.entries(value).slice(0, 16)
+    .filter(([key]) => /^[a-z][a-zA-Z_]{0,39}$/.test(key))
+    .map(([key, child]) => [key, shape(child, depth + 1)]))
+}
+
 function extractHoldings(payload: unknown, fund: boolean, depth = 0): NormalizedPosition[] | null {
   if (depth > 5 || !payload || typeof payload !== 'object') return null
   if (Array.isArray(payload)) {
@@ -146,19 +157,22 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
   }
   const row = payload as Record<string, unknown>
   if (row.has_more || row.hasMore || row.next_cursor || row.nextCursor || row.error) return null
-  for (const key of ['data','result','positions','stock_positions','stockPositions','stocks','holdings','funds','fund_balances','fundBalances','balances','items','assets','portfolio']) {
+  for (const key of ['data','result','results','positions','stock_positions','stockPositions','stocks','holdings','funds','fund_balances','fundBalances','balances','items','assets','portfolio','investments','fondos','acciones','posiciones']) {
     if (key in row && typeof row[key] === 'object') return extractHoldings(row[key], fund, depth + 1)
   }
+  const amount = firstNumber(row, ['current_value','currentValue','total_market_value','position_value','market_value','total_value','totalValue','marketValue','balance','amount','total_balance','saldo','valor'])
+  const units = firstNumber(row, ['quantity','units','shares','total_shares','participations','stock_quantity','cantidad'])
   const position = normalizePosition({
     ...row,
-    asset_name: row.asset_name ?? row.stock_name ?? row.fund_name ?? row.company_name,
-    quantity: row.quantity ?? row.units ?? row.shares ?? row.total_shares ?? row.participations ?? (fund && typeof row.balance === 'number' ? 1 : undefined),
-    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? row.balance : undefined),
+    asset_name: row.asset_name ?? row.stock_name ?? row.fund_name ?? row.company_name ?? row.fundName ?? row.nombre,
+    currency: row.currency ?? row.moneda,
+    quantity: units ?? (fund && amount !== null ? 1 : undefined),
+    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? amount : undefined),
     asset_type: row.asset_type ?? row.assetType ?? (fund ? 'fund' : 'stock'),
     id: row.id ?? row.stock_id ?? row.fund_id,
   })
   if (!position || position.quantity <= 0) return null
-  if (fund && !['quantity','units','shares','total_shares','participations'].some(key => row[key] != null)) {
+  if (fund && units === null) {
     position.quantity = 0
     position.cost_basis = null
   }

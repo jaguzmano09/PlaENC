@@ -20,6 +20,8 @@ Production discovery identified get_stock_positions, get_fund_balances and list_
 
 ## Product outcome
 
+Live discovery reached fund decoding. Incomplete holdings block publication of the whole cut. Template imports check existing manual positions before insertion but cannot prevent concurrent duplicate submissions. Cost comparisons use aggregate gain divided by comparable cost in each currency.
+
 Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.
 
 The owner confirmed broad asset and broker coverage, incremental broker integrations, Trii as the first requested connector, and a circular portfolio allocation chart. A member must search for a fund, inspect an identified candidate, and confirm the correct fund/share class before attaching its valuation source. Do not substitute a similarly named fund automatically.
