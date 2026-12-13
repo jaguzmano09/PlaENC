@@ -20,6 +20,7 @@ export function PortfolioAllocationChart({ positions, rates }: { positions: Allo
   const isCombined = selectedCurrency === COMBINED_COP
   const displayCurrency = isCombined ? 'COP' : selectedCurrency
   const [filter, setFilter] = useState('')
+  const [selectedSlice, setSelectedSlice] = useState<string | null>(null)
   const types = Array.from(new Set(positions.map(item => item.assetType)))
   const active = types.includes(filter) ? filter : ''
   const selectedPositions = positions.filter(item => (isCombined || item.currency === selectedCurrency) && (!active || item.assetType === active))
@@ -34,6 +35,7 @@ export function PortfolioAllocationChart({ positions, rates }: { positions: Allo
   const slices = Array.from(grouped, ([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
   const visible = slices
   const total = visible.reduce((sum, item) => sum + item.value, 0)
+  const selected = visible.find(item => item.name === selectedSlice) ?? null
 
   return <section aria-labelledby="portfolio-allocation-heading" className="surface-card p-5 sm:p-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -42,18 +44,23 @@ export function PortfolioAllocationChart({ positions, rates }: { positions: Allo
         <label className="text-xs text-ledger-muted">Mostrar<select className="input mt-1 block" value={active} onChange={event => {
           const type = event.target.value
           setFilter(type)
+          setSelectedSlice(null)
           if (type && !isCombined && !positions.some(item => item.assetType === type && item.currency === selectedCurrency)) {
             setCurrency(positions.find(item => item.assetType === type)?.currency ?? selectedCurrency)
           }
         }}><option value="">Todos los activos</option>{types.map(type => <option key={type} value={type}>{labels[type] ?? type}</option>)}</select></label>
-        <label className="text-xs text-ledger-muted">Vista<select className="input mt-1 block" value={selectedCurrency} onChange={event => setCurrency(event.target.value)}>{canCombine && <option value={COMBINED_COP}>Conjunto · COP estimado</option>}{currencies.map(item => <option key={item} value={item}>{item} original</option>)}</select></label>
-        <label className="text-xs text-ledger-muted">Agrupar por<select className="input mt-1 block" value={groupBy} onChange={event => setGroupBy(event.target.value as 'instrument' | 'type' | 'broker')}><option value="instrument">Instrumento</option><option value="type">Tipo de activo</option><option value="broker">Broker</option></select></label>
+        <label className="text-xs text-ledger-muted">Vista<select className="input mt-1 block" value={selectedCurrency} onChange={event => { setCurrency(event.target.value); setSelectedSlice(null) }}>{canCombine && <option value={COMBINED_COP}>Conjunto · COP estimado</option>}{currencies.map(item => <option key={item} value={item}>{item} original</option>)}</select></label>
+        <label className="text-xs text-ledger-muted">Agrupar por<select className="input mt-1 block" value={groupBy} onChange={event => { setGroupBy(event.target.value as 'instrument' | 'type' | 'broker'); setSelectedSlice(null) }}><option value="instrument">Instrumento</option><option value="type">Tipo de activo</option><option value="broker">Broker</option></select></label>
       </div>
     </div>
     <p className="mt-3 text-sm text-ledger-muted" role="status">Cada porcentaje corresponde al valor conocido de la selección. {unavailable > 0 && 'Distribución parcial. Sin precio: ' + selectedPositions.filter(item => item.value === null).map(item => item.name + ' · ' + labels[item.assetType]).join(', ')}</p>
     {total > 0 ? <div className="mt-4 grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="h-64 min-w-0" aria-hidden="true"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={visible} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="82%" paddingAngle={visible.length > 12 ? 0 : 1} isAnimationActive={false}>{visible.map((item, index) => <Cell key={item.name} fill={colors[index] ?? 'hsl(' + (index * 137.5 % 360) + ' 44% 42%)'} stroke="#fffdf7" strokeWidth={2} />)}</Pie><Tooltip formatter={(value) => formatMoney(Number(value), displayCurrency)} /></PieChart></ResponsiveContainer></div>
-      <div><p className="text-sm text-ledger-muted">{isCombined ? 'Total valorado · COP estimado' : `Total valorado · ${displayCurrency}`}</p><p className="text-2xl font-semibold text-ledger-green">{formatMoney(total, displayCurrency)}</p><ul className="mt-3 divide-y divide-ledger-line" aria-label={`Distribución del portafolio en ${displayCurrency}${isCombined ? ' estimado' : ''}`}>{visible.map((item, index) => <li key={item.name} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"><i aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: colors[index] ?? 'hsl(' + (index * 137.5 % 360) + ' 44% 42%)' }} />{item.name}</span><span className="text-right tabular-nums [overflow-wrap:anywhere]">{formatMoney(item.value, displayCurrency)} <span className="text-ledger-muted">· {(item.value / total * 100).toLocaleString('es-CO',{maximumFractionDigits:2})}%</span></span></li>)}</ul></div>
+      <div className="h-64 min-w-0"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={visible} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="82%" paddingAngle={visible.length > 12 ? 0 : 1} isAnimationActive={false}>{visible.map((item, index) => <Cell key={item.name} fill={colors[index] ?? 'hsl(' + (index * 137.5 % 360) + ' 44% 42%)'} stroke="#fffdf7" strokeWidth={selectedSlice === item.name ? 4 : 2} style={{ cursor: 'pointer' }} onClick={() => setSelectedSlice(item.name)} />)}</Pie><Tooltip content={({ active: tooltipActive, payload }) => {
+        const item = payload?.[0]?.payload as { name?: string; value?: number } | undefined
+        if (!tooltipActive || !item || typeof item.value !== 'number' || total <= 0) return null
+        return <div className="rounded-xl border border-ledger-line bg-white px-3 py-2 text-sm shadow-lg"><p className="font-semibold text-ledger-text">{item.name}</p><p className="mt-1 tabular-nums">{formatMoney(item.value, displayCurrency)} · {(item.value / total * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}%</p></div>
+      }} /></PieChart></ResponsiveContainer></div>
+      <div><p className="text-sm text-ledger-muted">{isCombined ? 'Total valorado · COP estimado' : `Total valorado · ${displayCurrency}`}</p><p className="text-2xl font-semibold text-ledger-green">{formatMoney(total, displayCurrency)}</p>{selected && <p role="status" className="mt-3 rounded-xl border border-ledger-green/20 bg-ledger-green/5 px-3 py-2 text-sm text-ledger-text">{selected.name}: <strong>{formatMoney(selected.value, displayCurrency)}</strong> · <strong>{(selected.value / total * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}%</strong> de la selección</p>}<ul className="mt-3 divide-y divide-ledger-line" aria-label={`Distribución del portafolio en ${displayCurrency}${isCombined ? ' estimado' : ''}`}>{visible.map((item, index) => <li key={item.name} className="py-1"><button type="button" aria-pressed={selectedSlice === item.name} onClick={() => setSelectedSlice(selectedSlice === item.name ? null : item.name)} className="flex w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-green"><span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"><i aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: colors[index] ?? 'hsl(' + (index * 137.5 % 360) + ' 44% 42%)' }} />{item.name}</span><span className="text-right tabular-nums [overflow-wrap:anywhere]">{formatMoney(item.value, displayCurrency)} <span className="text-ledger-muted">· {(item.value / total * 100).toLocaleString('es-CO',{maximumFractionDigits:2})}%</span></span></button></li>)}</ul></div>
     </div> : <p className="mt-4 text-sm text-ledger-muted">Todavía no hay valores conocidos en {displayCurrency} para mostrar su distribución.</p>}
     {isCombined && <p className="mt-3 text-xs text-ledger-muted">Tasas de referencia: {currencies.filter(code => code !== 'COP').map(code => `${code} ${rates[code].rateDate}`).join(' · ')}. El gráfico es informativo; no representa dinero disponible.</p>}
   </section>

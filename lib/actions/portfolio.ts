@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { isSupportedCurrency } from '@/lib/finance/currency'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
+import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
 
 export async function recordActivity(form: FormData) {
   const db = await createClient()
@@ -76,6 +77,7 @@ export async function savePortfolioPosition(formData: FormData) {
   if (!user) redirect('/login')
 
   const id = String(formData.get('id') ?? '')
+  if (id && !/^[0-9a-f-]{36}$/i.test(id)) redirect(`${PORTFOLIO_PATH}?error=invalid`)
   const assetName = String(formData.get('asset_name') ?? '').trim()
   const assetType = String(formData.get('asset_type') ?? '') as typeof ASSET_TYPES[number]
   const brokerName = String(formData.get('broker_name') ?? '').trim()
@@ -102,6 +104,27 @@ export async function savePortfolioPosition(formData: FormData) {
     || !isSupportedCurrency(currencyCode) || notes.length > 500
     || (isFund && (costBasis <= 0 || !validContributionDate))) redirect(`${PORTFOLIO_PATH}?error=invalid`)
 
+  const existingPosition = id
+    ? await supabase.from('portfolio_positions')
+      .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at')
+      .eq('id', id).eq('user_id', user.id).maybeSingle()
+    : null
+  if (existingPosition?.error || (id && !existingPosition?.data)) redirect(`${PORTFOLIO_PATH}?error=save`)
+
+  const valuedAt = currentValue === null ? null : new Date().toISOString()
+  const currentValuation = {
+    asset_name: assetName,
+    asset_type: assetType,
+    ticker: ticker || null,
+    quantity,
+    current_value: currentValue,
+    currency_code: currencyCode,
+    valued_at: valuedAt,
+  }
+  const priceChange = existingPosition?.data
+    ? compareManualStockValuation(existingPosition.data, currentValuation)
+    : { change_pct: null, change_compared_at: null }
+
   const values = {
     asset_name: assetName,
     asset_type: assetType,
@@ -112,7 +135,9 @@ export async function savePortfolioPosition(formData: FormData) {
     contribution_date: contributionDate,
     current_value: currentValue,
     currency_code: currencyCode,
-    valued_at: currentValue === null ? null : new Date().toISOString(),
+    valued_at: valuedAt,
+    change_pct: priceChange.change_pct,
+    change_compared_at: priceChange.change_compared_at,
     notes: notes || null,
     updated_at: new Date().toISOString(),
   }

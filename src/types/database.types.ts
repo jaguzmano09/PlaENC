@@ -783,9 +783,9 @@ export type Database = {
         Relationships: []
       }
       portfolio_positions: {
-        Row: { asset_name: string; asset_type: string; broker_name: string; contribution_date: string | null; cost_basis: number; created_at: string; currency_code: string; current_value: number | null; id: string; notes: string | null; quantity: number; ticker: string | null; updated_at: string; user_id: string; valued_at: string | null }
-        Insert: { asset_name: string; asset_type: string; broker_name: string; contribution_date?: string | null; cost_basis: number; created_at?: string; currency_code: string; current_value?: number | null; id?: string; notes?: string | null; quantity: number; ticker?: string | null; updated_at?: string; user_id: string; valued_at?: string | null }
-        Update: { asset_name?: string; asset_type?: string; broker_name?: string; contribution_date?: string | null; cost_basis?: number; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; notes?: string | null; quantity?: number; ticker?: string | null; updated_at?: string; user_id?: string; valued_at?: string | null }
+        Row: { asset_name: string; asset_type: string; broker_name: string; change_compared_at: string | null; change_pct: number | null; contribution_date: string | null; cost_basis: number; created_at: string; currency_code: string; current_value: number | null; id: string; notes: string | null; quantity: number; ticker: string | null; updated_at: string; user_id: string; valued_at: string | null }
+        Insert: { asset_name: string; asset_type: string; broker_name: string; change_compared_at?: string | null; change_pct?: number | null; contribution_date?: string | null; cost_basis: number; created_at?: string; currency_code: string; current_value?: number | null; id?: string; notes?: string | null; quantity: number; ticker?: string | null; updated_at?: string; user_id: string; valued_at?: string | null }
+        Update: { asset_name?: string; asset_type?: string; broker_name?: string; change_compared_at?: string | null; change_pct?: number | null; contribution_date?: string | null; cost_basis?: number; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; notes?: string | null; quantity?: number; ticker?: string | null; updated_at?: string; user_id?: string; valued_at?: string | null }
         Relationships: []
       }
       portfolio_provider_movements: {

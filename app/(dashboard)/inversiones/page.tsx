@@ -10,12 +10,13 @@ import { PortfolioPositionForm } from '@/components/portfolio/PortfolioPositionF
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', fund: 'Fondo de inversión', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
-type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; contribution_date: string | null; notes: string | null }
+type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; change_pct: number | null; change_compared_at: string | null; contribution_date: string | null; notes: string | null }
 type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string; unit_price: number | null; price_source: string | null; quote_delayed: boolean | null; market_open: boolean | null; quoted_at: string | null; change_pct: number | null; change_compared_at: string | null }
+type PortfolioPriceChange = { id: string; assetName: string; ticker: string | null; brokerName: string; currencyCode: string; changePct: number; comparedAt: string | null; sourceLabel: string }
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
 type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; tools?: string }> }) {
   const filters = await searchParams
   const supabase = await createClient()
   const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
@@ -49,6 +50,17 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const needsTriiReauthorization = filters.trii === 'trii_reconnect_required' || triiConnection?.last_error_code === 'trii_reconnect_required'
   const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
   const snapshotById = new Map(selectedSnapshots.map((snapshot) => [snapshot.id, snapshot]))
+  const priceChanges: PortfolioPriceChange[] = isCurrentSnapshot ? [
+    ...importedPositions
+      .filter((position) => (position.asset_type === 'stock' || position.asset_type === 'etf') && position.change_pct !== null)
+      .map((position) => {
+        const snapshot = snapshotById.get(position.snapshot_id)
+        return { id: `provider:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: snapshot?.broker_name ?? 'Broker', currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: position.price_source === 'quote' ? `Cotización de ${snapshot?.broker_name ?? 'broker'}` : `Valor informado por ${snapshot?.broker_name ?? 'broker'}` }
+      }),
+    ...positions
+      .filter((position) => (position.asset_type === 'stock' || position.asset_type === 'etf') && position.change_pct !== null)
+      .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: 'Valoración manual' })),
+  ] : []
   const today = todayInBogota()
   const activity = await supabase.from('portfolio_manual_activity').select('*').order('occurred_at',{ascending:false}).limit(50)
   const history = await Promise.all(latestSnapshots.map(async broker => {
@@ -118,41 +130,24 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     ...importedPositions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
   ]
 
-  return <div className="mx-auto max-w-5xl space-y-6">
-    <WorkspacePageHeader guide={["Importa tus posiciones o agrégalas manualmente. Evita incluir el mismo activo dos veces para el mismo broker.","Revisa la fecha del corte y compara por moneda. El equivalente COP es informativo y solo está completo si todas las posiciones tienen valoración y tasa de referencia.","Las posiciones manuales conservan su valor actual incluso al consultar cortes anteriores."]} title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
+  return <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
+    <WorkspacePageHeader
+      guide={["Revisa primero la distribución y el valor de tus posiciones.","Cada cifra conserva su moneda; el equivalente en COP es una referencia estimada.","Conecta Trii para importar posiciones o agrega las de otros brokers manualmente."]}
+      title="Portafolio de inversiones"
+      description="Una vista para entender cómo se reparte tu inversión y revisar cada posición."
+      context="Valores informativos · separados de tus cuentas y presupuestos"
+      actions={<div className="flex flex-wrap gap-2">
+        {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Conectar Trii</a> : <>
+          {needsTriiReauthorization && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar</a>}
+          <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar Trii</button></form>
+        </>}
+        <a className="btn btn-secondary" href="/inversiones?tools=1#portfolio-tools">Agregar inversión</a>
+      </div>}
+    />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
     {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
     {filters.trii && <p role={['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
-
-    <section aria-labelledby="trii-heading" className="surface-card overflow-hidden p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Primer conector automático · solo lectura</p>
-          <h2 id="trii-heading" className="mt-1 font-serif text-2xl text-ledger-text">Trii</h2>
-          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. Al enlazar, autorizas a PlaENC a consultar y guardar saldos, posiciones, movimientos y cotizaciones de lectura en tu portafolio. La conexión no permite crear ni cancelar órdenes y no requiere tu contraseña de Trii. PlaENC cifra el token de acceso en el servidor; al desconectar, elimina el token y los datos importados e intenta revocar el permiso en Trii. Las cotizaciones pueden estar diferidas y no son tiempo real. <a href="/privacidad" className="font-medium text-ledger-green underline">Lee cómo se tratan estos datos.</a></p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : <>
-            {needsTriiReauthorization && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
-            <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
-            <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
-          </>}
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-ledger-line pt-3 text-xs leading-5 text-ledger-muted">
-        <span>{triiConnected ? `Enlazado desde ${formatDate(triiConnection?.connected_at ?? '')}` : 'Cuenta aún no enlazada'}</span>
-        <span>{triiConnection?.last_success_at ? `Última sincronización correcta: ${formatDateTime(triiConnection.last_success_at)}` : triiLatestSnapshot ? `Último corte guardado: ${formatDateTime(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
-        {triiConnection?.last_sync_at && <span>Último intento: {formatDateTime(triiConnection.last_sync_at)}</span>}
-        <span>Actualización automática 3 veces por día hábil y 1 vez el fin de semana (hora Colombia) · también puedes actualizar manualmente. Las cotizaciones pueden ser diferidas y no son tiempo real.</span>
-        {triiConnection?.last_error_code === 'trii_reconnect_required'
-          ? <span role="alert" className="text-amber-900">Trii requiere renovar el permiso de lectura. Conservamos el último corte correcto.</span>
-          : Boolean(triiConnection?.consecutive_failures) && <span role="status" className="text-amber-900">La última actualización tuvo un problema. Conservamos el último corte correcto.</span>}
-        {triiConnected && <span>La desconexión elimina el token y los datos importados de Trii.</span>}
-      </div>
-    </section>
-
-    {isCurrentSnapshot && <QuoteMovementNotice positions={importedPositions.filter((position) => position.asset_type === 'stock' || position.asset_type === 'etf')} />}
 
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
@@ -176,24 +171,42 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {isCurrentSnapshot && <p className="mt-3 text-xs leading-5 text-ledger-muted">Para evitar duplicar una posición, no la ingreses manualmente si ya aparece importada desde un broker conectado. Los valores de distintos brokers se agrupan solo cuando usan la misma moneda.</p>}
     </section>}
 
+    {isCurrentSnapshot && <PortfolioPriceChangeNotice changes={priceChanges} />}
+
     {(importedPositions.length > 0 || positions.length > 0) && <details className="surface-card p-5 sm:p-6">
       <summary className="cursor-pointer font-serif text-xl">Posiciones <span className="font-sans text-sm text-ledger-muted">{importedPositions.length + positions.length} en total</span></summary>
-      {importedPositions.some(p => p.asset_type === 'stock') && <div className="mt-4" aria-labelledby="broker-stocks">
-      <h2 id="broker-stocks" className="font-serif text-lg">Acciones en tus brokers</h2>
-      <p className="mt-1 text-sm text-ledger-muted">Trii informa cantidades, moneda y, cuando está disponible, el precio por acción o el valor de mercado. Las acciones con cotización confirmada entran en los totales y en el gráfico por valor; las que siguen en «Cotización pendiente» se muestran solo con su cantidad.</p>
-      <p className="mt-1 text-xs leading-5 text-ledger-muted">El corte guarda la hora de sincronización. Si Trii marca la cotización como diferida o el mercado está cerrado, el valor puede corresponder al último precio disponible.</p>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type === 'stock').map(p => <li key={p.id} className="min-w-0 break-words rounded-xl border border-ledger-line bg-ledger-canvas/60 p-4">
+      {importedPositions.some(p => p.asset_type === 'stock' || p.asset_type === 'etf') && <div className="mt-4" aria-labelledby="broker-stocks">
+      <h2 id="broker-stocks" className="font-serif text-lg">Acciones y ETF en tus brokers</h2>
+      <p className="mt-1 text-sm text-ledger-muted">El broker puede informar cantidades, moneda y, cuando está disponible, el precio por unidad o valor total. Las cotizaciones confirmadas entran en el gráfico; los activos sin precio se muestran con su cantidad.</p>
+      <p className="mt-1 text-xs leading-5 text-ledger-muted">Cada corte guarda la hora de consulta. Las cotizaciones pueden ser diferidas y, con el mercado cerrado, reflejar el último precio disponible.</p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type === 'stock' || p.asset_type === 'etf').map(p => <li key={p.id} className="min-w-0 break-words rounded-xl border border-ledger-line bg-ledger-canvas/60 p-4">
         <strong>{p.asset_name}</strong>
         <p className="text-sm">{snapshotById.get(p.snapshot_id)?.broker_name} · {p.provider_asset_id.startsWith('trii:us:') ? 'EE. UU. · ' : p.provider_asset_id.startsWith('trii:local:') ? 'Mercado local · ' : ''}{p.currency_code}</p>
-        <p className="my-2 text-xl font-semibold text-ledger-green">{p.quantity.toLocaleString('es-CO',{maximumFractionDigits:12})} {p.quantity === 1 ? 'acción' : 'acciones'}</p>
-        <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}{p.unit_price !== null && p.unit_price !== undefined && <span className="block text-xs text-ledger-muted">{formatMoney(p.unit_price,p.currency_code)} por acción</span>}</p>
-        <p className="mt-1 text-xs leading-5 text-ledger-muted">{quoteFreshnessLabel(p)}</p>
+        <p className="my-2 text-xl font-semibold text-ledger-green">{p.quantity.toLocaleString('es-CO',{maximumFractionDigits:12})} {p.asset_type === 'etf' ? 'unidades' : p.quantity === 1 ? 'acción' : 'acciones'}</p>
+        <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}{p.unit_price !== null && p.unit_price !== undefined && <span className="block text-xs text-ledger-muted">{formatMoney(p.unit_price,p.currency_code)} por {p.asset_type === 'etf' ? 'unidad' : 'acción'}</span>}</p>
+        <p className="mt-1 text-xs leading-5 text-ledger-muted">{quoteFreshnessLabel(p, snapshotById.get(p.snapshot_id)?.broker_name ?? 'broker')}</p>
         {p.change_pct !== null && <p className={`mt-1 text-sm font-semibold ${p.change_pct < 0 ? 'text-red-800' : 'text-ledger-green'}`}>{p.change_pct > 0 ? '+' : ''}{p.change_pct.toLocaleString('es-CO',{maximumFractionDigits:2})}% desde {formatDateTime(p.change_compared_at ?? '')}</p>}
       </li>)}</ul>
       </div>}
-      {importedPositions.some(p => p.asset_type !== 'stock') && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Fondos y otros activos</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type !== 'stock').map(item => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.asset_name}</h3><span className="text-xs">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? 'Broker'}</p><p className="mt-2 text-sm">{item.current_value === null ? 'Sin valoración informada' : formatMoney(item.current_value,item.currency_code)}</p></article>})}</div></div>}
+      {importedPositions.some(p => p.asset_type !== 'stock' && p.asset_type !== 'etf') && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Fondos y otros activos</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type !== 'stock' && p.asset_type !== 'etf').map(item => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.asset_name}</h3><span className="text-xs">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? 'Broker'}</p><p className="mt-2 text-sm">{item.current_value === null ? 'Sin valoración informada' : formatMoney(item.current_value,item.currency_code)}</p></article>})}</div></div>}
       {positions.length > 0 && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Posiciones manuales</h2>{Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup key={currency} currency={currency} rows={rows} today={today} />)}</div>}
     </details>}
+
+    <details className="surface-card p-5 sm:p-6">
+      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-serif text-xl text-ledger-text">Conexión y actualización de Trii <span className="font-sans text-sm text-ledger-muted">{triiConnected ? 'Conectada' : 'Aún sin conectar'}</span></summary>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
+        <div className="space-y-2 text-sm leading-6 text-ledger-muted">
+          <p>Trii es el primer conector automático. La autorización es de solo lectura: PlaENC consulta posiciones, saldos, movimientos y cotizaciones permitidos, pero no puede crear ni cancelar órdenes. Nunca escribas aquí tu contraseña de Trii.</p>
+          <p>La actualización automática consulta varias veces en días hábiles y una vez el fin de semana, en hora Colombia. Las cotizaciones pueden llegar diferidas y no son tiempo real.</p>
+          <p>{triiConnection?.last_success_at ? `Última actualización correcta: ${formatDateTime(triiConnection.last_success_at)}.` : triiLatestSnapshot ? `Último corte guardado: ${formatDateTime(triiLatestSnapshot.captured_at)}.` : 'Aún no hay un corte importado de Trii.'} {triiConnection?.last_sync_at && `Último intento: ${formatDateTime(triiConnection.last_sync_at)}.`}</p>
+          {triiConnection?.last_error_code === 'trii_reconnect_required'
+            ? <p role="alert" className="font-medium text-amber-900">Trii requiere renovar el permiso de lectura. Conservamos el último corte correcto.</p>
+            : Boolean(triiConnection?.consecutive_failures) && <p role="status" className="font-medium text-amber-900">La última actualización tuvo un problema. Conservamos el último corte correcto.</p>}
+          <p>El token se cifra en el servidor. Al desconectar, PlaENC elimina el token y los datos importados e intenta revocar el permiso en Trii. <a href="/privacidad" className="font-medium text-ledger-green underline underline-offset-2">Revisa el tratamiento de datos.</a></p>
+        </div>
+        {triiConnected && <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos</button></form>}
+      </div>
+    </details>
     {snapshots.length > 0 && <details aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
       <summary id="history-heading" className="cursor-pointer font-serif text-xl text-ledger-text">Historial del portafolio</summary>
       <p className="mt-2 text-sm text-ledger-muted">Cortes diarios guardados por broker. Solo mostramos fechas con una captura real.</p>
@@ -225,14 +238,14 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </form>)}
     </details>
 
-    <details id="add-position" className="surface-card scroll-mt-24 p-5 sm:p-6">
+    <details id="portfolio-tools" open={filters.tools === '1'} className="surface-card scroll-mt-24 p-5 sm:p-6">
       <summary className="cursor-pointer font-serif text-xl text-ledger-text">Agregar o importar posiciones</summary>
       <p className="mt-1 text-sm leading-6 text-ledger-muted">Para brokers aún no conectados, activos no disponibles en la importación o posiciones que prefieras mantener a mano. La moneda permanece separada y no afecta tus presupuestos.</p>
-      <PortfolioCsv />
+      <div id="add-position" className="scroll-mt-24"><PortfolioCsv /></div>
       <PortfolioPositionForm />
     </details>
 
-    {!positions.length && !importedPositions.length && <section className="surface-card p-6 text-sm text-ledger-muted"><p>Aún no hay posiciones. Agrega una inversión o conecta un broker disponible. PlaENC nunca pide la contraseña de tu broker.</p><a href="#add-position" className="btn btn-secondary mt-3">Agregar una posición</a></section>}
+    {!positions.length && !importedPositions.length && <section className="surface-card p-6 text-sm text-ledger-muted"><p>Aún no hay posiciones. Agrega una inversión o conecta un broker disponible. PlaENC nunca pide la contraseña de tu broker.</p><a href="/inversiones?tools=1#portfolio-tools" className="btn btn-secondary mt-3">Agregar una posición</a></section>}
 
     <p className="text-xs leading-5 text-ledger-muted">La conexión observa datos que Trii permita consultar; no envía órdenes. Las compras/ventas importadas son informativas y no crean transacciones de PlaENC. El historial de broker solo existe desde la primera sincronización. No ingreses contraseñas ni claves de tus brokers.</p>
   </div>
@@ -246,7 +259,7 @@ function ManualCurrencyGroup({ currency, rows, today }: { currency: string; rows
   return <div className="space-y-3 rounded-2xl border border-ledger-line bg-ledger-canvas/50 p-4 sm:p-5">
     <header className="flex flex-wrap justify-between gap-3"><div><h3 className="text-lg font-semibold text-ledger-text">{currency} · Manual</h3><p className="text-sm text-ledger-muted">{rows.length} {rows.length === 1 ? 'posición' : 'posiciones'}</p></div><div className="text-right text-sm"><p>Invertido: <strong>{formatMoney(invested, currency)}</strong></p><p>Valor conocido: <strong>{valuedRows.length ? formatMoney(current, currency) : 'Sin valoración'}</strong></p>{valuedRows.length > 0 && <p className={current - comparableCost < 0 ? 'text-red-800' : 'text-ledger-green'}>Variación conocida: <strong>{formatMoney(current - comparableCost, currency)}</strong></p>}</div></header>
     <div className="grid gap-3">{rows.map((item) => <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type}{item.asset_type === 'fund' ? '' : ` · ${item.quantity.toLocaleString('es-CO')} unidades`}</p><p className="mt-1 text-xs text-ledger-muted">{item.asset_type === 'fund' ? <>Aporte registrado {formatMoney(item.cost_basis, currency)}{item.contribution_date && ` · ${item.contribution_date}`}</> : <>Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</>}</p>{item.current_value !== null && <p className="mt-1 text-sm">Valor actual manual: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {formatDate(item.valued_at)}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}<Performance cost={item.quantity * item.cost_basis} value={item.current_value} code={currency} />{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><PortfolioPositionForm position={item} currency={currency} compact /></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h4><p className="text-sm text-ledger-muted">{item.broker_name} · {assetLabels[item.asset_type] ?? item.asset_type}{item.asset_type === 'fund' ? '' : ` · ${item.quantity.toLocaleString('es-CO')} unidades`}</p><p className="mt-1 text-xs text-ledger-muted">{item.asset_type === 'fund' ? <>Aporte registrado {formatMoney(item.cost_basis, currency)}{item.contribution_date && ` · ${item.contribution_date}`}</> : <>Costo unitario {formatMoney(item.cost_basis, currency)} · costo total {formatMoney(item.cost_basis * item.quantity, currency)}</>}</p>{item.current_value !== null && <p className="mt-1 text-sm">Valor actual manual: <strong>{formatMoney(item.current_value, currency)}</strong>{item.valued_at && <span className="ml-2 text-xs text-ledger-muted">Actualizado {formatDate(item.valued_at)}</span>}{item.valued_at && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${item.valued_at.slice(0, 10)}T00:00:00Z`) > 30 * 86_400_000 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Valor de más de 30 días</span>}</p>}{item.change_pct !== null && <p className={`mt-1 text-sm font-semibold ${item.change_pct < 0 ? 'text-red-800' : 'text-ledger-green'}`}>{item.change_pct > 0 ? '+' : ''}{item.change_pct.toLocaleString('es-CO', { maximumFractionDigits: 2 })}% desde la valoración manual anterior</p>}<Performance cost={item.quantity * item.cost_basis} value={item.current_value} code={currency} />{item.notes && <p className="mt-2 text-sm text-ledger-muted">{item.notes}</p>}</div><div className="flex gap-2"><details><summary className="btn btn-secondary cursor-pointer">Actualizar</summary><PortfolioPositionForm position={item} currency={currency} compact /></details><form action={deletePortfolioPosition}><input type="hidden" name="id" value={item.id} /><button className="btn btn-secondary" aria-label={`Eliminar ${item.asset_name}`}>Eliminar</button></form></div></div>
     </article>)}</div>
   </div>
 }
@@ -296,30 +309,30 @@ function formatDateTime(value: string) {
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(new Date(value))
 }
 
-function quoteFreshnessLabel(position: ImportedPosition) {
+function quoteFreshnessLabel(position: ImportedPosition, brokerName: string) {
   if (position.quoted_at) {
-    const market = position.market_open === false ? 'mercado cerrado · último precio disponible' : 'cotización consultada a Trii'
+    const market = position.market_open === false ? 'mercado cerrado · último precio disponible' : `cotización consultada a ${brokerName}`
     const delayed = position.quote_delayed ? ' · diferida por el proveedor' : ''
     const time = ` · ${formatDateTime(position.quoted_at)}`
-    const brokerTotal = position.price_source === 'broker' ? 'Saldo total informado por Trii · ' : ''
+    const brokerTotal = position.price_source === 'broker' ? `Saldo total informado por ${brokerName} · ` : ''
     return `${brokerTotal}${market}${delayed}${time}`
   }
-  if (position.price_source === 'broker') return 'Saldo informado por Trii'
-  if (position.price_source === 'derived') return 'Valor calculado con el precio por unidad informado por Trii'
+  if (position.price_source === 'broker') return `Saldo informado por ${brokerName}`
+  if (position.price_source === 'derived') return `Valor calculado con el precio por unidad informado por ${brokerName}`
   return 'Valor informado por el broker'
 }
 
-function QuoteMovementNotice({ positions }: { positions: ImportedPosition[] }) {
-  const changes = positions.filter((position) => position.change_pct !== null && Math.abs(position.change_pct) >= 3)
-  if (!positions.length) return null
+function PortfolioPriceChangeNotice({ changes }: { changes: PortfolioPriceChange[] }) {
+  const relevantChanges = changes.filter((item) => Math.abs(item.changePct) >= 3)
+  if (!relevantChanges.length) return null
   return <section aria-labelledby="portfolio-movements-heading" className="surface-card p-5 sm:p-6">
-    <h2 id="portfolio-movements-heading" className="font-serif text-xl text-ledger-text">Movimientos relevantes</h2>
-    <p className="mt-1 text-sm leading-6 text-ledger-muted">Cambios de 3 % o más entre las dos últimas cotizaciones guardadas. La comparación no representa necesariamente la variación diaria.</p>
-    {changes.length ? <ul className="mt-3 grid gap-2 sm:grid-cols-2">{changes.map((position) => <li key={position.id} className="rounded-xl border border-ledger-line bg-ledger-canvas/60 p-3">
-      <p className="font-semibold text-ledger-text">{position.ticker ?? position.asset_name}</p>
-      <p className={position.change_pct! < 0 ? 'text-red-800' : 'text-ledger-green'}>{position.change_pct! > 0 ? '+' : ''}{position.change_pct!.toLocaleString('es-CO', { maximumFractionDigits: 2 })}% desde la cotización anterior</p>
-      <p className="text-xs text-ledger-muted">{position.currency_code} · {quoteFreshnessLabel(position)}</p>
-    </li>)}</ul> : <p className="mt-3 text-sm text-ledger-muted">No se detectaron cambios de 3 % o más desde la lectura anterior. La comparación estará disponible tras guardar otra cotización.</p>}
+    <h2 id="portfolio-movements-heading" className="font-serif text-xl text-ledger-text">Acciones con cambios de precio</h2>
+    <p className="mt-1 text-sm leading-6 text-ledger-muted">Variaciones de ±3 % o más en acciones y ETF de cualquier origen: cotizaciones de brokers o valores que guardaste manualmente. Comparamos el precio por unidad con la valoración anterior disponible; no implica que el cambio sea diario.</p>
+    <ul className="mt-3 grid gap-2 sm:grid-cols-2">{relevantChanges.map((item) => <li key={item.id} className="rounded-xl border border-ledger-line bg-ledger-canvas/60 p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><p className="font-semibold text-ledger-text">{item.ticker ?? item.assetName}</p><p className={item.changePct < 0 ? 'font-semibold text-red-800' : 'font-semibold text-ledger-green'}>{item.changePct > 0 ? '+' : ''}{item.changePct.toLocaleString('es-CO', { maximumFractionDigits: 2 })}%</p></div>
+      <p className="text-sm text-ledger-muted">{item.assetName} · {item.brokerName} · {item.currencyCode}</p>
+      <p className="text-xs text-ledger-muted">{item.sourceLabel}{item.comparedAt ? ` · comparado desde ${formatDateTime(item.comparedAt)}` : ''}</p>
+    </li>)}</ul>
   </section>
 }
 
