@@ -147,6 +147,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </div>
     </section>
 
+    {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
+
     {totals.size > 0 && <section aria-labelledby="portfolio-total-heading" className="surface-card p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="portfolio-total-heading" className="font-serif text-2xl text-ledger-text">Acumulado de inversiones</h2><p className="mt-1 text-sm text-ledger-muted">{isCurrentSnapshot ? 'Suma posiciones manuales y de todos los brokers por moneda, sin conversiones implícitas.' : `Corte guardado del ${formatDate(`${selectedDay}T12:00:00-05:00`)}; las posiciones manuales muestran su valor actual.`}</p></div></div>
       <div className="mt-4 rounded-2xl border border-ledger-line bg-ledger-canvas/60 p-4 sm:p-5">
@@ -177,8 +179,6 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}</p>
       </li>)}</ul>
     </section>}
-    {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
-
     {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
       <p className="text-sm text-ledger-muted">La evolución necesita dos días con cortes. Incluye hasta 30 días registrados por broker. Las compras y retiros también cambian el valor.</p>
       {history}
