@@ -7,6 +7,7 @@ import { savePortfolioPosition, searchInstruments } from '@/lib/actions/portfoli
 const assetOptions = [['stock', 'Acción'], ['etf', 'ETF'], ['fund', 'Fondo de inversión'], ['crypto', 'Criptoactivo'], ['fixed_income', 'Renta fija'], ['real_estate', 'Inmueble'], ['cash', 'Efectivo'], ['other', 'Otro']] as const
 
 type PositionDraft = {
+  pricing_key?: string | null
   id: string
   asset_name: string
   asset_type: string
@@ -20,8 +21,10 @@ type PositionDraft = {
   notes: string | null
 }
 
-export function PortfolioPositionForm({ position, currency = 'USD', compact = false }: { position?: PositionDraft; currency?: string; compact?: boolean }) {
+export function PortfolioPositionForm({ position, currency = 'USD', compact = false, marketAccess = false }: { marketAccess?: boolean; position?: PositionDraft; currency?: string; compact?: boolean }) {
   const [assetType, setAssetType] = useState(position?.asset_type ?? 'stock')
+  const [code,setCode] = useState(currency)
+  const [symbol,setSymbol] = useState(position?.pricing_key?.startsWith('trii:watch:') ? position.pricing_key.split(':').at(-1)! : position?.ticker ?? '')
   const isFund = assetType === 'fund'
   const query = useRef<HTMLInputElement>(null)
   const [results, setResults] = useState<Awaited<ReturnType<typeof searchInstruments>>>()
@@ -50,17 +53,18 @@ export function PortfolioPositionForm({ position, currency = 'USD', compact = fa
           const form = event.currentTarget.form!
           const name = form.elements.namedItem('asset_name') as HTMLInputElement
           name.value = item.name
+          setSymbol(item.ticker ?? "")
           ;(form.elements.namedItem('ticker') as HTMLInputElement).value = item.figi
           setResults(undefined)
           name.focus()
         }}>Usar este instrumento</button>
       </li>)}</ul>
-      <p>Al elegir una opción se copia el nombre y el identificador FIGI. Después de guardar, abre Posiciones para vincular una fuente de precio compatible.</p>
+      <p>Al elegir una opción se copia el nombre y el identificador FIGI. Verifica el símbolo y mercado antes de activar una fuente de precios.</p>
     </details>}
     <label className="text-sm">{isFund ? 'Nombre del fondo' : 'Activo'}<input className="input mt-1 w-full" name="asset_name" required maxLength={120} defaultValue={position?.asset_name} placeholder={isFund ? 'Nombre y clase del fondo' : 'Ej. Acción o ETF'} /></label>
     <label className="text-sm">Tipo<select className="input mt-1 w-full" name="asset_type" value={assetType} onChange={(event) => { generation.current++; setResults(undefined); setAssetType(event.target.value) }}>{assetOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label className="text-sm">Broker o custodio<input className="input mt-1 w-full" name="broker_name" required maxLength={100} defaultValue={position?.broker_name} placeholder="Entidad donde mantienes la inversión" /></label>
-    <label className="text-sm">{isFund ? 'Identificador del fondo (opcional)' : 'Símbolo o FIGI (opcional)'}<input className="input mt-1 w-full" name="ticker" maxLength={24} defaultValue={position?.ticker ?? ''} /></label>
+    <label className="text-sm">{isFund ? 'Identificador del fondo (opcional)' : 'Símbolo o FIGI (opcional)'}<input className="input mt-1 w-full" name="ticker" onChange={event => setSymbol(event.target.value.toUpperCase())} maxLength={24} defaultValue={position?.ticker ?? ''} /></label>
     {isFund ? <>
       <label className="text-sm">Aporte registrado<input className="input mt-1 w-full" name="contribution_amount" type="number" required min="0.000001" step="any" defaultValue={position?.asset_type === 'fund' ? position.cost_basis : undefined} /><span className="mt-1 block text-xs text-ledger-muted">Monto aportado, en la moneda del fondo.</span></label>
       <label className="text-sm">Fecha del aporte<input className="input mt-1 w-full" name="contribution_date" type="date" required defaultValue={position?.contribution_date ?? undefined} /></label>
@@ -70,7 +74,16 @@ export function PortfolioPositionForm({ position, currency = 'USD', compact = fa
       <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={position?.cost_basis} /></label>
     </>}
     <label className="text-sm">Valor total actual (opcional)<input className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" defaultValue={position?.current_value ?? ''} /><span className="mt-1 block text-xs text-ledger-muted">Valor total que consultaste en tu entidad. Se marcará como manual, no como cotización en vivo.</span></label>
-    <label className="text-sm">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} defaultValue={position?.currency_code ?? currency} placeholder="USD, COP, USDC…" /></label>
+    <label className="text-sm">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="USD, COP, USDC…" /></label>
+    {['stock','etf'].includes(assetType) && ['USD','COP'].includes(code) && <fieldset className="min-w-0 rounded-xl border border-ledger-line p-3 text-sm sm:col-span-2">
+      <legend className="font-semibold">Cotización automática · {code === 'USD' ? 'EE. UU.' : 'Colombia'}</legend>
+      {marketAccess ? <>
+        <label>Símbolo en este mercado<input className="input w-full" name="market_symbol" maxLength={14} value={symbol} onChange={event => setSymbol(event.target.value.toUpperCase())} /></label>
+        <label className="mt-2 flex items-start gap-2"><input key={code + symbol + assetType} type="checkbox" name="follow_price" defaultChecked={Boolean(position?.pricing_key === 'trii:watch:' + (code === 'USD' ? 'us:' : 'local:') + symbol)} />
+          Confirmo el símbolo y mercado. Consultar el precio en cada sincronización de Trii.</label>
+        <p className="mt-1 text-xs">Solo se envía el símbolo. Puedes tener la inversión en otro broker. Si Trii no devuelve un precio compatible se conserva tu valoración.</p>
+      </> : <p>Conecta Trii con permiso de mercado para consultar precios de acciones de otros brokers.</p>}
+    </fieldset>}
     <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={position?.notes ?? ''} rows={2} /></label>
     <button className="btn btn-primary sm:col-span-2 sm:justify-self-start">{position ? 'Guardar posición' : 'Guardar posición manual'}</button>
   </form>

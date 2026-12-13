@@ -109,7 +109,11 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
       if (saveError || !saved) throw new Error('sync_error')
     }
 
-    const imported = await adapter.readPortfolio(tokens, connection.granted_scopes)
+    const {data: requested} = await service.from('portfolio_positions')
+      .select('pricing_key').eq('user_id',connection.user_id).like('pricing_key','trii:watch:%')
+      .order('price_checked_at',{nullsFirst:true}).limit(8)
+    const watch = (requested ?? []).map(row => row.pricing_key!).filter(Boolean)
+    const imported = await adapter.readPortfolio(tokens, connection.granted_scopes, watch)
     const previous = await readPreviousQuotedPositions(service, connection)
     const positions = uniquePositions(imported.positions).map((position) => {
       const prior = previous.get(position.provider_asset_id)
@@ -152,7 +156,7 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
       }
     }
 
-    if (connection.provider === 'trii' && !await refreshShares(service, connection.user_id, positions).catch(() => false)) {
+    if (connection.provider === 'trii' && !await refreshShares(service, connection.user_id, [...positions, ...imported.manualQuotes], watch).catch(() => false)) {
       console.warn('Manual share refresh incomplete')
     }
     succeeded = true

@@ -62,7 +62,7 @@ export async function revokeTriiGrant(token: string) {
   return response.ok
 }
 
-export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
+export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[], watch: string[] = []) {
   const headers = { Authorization: `Bearer ${tokens.access_token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
   const initialized = await mcpRequest('initialize', { protocolVersion: PROTOCOL_VERSIONS[0], capabilities: {}, clientInfo: { name: 'PlaENC', version: '1.0.0' } }, headers, 1)
   const version = initialized.result?.protocolVersion
@@ -219,6 +219,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     position.current_value = null
   }
 
+  const manualQuotes: NormalizedPosition[] = []
   if (granted.has('market:read')) {
     // Funds are not stock quotes. Sending a fund name to a stock quote tool can
     // invalidate the whole response and overwrite a broker-reported balance.
@@ -259,7 +260,28 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
       }
       console.info('Trii quotes', JSON.stringify({ tool: safeToolName(tool.name), applied: diagnostic.applied, rows: diagnostic.rows }))
     }
-    // Keep the payload small enough for an HTTP cookie and a collapsed UI.
+    // Manual requests are quote-only and must never become broker holdings.
+    for (const key of Array.from(new Set(watch)).slice(0, 8)) {
+      if (Date.now() > deadline) break
+      const match = /^trii:watch:(us|local):([A-Z][A-Z0-9.-]{0,13})$/.exec(key)
+      if (!match) continue
+      const [,region,ticker] = match
+      const name = region === 'us' ? 'get_us_stock_quote' : 'get_stock_quote'
+      const tool = marketTools.find(candidate => candidate.name === name)
+      if (!tool?.marketPlans) continue
+      const sample: NormalizedPosition = {
+        provider_asset_id:key, asset_name:ticker, ticker, asset_type:'stock', quantity:1,
+        current_value:null, cost_basis:null, currency_code:region === 'us' ? 'USD' : 'COP',
+      }
+      const call = buildMarketCalls(tool, [sample])[0]
+      if (!call || call.args[region === 'us' ? 'symbol' : 'stock'] !== ticker) continue
+      try {
+        const response = await mcpRequest('tools/call', {name, arguments:call.args}, sessionHeaders, callId++)
+        if (response.result?.isError) continue
+        const stats = applyTriiQuotes(parseStructuredPayload(response.result), [sample], new Date().toISOString())
+        if (stats.applied === 1) manualQuotes.push(sample)
+      } catch { continue }
+    }
     diagnostics.tools = diagnostics.tools.slice(0, 4)
     diagnostics.quoted = quotable.filter(position => position.current_value !== null).length
   }
@@ -277,7 +299,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     }
   }
 
-  return { positions, movements, capturedAt: new Date().toISOString(), diagnostics }
+  return { positions, manualQuotes, movements, capturedAt: new Date().toISOString(), diagnostics }
 }
 
 type McpSchemaField = {
@@ -743,6 +765,7 @@ function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[], fetc
             return names.some(name => keys.has(name))
           })
           if (candidates.length !== 1) reject(candidates.length ? 'ambiguous' : 'no_match')
+          else if (candidates[0].provider_asset_id.startsWith('trii:watch:') && (!currency || symbol.toUpperCase() !== candidates[0].ticker)) reject('no_match')
           else if (currency && candidates[0].currency_code !== currency) reject('currency')
           else if (market && !marketMatchesPosition(candidates[0], market)) reject('market')
           else {

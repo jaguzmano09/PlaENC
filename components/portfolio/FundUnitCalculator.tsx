@@ -54,7 +54,12 @@ export function FundUnitCalculator({ linkCurrency }: {linkCurrency?: string} = {
       <input type="hidden" name="units" value={units} />
       <button type="submit" className="btn btn-primary" disabled={busy || !valid || !quote}>Confirmo clase y moneda {linkCurrency} · Activar actualización</button>
     </> : <>
-    <p className="my-2">Al confirmar se reemplaza el valor total del formulario. Solo se guarda ese monto como valoración manual.</p>
+    {valid && quote && <>
+      <input type="hidden" name="fund_units" value={units} />
+      <label className="my-2 flex items-start gap-2"><input key={quote.key + units} type="checkbox" name="follow_fund" value={quote.key} />
+        Confirmo la clase y moneda. Usar el precio de la SFC al guardar y actualizarlo automáticamente con estas participaciones.</label>
+    </>}
+    <p className="my-2">Para usar solo el valor de hoy, deja la actualización desmarcada y copia el monto al formulario.</p>
     <button type="button" className="btn btn-secondary" disabled={!valid || busy} onClick={event => {
       const input = event.currentTarget.form?.elements.namedItem('current_value')
       if (input instanceof HTMLInputElement) {

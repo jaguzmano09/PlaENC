@@ -100,7 +100,7 @@ export async function savePortfolioPosition(formData: FormData) {
     && new Date(`${contributionDate}T12:00:00Z`).toISOString().slice(0, 10) === contributionDate
     && contributionDate <= todayInBogota()
   const valueRaw = String(formData.get('current_value') ?? '').trim()
-  const currentValue = valueRaw ? Number(valueRaw) : null
+  let currentValue = valueRaw ? Number(valueRaw) : null
   const currencyCode = String(formData.get('currency_code') ?? '').trim().toUpperCase()
   const notes = String(formData.get('notes') ?? '').trim()
 
@@ -112,6 +112,26 @@ export async function savePortfolioPosition(formData: FormData) {
     || !isSupportedCurrency(currencyCode) || notes.length > 500
     || (isFund && (costBasis <= 0 || !validContributionDate))) redirect(`${PORTFOLIO_PATH}?error=invalid`)
 
+  let pricingKey: string | null = null
+  let units: number | null = null
+  let sourceDate: string | null = null
+  if (formData.has('follow_price')) {
+    const symbol = String(formData.get('market_symbol') ?? '').trim().toUpperCase()
+    if (!['stock','etf'].includes(assetType) || !['USD','COP'].includes(currencyCode)
+      || !/^[A-Z][A-Z0-9.-]{0,13}$/.test(symbol) || /^BBG[A-Z0-9]{9}$/.test(symbol)) redirect('/inversiones?error=pricing')
+    pricingKey = 'trii:watch:' + (currencyCode === 'USD' ? 'us:' : 'local:') + symbol
+  } else if (isFund && formData.has('follow_fund')) {
+    const key = String(formData.get('follow_fund'))
+    const [,code,kind] = key.split(':')
+    const quote = await readFundUnit(code,kind)
+    const raw = String(formData.get('fund_units'))
+    units = Number(raw)
+    if (!quote || quote.key !== key || !/^\d+(?:\.\d{1,10})?$/.test(raw) || !(units > 0 && units < 1e14)
+      || units * quote.price >= 1e14) redirect('/inversiones?error=pricing')
+    pricingKey = key
+    currentValue = units * quote.price
+    sourceDate = quote.day + 'T12:00:00-05:00'
+  }
   const existingPosition = id
     ? await supabase.from('portfolio_positions')
       .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at')
@@ -143,8 +163,8 @@ export async function savePortfolioPosition(formData: FormData) {
     contribution_date: contributionDate,
     current_value: currentValue,
     currency_code: currencyCode,
-    valued_at: valuedAt,
-    pricing_key: null, fund_units: null, price_checked_at: null,
+    valued_at: sourceDate ?? valuedAt,
+    pricing_key: pricingKey, fund_units: units, price_checked_at: sourceDate ? new Date().toISOString() : null,
     change_pct: priceChange.change_pct,
     change_compared_at: priceChange.change_compared_at,
     notes: notes || null,

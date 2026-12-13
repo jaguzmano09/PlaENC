@@ -5,7 +5,7 @@ export type PortfolioProviderTokens = { access_token: string; refresh_token: str
 
 export type PortfolioProviderAdapter = {
   refresh: (tokens: PortfolioProviderTokens, scopes: string[]) => Promise<PortfolioProviderTokens>
-  readPortfolio: (tokens: PortfolioProviderTokens, scopes: string[]) => Promise<Awaited<ReturnType<typeof fetchTriiPortfolio>>>
+  readPortfolio: (tokens: PortfolioProviderTokens, scopes: string[], watch?: string[]) => Promise<Awaited<ReturnType<typeof fetchTriiPortfolio>>>
   revoke: (token: string) => Promise<boolean>
 }
 

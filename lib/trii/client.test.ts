@@ -499,3 +499,31 @@ test('does not treat instrument search as a quote source', async () => {
   assert.deepEqual(snapshot.diagnostics.catalog, ['search_stocks'])
   assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 19500)
 })
+
+test('prices an external US symbol separately from broker holdings', async () => {
+  const calls = installMcpMock({
+    quoteTool: {
+      name: 'get_stock_quote', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['stock', 'context'], properties: { stock: { type: 'string' }, context: { type: 'string' } } },
+    },
+    extraTools: [{
+      name: 'get_us_stock_quote', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['symbol', 'context'], properties: { symbol: { type: 'string' }, context: { type: 'string' } } },
+    }],
+    positions: {
+      local: [{ stock: 'ECOPETROL', quantity: 2, currency: 'COP' }],
+      us: [{ stock: 'AAPL', quantity: 3, currency: 'USD' }],
+    },
+    quoteResults: {
+      get_stock_quote: (args: Record<string, unknown>) => ({ content: [{ type: 'text', text: JSON.stringify({ stock: args.stock, currency: 'COP', price: 2200, market_open: true, delayed: false }) }] }),
+      get_us_stock_quote: (args: Record<string, unknown>) => ({ content: [{ type: 'text', text: JSON.stringify({ symbol: args.symbol, currency: 'USD', price: 100, market_open: true, delayed: true }) }] }),
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes, ['trii:watch:us:MSFT', 'trii:watch:us:MSFT', 'trii:watch:us:BAD INPUT'])
+  assert.equal(snapshot.positions.some(row => row.ticker === 'MSFT'), false)
+  assert.equal(snapshot.manualQuotes.length, 1)
+  assert.equal(snapshot.manualQuotes[0].ticker, 'MSFT')
+  assert.equal(snapshot.manualQuotes[0].unit_price, 100)
+  assert.equal(calls.filter(call => call.params?.arguments?.symbol === 'MSFT').length, 1)
+})
