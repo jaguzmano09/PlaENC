@@ -197,6 +197,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {importedPositions.some(p => p.asset_type === 'stock') && <div className="mt-4" aria-labelledby="broker-stocks">
       <h2 id="broker-stocks" className="font-serif text-lg">Acciones en tus brokers</h2>
       <p className="mt-1 text-sm text-ledger-muted">Trii informa cantidades, moneda y, cuando está disponible, el precio por acción o el valor de mercado. Las acciones con cotización confirmada entran en los totales y en el gráfico por valor; las que siguen en «Cotización pendiente» se muestran solo con su cantidad.</p>
+      <p className="mt-1 text-xs leading-5 text-ledger-muted">El corte guarda la hora de sincronización. Si Trii marca la cotización como diferida o el mercado está cerrado, el valor puede corresponder al último precio disponible.</p>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type === 'stock').map(p => <li key={p.id} className="min-w-0 break-words rounded-xl border border-ledger-line bg-ledger-canvas/60 p-4">
         <strong>{p.asset_name}</strong>
         <p className="text-sm">{snapshotById.get(p.snapshot_id)?.broker_name} · {p.provider_asset_id.startsWith('trii:us:') ? 'EE. UU. · ' : p.provider_asset_id.startsWith('trii:local:') ? 'Mercado local · ' : ''}{p.currency_code}</p>

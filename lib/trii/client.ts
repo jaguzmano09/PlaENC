@@ -310,7 +310,9 @@ function readKind(name: string, description?: string): ReadKind | null {
   if (name === 'get_stock_positions') return 'portfolio'
   if (name === 'get_fund_balances') return 'balance'
   if (name === 'list_movements') return 'movements'
-  if (/(order|trade|buy|sell|create|cancel|simulate|history|status|session)/i.test(name)) return null
+  // Analysis, research and news tools can mention prices but are not quote
+  // sources; calling them wastes attempts and, in production, returned errors.
+  if (/(order|trade|buy|sell|create|cancel|simulate|history|status|session|analysis|research|news|sentiment|recommendation|forecast)/i.test(name)) return null
   if (/(quote|price|market_data|marketdata|stock_price|stock_quote|market_snapshot|cotizacion|cotizaciones|precio|precios)/i.test(name)) return 'market'
   // Some catalogues use a generic name such as `lookup_instruments` and only
   // explain in the description that the tool returns current prices.

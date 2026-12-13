@@ -286,20 +286,70 @@ test('recognizes a quote tool by its description when the name is generic', asyn
   assert.equal(snapshot.diagnostics.tools[0]?.tool, 'lookup_instruments')
 })
 
-test('lists unclassified read-only tools when no quote tool is detected', async () => {
+test('applies the observed local stock quote contract', async () => {
+  const calls = installMcpMock({
+    quoteTool: {
+      name: 'get_stock_quote',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        required: ['stock', 'context'],
+        properties: { stock: { type: 'string' }, context: { type: 'string' } },
+      },
+    },
+    positions: {
+      local: [
+        { stock: 'ECOPETROL', quantity: 40, currency: 'COP' },
+        { stock: 'NUCO', quantity: 2, currency: 'COP' },
+      ],
+      us: [],
+    },
+    quoteResult: (args: Record<string, unknown>) => ({
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          stock: args.stock,
+          currency: 'COP',
+          price: args.stock === 'ECOPETROL' ? 2240 : 44140,
+          delayed: false,
+          market_open: true,
+          best_bid: 2235,
+          best_ask: 2245,
+          price_step: 5,
+          limit_price_bands: { lower: 2000, upper: 2500 },
+          auction: null,
+        }),
+      }],
+    }),
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 89600)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'NUCO')?.current_value, 88280)
+  assert.equal(snapshot.diagnostics.tools[0]?.rows, 2)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 2)
+  assert.equal(snapshot.diagnostics.tools[0]?.rejections, undefined)
+  const quoteCalls = calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_stock_quote')
+  assert.equal(quoteCalls.length, 2)
+  assert.ok(quoteCalls.every(call => typeof call.params?.arguments?.stock === 'string' && typeof call.params?.arguments?.context === 'string'))
+})
+
+test('does not treat analysis tools as quote sources', async () => {
   installMcpMock({
     quoteTool: {
-      name: 'get_account_summary',
-      description: 'Returns the member profile summary.',
+      name: 'get_stock_analysis',
+      description: 'Returns an analysis that may mention a reference price.',
       annotations: { readOnlyHint: true },
-      inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
+      inputSchema: {
+        required: ['stock', 'context'],
+        properties: { stock: { type: 'string' }, context: { type: 'string' } },
+      },
     },
   })
   const { fetchTriiPortfolio } = await clientPromise
   const snapshot = await fetchTriiPortfolio(tokens, scopes)
 
   assert.equal(snapshot.diagnostics.marketTools, 0)
-  assert.deepEqual(snapshot.diagnostics.tools, [])
-  assert.deepEqual(snapshot.diagnostics.catalog, ['get_account_summary'])
+  assert.deepEqual(snapshot.diagnostics.catalog, ['get_stock_analysis'])
   assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 19500)
 })
