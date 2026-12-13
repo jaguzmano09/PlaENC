@@ -81,6 +81,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         </div>
         <div className="flex flex-wrap gap-2">
           {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : <>
+            {filters.trii === 'trii_reconnect_required' && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
             <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
             <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
           </>}

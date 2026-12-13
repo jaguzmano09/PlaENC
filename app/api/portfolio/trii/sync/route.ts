@@ -9,7 +9,7 @@ import { portfolioProviderAdapters } from '@/lib/portfolio/provider-adapters'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-type Connection = { id: string; user_id: string; provider: string; broker_name: string; token_ciphertext: string; granted_scopes: string[] }
+type Connection = { id: string; user_id: string; provider: string; broker_name: string; token_ciphertext: string; granted_scopes: string[]; updated_at: string }
 
 export async function POST(request: NextRequest) {
   const trustedOrigin = getTrustedSiteOrigin(request.url)
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login', origin), 303)
   const service = createServiceRoleClient()
-  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
+  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
   if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin), 303)
   const result = await syncConnection(service, data as Connection)
   return NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (!secret) return NextResponse.json({ error: 'Cron authentication unavailable' }, { status: 503 })
   if (!hasValidCronAuthorization(request.headers.get('authorization'), secret)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const service = createServiceRoleClient()
-  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes').order('user_id')
+  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').order('user_id')
   if (error) return NextResponse.json({ error: 'Portfolio sync unavailable' }, { status: 500 })
   let succeeded = 0
   let failed = 0
@@ -50,6 +50,15 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
     const adapter = portfolioProviderAdapters[connection.provider]
     if (!adapter) return { ok: false as const, code: 'provider_not_available' }
     const tokens = await adapter.refresh(original, connection.granted_scopes)
+    if (JSON.stringify(tokens) !== JSON.stringify(original)) {
+      // Persist a rotated refresh token before reading holdings: a later read can fail independently.
+      const { data: saved, error: saveError } = await service.from('portfolio_provider_connections')
+        .update({ token_ciphertext: encryptTriiTokens(tokens), updated_at: new Date().toISOString() })
+        .eq('id', connection.id).eq('user_id', connection.user_id)
+        .eq('updated_at', connection.updated_at)
+        .select('id').maybeSingle()
+      if (saveError || !saved) return { ok: false as const, code: 'sync_error' }
+    }
     const data = await adapter.readPortfolio(tokens, connection.granted_scopes)
     const { data: snapshot, error: snapshotError } = await service.from('portfolio_snapshots')
       .insert({ user_id: connection.user_id, provider: connection.provider, broker_name: connection.broker_name, connection_id: connection.id, captured_at: data.capturedAt }).select('id').single()
@@ -74,9 +83,6 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
       }
     }
 
-    if (JSON.stringify(tokens) !== JSON.stringify(original)) {
-      await service.from('portfolio_provider_connections').update({ token_ciphertext: encryptTriiTokens(tokens), updated_at: new Date().toISOString() }).eq('id', connection.id).eq('user_id', connection.user_id)
-    }
     return { ok: true as const }
   } catch (error) {
     const code = error instanceof Error && ['trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'

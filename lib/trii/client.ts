@@ -17,12 +17,12 @@ export async function refreshTriiTokens(tokens: TriiTokens, grantedScopes: strin
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12_000),
     body: new URLSearchParams({ grant_type: 'refresh_token', client_id: 'https://plaenc.vercel.app/.well-known/oauth-client.json', refresh_token: tokens.refresh_token, resource: 'https://mcp.trii.ws/mcp' }),
   })
-  if (!response.ok) throw new Error('trii_reconnect_required')
+  if (!response.ok) throw new Error(response.status === 400 || response.status === 401 ? 'trii_reconnect_required' : 'trii_provider_unavailable')
   const next = await response.json() as { access_token?: string; refresh_token?: string; expires_in?: number; token_type?: string; scope?: string }
   if (!next.access_token || next.token_type?.toLowerCase() !== 'bearer') throw new Error('trii_reconnect_required')
   const nextScopes = next.scope?.split(/\s+/).filter(Boolean)
   if (nextScopes && (!isReadOnlyGrant(nextScopes) || !nextScopes.includes('portfolio:read')
-    || nextScopes.length !== grantedScopes.length || nextScopes.some((scope) => !grantedScopes.includes(scope)))) throw new Error('trii_reconnect_required')
+    || nextScopes.some((scope) => !grantedScopes.includes(scope)))) throw new Error('trii_reconnect_required')
   return { access_token: next.access_token, refresh_token: next.refresh_token ?? tokens.refresh_token, expires_at: next.expires_in ? Date.now() + next.expires_in * 1000 : null }
 }
 
