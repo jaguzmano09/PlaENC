@@ -20,6 +20,8 @@ Production discovery identified get_stock_positions, get_fund_balances and list_
 
 ## Product outcome
 
+The first production snapshot with stocks was confirmed. The allocation defaults to instrument name and class, so matching labels may combine distinct listings. Unpriced stocks appear by market with quantities. Manual activity is a separate owner-only journal with export and deletion. Reconciliation, automated prices and realized returns remain pending.
+
 OpenFIGI candidate search returns up to 20 first-page matches. Confirmation copies the name and identifier to the manual form. The identifier is editable and cannot be trusted for automatic pricing without a fresh identity, market and currency check.
 
 Production stock discovery returned local and us arrays with stock, quantity and currency. Use market-specific IDs and preserve missing valuations as null. Historical charts use at most 30 daily cuts per connection and exclude manual positions.

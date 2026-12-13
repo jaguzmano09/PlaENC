@@ -776,6 +776,12 @@ export type Database = {
         Update: { archived_at?: string | null; created_at?: string; currency_code?: string; description?: string | null; end_date?: string | null; expected_amount?: number | null; expected_amount_kind?: string; id?: string; interval_days?: number | null; name?: string; paused_at?: string | null; recurrence?: string; start_date?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
+      portfolio_manual_activity: {
+        Row: { id: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
+        Insert: { id?: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
+        Update: never
+        Relationships: []
+      }
       portfolio_positions: {
         Row: { asset_name: string; asset_type: string; broker_name: string; contribution_date: string | null; cost_basis: number; created_at: string; currency_code: string; current_value: number | null; id: string; notes: string | null; quantity: number; ticker: string | null; updated_at: string; user_id: string; valued_at: string | null }
         Insert: { asset_name: string; asset_type: string; broker_name: string; contribution_date?: string | null; cost_basis: number; created_at?: string; currency_code: string; current_value?: number | null; id?: string; notes?: string | null; quantity: number; ticker?: string | null; updated_at?: string; user_id: string; valued_at?: string | null }

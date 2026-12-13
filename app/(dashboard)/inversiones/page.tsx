@@ -1,7 +1,7 @@
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { formatMoney } from '@/lib/finance/currency'
-import { deletePortfolioPosition } from '@/lib/actions/portfolio'
+import { deletePortfolioPosition, recordActivity } from '@/lib/actions/portfolio'
 import { todayInBogota } from '@/lib/date-utils'
 import { PortfolioAllocationChart, type AllocationPosition } from '@/components/portfolio/PortfolioAllocationChart'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
@@ -49,6 +49,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
   const snapshotById = new Map(selectedSnapshots.map((snapshot) => [snapshot.id, snapshot]))
   const today = todayInBogota()
+  const activity = await supabase.from('portfolio_manual_activity').select('*').order('occurred_at',{ascending:false}).limit(50)
   const history = await Promise.all(latestSnapshots.map(async broker => {
     const days = new Map<string,string>()
     for (const cut of snapshots) {
@@ -112,14 +113,14 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     ...copEstimate.usedRates.map((rate) => [rate.currency, { rateToCop: rate.rateToCop, rateDate: rate.rateDate }]),
   ]) as Record<string, { rateToCop: number; rateDate: string }>
   const allocationPositions: AllocationPosition[] = [
-    ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value })) : []),
-    ...importedPositions.map(item => ({ id: item.id, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
+    ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value })) : []),
+    ...importedPositions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
   ]
 
   return <div className="mx-auto max-w-5xl space-y-6">
     <WorkspacePageHeader guide={["Importa tus posiciones o agrégalas manualmente. Evita incluir el mismo activo dos veces para el mismo broker.","Revisa la fecha del corte y compara por moneda. El equivalente COP es informativo y solo está completo si todas las posiciones tienen valoración y tasa de referencia.","Las posiciones manuales conservan su valor actual incluso al consultar cortes anteriores."]} title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
-    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'csv' ? 'Posiciones importadas.' : 'Posición guardada.'}</p>}
+    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
     {filters.trii && <p role={filters.trii === 'connected' || filters.trii === 'synced' || filters.trii === 'disconnected' ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
 
@@ -166,6 +167,16 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {isCurrentSnapshot && <p className="mt-3 text-xs leading-5 text-ledger-muted">Para evitar duplicar una posición, no la ingreses manualmente si ya aparece importada desde un broker conectado. Los valores de distintos brokers se agrupan solo cuando usan la misma moneda.</p>}
     </section>}
 
+    {importedPositions.some(p => p.asset_type === 'stock') && <section className="surface-card p-5 sm:p-6" aria-labelledby="broker-stocks">
+      <h2 id="broker-stocks" className="font-serif text-xl">Acciones en tus brokers</h2>
+      <p className="mt-1 text-sm text-ledger-muted">Las acciones sin precio todavía no cuentan en el total ni en la distribución por valor.</p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type === 'stock').map(p => <li key={p.id} className="min-w-0 break-words rounded-xl border border-ledger-line bg-ledger-canvas/60 p-4">
+        <strong>{p.asset_name}</strong>
+        <p className="text-sm">{snapshotById.get(p.snapshot_id)?.broker_name} · {p.provider_asset_id.startsWith('trii:us:') ? 'EE. UU. · ' : p.provider_asset_id.startsWith('trii:local:') ? 'Mercado local · ' : ''}{p.currency_code}</p>
+        <p className="my-2 text-xl font-semibold text-ledger-green">{p.quantity.toLocaleString('es-CO',{maximumFractionDigits:12})} {p.quantity === 1 ? 'acción' : 'acciones'}</p>
+        <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}</p>
+      </li>)}</ul>
+    </section>}
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
     {snapshots.length > 0 && <section aria-labelledby="history-heading" className="surface-card p-5 sm:p-6">
@@ -176,7 +187,29 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
 
     {movements.length > 0 && <section aria-labelledby="activity-heading" className="surface-card p-5 sm:p-6"><h2 id="activity-heading" className="font-serif text-xl text-ledger-text">Actividad importada</h2><p className="mt-1 text-sm text-ledger-muted">Compras y ventas consultadas a tus brokers. No crean transacciones ni cambian presupuestos de PlaENC.</p><ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul></section>}
 
-    {importedPositions.length > 0 && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Si el broker informa unidades sin precio, verás la posición sin valoración. Se incluirá en el gráfico cuando tenga valor de mercado.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}<Performance cost={item.cost_basis === null ? 0 : item.cost_basis * item.quantity} value={item.current_value} code={item.currency_code} /></article>})}</div></section>}
+    {importedPositions.some(p => p.asset_type !== "stock") && <section aria-labelledby="imported-positions-heading" className="surface-card p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="imported-positions-heading" className="font-serif text-xl text-ledger-text">Posiciones importadas</h2><p className="mt-1 text-sm text-ledger-muted">Si el broker informa unidades sin precio, verás la posición sin valoración. Se incluirá en el gráfico cuando tenga valor de mercado.</p></div></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type !== "stock").map((item) => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold text-ledger-text">{item.asset_name}{item.ticker && <span className="ml-2 text-sm font-normal text-ledger-muted">{item.ticker}</span>}</h3><span className="text-xs text-ledger-muted">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? snapshot?.provider ?? 'Broker'} · corte {snapshot ? formatDate(snapshot.captured_at) : 'guardado'}</p><p className="mt-2 text-sm">Valor actual: <strong>{item.current_value === null ? 'Sin valoración' : formatMoney(item.current_value, item.currency_code)}</strong></p>{item.cost_basis !== null && <p className="text-xs text-ledger-muted">Costo promedio: {formatMoney(item.cost_basis, item.currency_code)} por unidad</p>}<Performance cost={item.cost_basis === null ? 0 : item.cost_basis * item.quantity} value={item.current_value} code={item.currency_code} /></article>})}</div></section>}
+
+    <section id="manual-activity" className="surface-card scroll-mt-24 p-5">
+      <h2 className="font-serif text-xl">Registro manual de operaciones</h2>
+      <p className="my-2 text-sm">Este historial es independiente. Actualiza también la posición manual para reflejar la operación en tu portafolio. Los cortes del broker y tus presupuestos se mantienen separados.</p>
+      <details><summary className="cursor-pointer font-medium">Registrar operación</summary>
+        <form action={recordActivity} className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label>Operación<select className="input w-full" name="movement_type"><option value="buy">Compra</option><option value="sell">Venta</option><option value="deposit">Aporte</option><option value="withdrawal">Retiro</option></select></label>
+          <label>Fecha<input className="input w-full" type="date" max={today} defaultValue={today} name="occurred_at" required /></label>
+          <label>Broker<input className="input w-full" name="broker_name" maxLength={100} required /></label>
+          <label>Activo<input className="input w-full" name="asset_name" maxLength={120} required /></label>
+          <label>Monto total<input className="input w-full" type="number" min="0.000001" step="any" name="amount" required /></label>
+          <label>Moneda<input className="input w-full" name="currency_code" defaultValue="COP" maxLength={5} required /></label>
+          <label>Unidades (opcional)<input className="input w-full" type="number" min="0.0000000001" step="any" name="quantity" /></label>
+          <button className="btn btn-primary">Guardar operación</button>
+        </form>
+      </details>
+      <p className="mt-3 text-sm">{activity.error ? 'No se pudo consultar el historial.' : activity.data?.length ? 'Últimas 50 operaciones manuales' : 'Todavía no hay operaciones manuales.'}</p>
+      {activity.data?.map(row => <form key={row.id} action={recordActivity} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
+        <span className="break-words">{row.occurred_at} · {movementLabel(row.movement_type)} · {row.broker_name} · {row.asset_name} · {formatMoney(row.amount,row.currency_code)} {row.currency_code}{row.quantity && ' · ' + row.quantity + ' unidades'}</span>
+        <button className="btn btn-secondary" name="remove" value={row.id}>Eliminar registro</button>
+      </form>)}
+    </section>
 
     <section id="add-position" className="surface-card scroll-mt-24 p-5 sm:p-6">
       <h2 className="font-serif text-2xl text-ledger-text">Agregar posición manual</h2>

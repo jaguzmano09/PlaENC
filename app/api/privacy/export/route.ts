@@ -18,7 +18,7 @@ export async function GET() {
       .select('provider, broker_name, connected_at, granted_scopes')
       .eq('user_id', owner)
     if (providerConnectionError) throw new Error('export_unavailable')
-    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, preferences, rules, guides, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, snapshots, snapshotPositions, providerMovements] = await Promise.all([
+    const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, preferences, rules, guides, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, portfolioManualActivity, snapshots, snapshotPositions, providerMovements] = await Promise.all([
       readAll<Tables<'accounts'>>((from, to) => supabase.from('accounts').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'wallets'>>((from, to) => supabase.from('wallets').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'categories'>>((from, to) => supabase.from('categories').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -44,6 +44,7 @@ export async function GET() {
       readAll<{ event_name: string; occurred_at: string }>((from, to) => supabase.rpc('export_my_product_events', { p_offset: from, p_limit: to - from + 1 })),
       readAll<Tables<'recurring_obligations'>>((from, to) => supabase.from('recurring_obligations').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'portfolio_positions'>>((from, to) => supabase.from('portfolio_positions').select('*').eq('user_id', owner).order('id').range(from, to)),
+      readAll<Tables<'portfolio_manual_activity'>>((from, to) => supabase.from('portfolio_manual_activity').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'portfolio_snapshots'>>((from, to) => supabase.from('portfolio_snapshots').select('*').eq('user_id', owner).order('captured_at').range(from, to)),
       readAll<Tables<'portfolio_snapshot_positions'>>((from, to) => supabase.from('portfolio_snapshot_positions').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'portfolio_provider_movements'>>((from, to) => supabase.from('portfolio_provider_movements').select('*').eq('user_id', owner).order('occurred_at').range(from, to)),
@@ -57,7 +58,7 @@ export async function GET() {
       duplicateReviews, emailSources, budgetRolloverReviews: rolloverReviews, stores, shoppingLists, shoppingItems,
       priceHistory, yieldConfigs, yieldRates, shoppingPurchaseDrafts: purchaseDrafts, shoppingPurchaseDraftLines,
       documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents, recurringObligations,
-      portfolioPositions, portfolioSnapshots: snapshots, portfolioSnapshotPositions: snapshotPositions,
+      portfolioPositions, portfolioManualActivity, portfolioSnapshots: snapshots, portfolioSnapshotPositions: snapshotPositions,
       portfolioProviderMovements: providerMovements, portfolioProviderConnections: providerConnections,
     }
     return new Response(JSON.stringify(data, null, 2), {

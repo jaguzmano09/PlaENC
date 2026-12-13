@@ -7,6 +7,25 @@ import { isSupportedCurrency } from '@/lib/finance/currency'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 
+export async function recordActivity(form: FormData) {
+  const db = await createClient()
+  const { data: { user } } = await db.auth.getUser()
+  if (!user) redirect('/login')
+  const get = (key: string) => String(form.get(key) ?? '').trim()
+  const currency_code = get('currency_code').toUpperCase()
+  if (!get('remove') && !isSupportedCurrency(currency_code)) redirect('/inversiones?error=activity')
+  const { error } = get('remove')
+    ? await db.from('portfolio_manual_activity').delete().eq('user_id',user.id).eq('id',get('remove'))
+    : await db.from('portfolio_manual_activity').insert({
+      user_id: user.id, broker_name: get('broker_name'), asset_name: get('asset_name'),
+      movement_type: get('movement_type'), occurred_at: get('occurred_at'), currency_code,
+      amount: Number(get('amount')), quantity: get('quantity') ? Number(get('quantity')) : null,
+    })
+  if (error) redirect('/inversiones?error=activity')
+  revalidatePath('/inversiones')
+  redirect('/inversiones#manual-activity')
+}
+
 export async function searchInstruments(query: string, type: string) {
   if (typeof query !== 'string' || query.trim().length < 3 || query.length > 80 || !['stock','fund','etf'].includes(type)) return null
   const db = await createClient()
