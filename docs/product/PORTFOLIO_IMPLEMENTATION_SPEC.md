@@ -14,6 +14,8 @@ Trii MCP diagnosis (2026-12-12): After reauthorization, the owner still received
 
 Production logs subsequently confirmed HTTP 400 during initialization before tool discovery. The client now proposes MCP 2025-11-25, sends the negotiated version on subsequent requests, acknowledges initialization even without a session ID and matches responses by request ID. Synthetic stateful and stateless exchanges passed. A production import is still required to establish whether this resolves the rejection and whether holdings match.
 
+The next production attempt reached tool discovery. The client now follows catalogue pagination and restricts matching to scoped read operations. Required scalar arguments must have a schema constant, default or single choice. Discovery failures record bounded technical names and required keys without argument values. Confirm the actual tool contract and first complete import before marking the connector ready.
+
 ## Product outcome
 
 Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.

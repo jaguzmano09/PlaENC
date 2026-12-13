@@ -2,8 +2,6 @@ import 'server-only'
 
 const MCP_URL = 'https://mcp.trii.ws/mcp'
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
-const DISALLOWED_TOOL = /(order|cancel|trade|buy|sell|place|create|execute|transfer)/i
-const READ_TOOL = /(portfolio|balance|holding|position|profit|movement|transaction|account)/i
 const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read'])
 
 export type TriiTokens = { access_token: string; refresh_token: string | null; expires_at: number | null }
@@ -42,36 +40,62 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   const sessionId = initialized.sessionId
   const sessionHeaders = { ...headers, 'MCP-Protocol-Version': version, ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) }
   await mcpNotification('notifications/initialized', sessionHeaders)
-  const listed = await mcpRequest('tools/list', {}, sessionHeaders, 2)
-  const tools = Array.isArray(listed.result?.tools)
-    ? listed.result.tools.filter((tool): tool is McpTool => !!tool && typeof tool === 'object' && 'name' in tool && typeof tool.name === 'string')
-    : []
+  const tools = new Map<string, McpTool>()
+  let cursor: string | undefined
+  for (let page = 0; page < 8; page++) {
+    const listed = await mcpRequest('tools/list', cursor ? { cursor } : {}, sessionHeaders, 2 + page)
+    if (!Array.isArray(listed.result?.tools)) throw new Error('trii_provider_unavailable')
+    for (const tool of listed.result.tools) {
+      if (typeof tool?.name === 'string') tools.set(tool.name, tool)
+    }
+    const next = listed.result.nextCursor
+    if (!next) break
+    if (typeof next !== 'string' || next === cursor || page === 7) throw new Error('trii_provider_unavailable')
+    cursor = next
+  }
   const granted = new Set(scopes)
-  const readable = tools.filter((tool) => READ_TOOL.test(tool.name) && !DISALLOWED_TOOL.test(tool.name)
-    && (!Array.isArray(tool.required) || tool.required.length === 0)
-    && (!Array.isArray(tool.inputSchema?.required) || tool.inputSchema.required.length === 0))
-  if (!readable.length) throw new Error('trii_read_tools_unavailable')
+  const readable = Array.from(tools.values()).flatMap(tool => {
+    const kind = readKind(tool.name)
+    if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) return []
+    const args: Record<string, string | number | boolean> = {}
+    for (const key of [...(tool.required ?? []), ...(tool.inputSchema?.required ?? [])]) {
+      if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return []
+      const field = tool.inputSchema?.properties?.[key]
+      const value = field?.const ?? field?.default ?? (field?.enum?.length === 1 ? field.enum[0] : undefined)
+      if (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number') return []
+      args[key] = value
+    }
+    return [{ name: tool.name, kind, args }]
+  })
+  if (!readable.some(tool => tool.kind === 'portfolio')) {
+    const identifier = (name: string) => /^[a-z][a-z_.-]{0,64}$/i.test(name) ? name : '?'
+    console.warn('Trii MCP discovery', JSON.stringify(Array.from(tools.values()).slice(0, 40).map(tool => ({
+      name: identifier(tool.name), required: (tool.inputSchema?.required ?? tool.required ?? []).slice(0, 10).map(identifier),
+    }))))
+    throw new Error('trii_read_tools_unavailable')
+  }
 
   const positions: NormalizedPosition[] = []
   const movements: NormalizedMovement[] = []
   let portfolioRead = false
   let callId = 10
   for (const tool of readable) {
-    if (tool.name.match(/portfolio|holding|position/i)) {
+    if (tool.kind === 'portfolio') {
       if (!granted.has('portfolio:read')) continue
       try {
-        const result = await mcpRequest('tools/call', { name: tool.name, arguments: {} }, sessionHeaders, callId++)
-        const recognized = collectRows(result.result, positions, movements)
+        const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
+        if (result.result?.isError) throw new Error('trii_provider_unavailable')
+        const recognized = collectRows(result.result, positions, [])
         portfolioRead = portfolioRead || recognized
       } catch (error) {
         if (error instanceof Error && error.message.startsWith('trii_')) throw error
         throw new Error('trii_portfolio_format_unavailable')
       }
-    } else if (/movement|transaction/i.test(tool.name)) {
+    } else if (tool.kind === 'movements') {
       if (!granted.has('movements:read')) continue
       try {
-        const result = await mcpRequest('tools/call', { name: tool.name, arguments: {} }, sessionHeaders, callId++)
-        collectRows(result.result, positions, movements)
+        const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
+        if (!result.result?.isError) collectRows(result.result, [], movements)
       } catch { /* Activity is supplemental; do not lose a valid holdings snapshot. */ }
     }
   }
@@ -79,7 +103,19 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   return { positions, movements: granted.has('movements:read') ? movements : [], capturedAt: new Date().toISOString() }
 }
 
-type McpTool = { name: string; inputSchema?: { required?: string[] }; required?: string[] }
+type McpTool = {
+  name: string
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
+  inputSchema?: { required?: string[]; properties?: Record<string, { default?: unknown; const?: unknown; enum?: unknown[] }> }
+  required?: string[]
+}
+
+function readKind(name: string) {
+  const key = name.replace(/[-_.]/g, '').toLowerCase()
+  if (/^(trii)?(get|list|read|fetch|consultar|obtener|listar)?(my|user|mi|account)?(portfolio|portafolio|holdings|positions|posiciones|inversiones)(positions|holdings|details|assets|read)?$/.test(key)) return 'portfolio'
+  if (/^(trii)?(get|list|read|fetch|consultar|obtener|listar)?(my|user|mi|account)?(movements|transactions|movimientos|transacciones)(read)?$/.test(key)) return 'movements'
+  return null
+}
 type McpResponse = { result?: { tools?: unknown; [key: string]: unknown }; error?: unknown; sessionId: string | null }
 
 async function mcpRequest(method: string, params: Record<string, unknown>, headers: Record<string, string>, id: number) {

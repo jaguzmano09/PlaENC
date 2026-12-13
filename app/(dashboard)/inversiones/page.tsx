@@ -214,7 +214,7 @@ function triiMessage(status: string) {
     error: 'No pudimos completar la conexión con Trii. Intenta de nuevo más tarde.',
     sync_error: 'No se pudo actualizar el portafolio. Conservamos el último corte disponible.',
     trii_reconnect_required: 'Trii requiere que vuelvas a autorizar el acceso de lectura.',
-    trii_read_tools_unavailable: 'Trii no publicó una herramienta de lectura compatible para esta cuenta.',
+    trii_read_tools_unavailable: 'PlaENC inició la conexión con Trii, pero aún no pudo consultar tus inversiones. Conservamos el último corte si existe. No necesitas volver a enlazar la cuenta.',
     trii_initialize_failed: 'No se pudo iniciar la sesión de consulta con Trii. Tus posiciones guardadas se conservan. Puedes seguir usando el registro manual.',
     trii_provider_unavailable: 'Trii no respondió correctamente a la consulta. Intenta actualizar más tarde.',
     trii_vault_unavailable: 'No pudimos acceder de forma segura a la conexión. Contacta soporte privado.',
