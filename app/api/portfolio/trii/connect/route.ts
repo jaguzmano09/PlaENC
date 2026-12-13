@@ -6,7 +6,7 @@ import { getTrustedSiteOrigin } from '@/lib/site-origin'
 const AUTHORIZATION_ENDPOINT = 'https://connect.trii.ws/oauth2/authorize'
 const CLIENT_ID = 'https://plaenc.vercel.app/.well-known/oauth-client.json'
 const RESOURCE = 'https://mcp.trii.ws/mcp'
-const SCOPES = ['balance:read', 'portfolio:read', 'movements:read']
+const SCOPES = ['balance:read', 'portfolio:read', 'movements:read', 'market:read']
 const COOKIE_PATH = '/api/portfolio/trii'
 
 export async function GET(request: Request) {

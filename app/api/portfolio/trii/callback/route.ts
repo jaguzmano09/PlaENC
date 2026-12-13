@@ -8,7 +8,7 @@ import { getTrustedSiteOrigin } from '@/lib/site-origin'
 
 const TOKEN_ENDPOINT = 'https://connect.trii.ws/oauth2/token'
 const CLIENT_ID = 'https://plaenc.vercel.app/.well-known/oauth-client.json'
-const REQUESTED_SCOPES = ['balance:read', 'portfolio:read', 'movements:read']
+const REQUESTED_SCOPES = ['balance:read', 'portfolio:read', 'movements:read', 'market:read']
 const COOKIE_PATH = '/api/portfolio/trii'
 type TriiTokenResponse = { access_token?: string; refresh_token?: string; token_type?: string; expires_in?: number; scope?: string }
 

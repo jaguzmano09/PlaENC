@@ -2,7 +2,7 @@ import 'server-only'
 
 const MCP_URL = 'https://mcp.trii.ws/mcp'
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
-const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read'])
+const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read', 'market:read'])
 
 export type TriiTokens = { access_token: string; refresh_token: string | null; expires_at: number | null }
 export type NormalizedPosition = { provider_asset_id: string; asset_name: string; asset_type: 'stock' | 'etf' | 'crypto' | 'fixed_income' | 'real_estate' | 'cash' | 'other'; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string }
