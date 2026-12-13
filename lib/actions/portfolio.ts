@@ -7,6 +7,28 @@ import { isSupportedCurrency } from '@/lib/finance/currency'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 
+export async function searchInstruments(query: string, type: string) {
+  if (typeof query !== 'string' || query.trim().length < 3 || query.length > 80 || !['stock','fund','etf'].includes(type)) return null
+  const db = await createClient()
+  if (!(await db.auth.getUser()).data.user) return null
+  try {
+    const response = await fetch('https://api.openfigi.com/v3/search', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: query.trim(), securityType2: type === 'stock' ? 'Common Stock' : 'Mutual Fund' }),
+      signal: AbortSignal.timeout(6500), cache: 'no-store',
+    })
+    if (!response.ok) return null
+    const { data } = await response.json()
+    if (!Array.isArray(data)) return null
+    return data.flatMap((item: Record<string,unknown>) => {
+      const { name, figi, ticker, exchCode, securityType } = item
+      if (typeof name !== 'string' || name.length > 120 || typeof figi !== 'string' || !/^BBG[A-Z0-9]{9}$/.test(figi)
+        || typeof securityType !== 'string' || (type === 'stock' ? securityType !== 'Common Stock' : type === 'fund' ? securityType === 'ETP' : securityType !== 'ETP')) return []
+      return [{ name, figi, ticker: typeof ticker === 'string' ? ticker : '', exchange: typeof exchCode === 'string' ? exchCode : '', securityType }]
+    }).slice(0,20)
+  } catch { return null }
+}
+
 export async function importPositions(form: FormData) {
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()

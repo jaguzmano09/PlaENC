@@ -82,6 +82,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
+Manual stock, fund and ETF entry includes an optional [OpenFIGI](https://www.openfigi.com/api/documentation) search. It sends the search and security type on explicit request. Selecting a result copies its name and FIGI into editable fields. This identifies candidates only and supplies no prices.
+
 Trii stock quantities can arrive without prices. They remain visible outside valued totals. Historical charts use saved broker cuts by currency.
 
 The CSV template previews up to 100 manual positions across brokers before a single insert. Use semicolons and decimal points. Open-position comparisons use known positive costs and known valuations per currency. They exclude dividends and closed positions.

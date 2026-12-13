@@ -20,6 +20,8 @@ Production discovery identified get_stock_positions, get_fund_balances and list_
 
 ## Product outcome
 
+OpenFIGI candidate search returns up to 20 first-page matches. Confirmation copies the name and identifier to the manual form. The identifier is editable and cannot be trusted for automatic pricing without a fresh identity, market and currency check.
+
 Production stock discovery returned local and us arrays with stock, quantity and currency. Use market-specific IDs and preserve missing valuations as null. Historical charts use at most 30 daily cuts per connection and exclude manual positions.
 
 Live discovery reached fund decoding. Incomplete holdings block publication of the whole cut. Template imports check existing manual positions before insertion but cannot prevent concurrent duplicate submissions. Cost comparisons use aggregate gain divided by comparable cost in each currency.
