@@ -801,15 +801,15 @@ export type Database = {
         Relationships: []
       }
       portfolio_snapshot_positions: {
-        Row: { asset_name: string; asset_type: string; cost_basis: number | null; created_at: string; currency_code: string; current_value: number | null; id: string; provider_asset_id: string; quantity: number; snapshot_id: string; ticker: string | null; user_id: string }
-        Insert: { asset_name: string; asset_type: string; cost_basis?: number | null; created_at?: string; currency_code: string; current_value?: number | null; id?: string; provider_asset_id: string; quantity: number; snapshot_id: string; ticker?: string | null; user_id: string }
-        Update: { asset_name?: string; asset_type?: string; cost_basis?: number | null; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; provider_asset_id?: string; quantity?: number; snapshot_id?: string; ticker?: string | null; user_id?: string }
+        Row: { asset_name: string; asset_type: string; change_compared_at: string | null; change_pct: number | null; cost_basis: number | null; created_at: string; currency_code: string; current_value: number | null; id: string; market_open: boolean | null; price_source: string | null; provider_asset_id: string; quantity: number; quote_delayed: boolean | null; quoted_at: string | null; snapshot_id: string; ticker: string | null; unit_price: number | null; user_id: string }
+        Insert: { asset_name: string; asset_type: string; change_compared_at?: string | null; change_pct?: number | null; cost_basis?: number | null; created_at?: string; currency_code: string; current_value?: number | null; id?: string; market_open?: boolean | null; price_source?: string | null; provider_asset_id: string; quantity: number; quote_delayed?: boolean | null; quoted_at?: string | null; snapshot_id: string; ticker?: string | null; unit_price?: number | null; user_id: string }
+        Update: { asset_name?: string; asset_type?: string; change_compared_at?: string | null; change_pct?: number | null; cost_basis?: number | null; created_at?: string; currency_code?: string; current_value?: number | null; id?: string; market_open?: boolean | null; price_source?: string | null; provider_asset_id?: string; quantity?: number; quote_delayed?: boolean | null; quoted_at?: string | null; snapshot_id?: string; ticker?: string | null; unit_price?: number | null; user_id?: string }
         Relationships: []
       }
       portfolio_provider_connections: {
-        Row: { broker_name: string; connected_at: string; granted_scopes: string[]; id: string; provider: string; token_ciphertext: string; token_key_version: number; updated_at: string; user_id: string }
-        Insert: { broker_name?: string; connected_at?: string; granted_scopes: string[]; id?: string; provider?: string; token_ciphertext: string; token_key_version?: number; updated_at?: string; user_id: string }
-        Update: { broker_name?: string; connected_at?: string; granted_scopes?: string[]; id?: string; provider?: string; token_ciphertext?: string; token_key_version?: number; updated_at?: string; user_id?: string }
+        Row: { broker_name: string; connected_at: string; consecutive_failures: number; granted_scopes: string[]; id: string; last_error_code: string | null; last_success_at: string | null; last_sync_at: string | null; provider: string; sync_lock_token: string | null; sync_locked_until: string | null; token_ciphertext: string; token_key_version: number; updated_at: string; user_id: string }
+        Insert: { broker_name?: string; connected_at?: string; consecutive_failures?: number; granted_scopes: string[]; id?: string; last_error_code?: string | null; last_success_at?: string | null; last_sync_at?: string | null; provider?: string; sync_lock_token?: string | null; sync_locked_until?: string | null; token_ciphertext: string; token_key_version?: number; updated_at?: string; user_id: string }
+        Update: { broker_name?: string; connected_at?: string; consecutive_failures?: number; granted_scopes?: string[]; id?: string; last_error_code?: string | null; last_success_at?: string | null; last_sync_at?: string | null; provider?: string; sync_lock_token?: string | null; sync_locked_until?: string | null; token_ciphertext?: string; token_key_version?: number; updated_at?: string; user_id?: string }
         Relationships: []
       }
       support_requests: {
@@ -1301,6 +1301,9 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number }
         Returns: { event_name: string; occurred_at: string }[]
       }
+      try_claim_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_force?: boolean; p_min_interval_seconds?: number; p_lease_seconds?: number }; Returns: boolean }
+      finish_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_succeeded: boolean; p_error_code?: string | null }; Returns: boolean }
+      admin_portfolio_sync_health: { Args: never; Returns: { privacy_threshold_met: boolean; connections: number | null; connected_people: number | null; successful_24h: number | null; failing: number | null; stale_48h: number | null }[] }
     }
     Enums: {
       rule_match_type: "contains" | "exact" | "regex"

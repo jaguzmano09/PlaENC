@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { hasValidCronAuthorization } from '@/lib/security/cron-auth'
+import { hasValidPortfolioCronSignature } from '@/lib/security/portfolio-cron-auth'
 import { getTrustedSiteOrigin } from '@/lib/site-origin'
 import { decryptTriiTokens, encryptTriiTokens } from '@/lib/trii/vault'
 import type { NormalizedMovement, NormalizedPosition, TriiTokens } from '@/lib/trii/client'
@@ -10,96 +12,178 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 type Connection = { id: string; user_id: string; provider: string; broker_name: string; token_ciphertext: string; granted_scopes: string[]; updated_at: string }
+type SyncResult = { ok: true; skipped?: 'sync_in_progress' | 'sync_throttled' } | { ok: false; code: string }
 
 export async function POST(request: NextRequest) {
-  const trustedOrigin = getTrustedSiteOrigin(request.url)
-  const origin = trustedOrigin ?? 'https://plaenc.vercel.app'
-  if (!trustedOrigin || request.headers.get('origin') !== trustedOrigin) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
+  const origin = getTrustedSiteOrigin(request.url)
+  if (!origin || request.headers.get('origin') !== origin) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login', origin), 303)
+
   const service = createServiceRoleClient()
-  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
+  const { data, error } = await service.from('portfolio_provider_connections')
+    .select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at')
+    .eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
   if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin), 303)
+
   const result = await syncConnection(service, data as Connection, true)
-  const response = NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
-  if (result.ok && 'diagnostics' in result && result.diagnostics) {
-    // Short-lived, owner-only diagnostics. They explain quote discovery without
-    // storing amounts, position names or tokens. Browsers cap cookie size, so an
-    // oversized payload is dropped instead of breaking the redirect.
-    const value = Buffer.from(JSON.stringify(result.diagnostics)).toString('base64url')
-    if (value.length <= 3800) {
-      response.cookies.set('trii_diag', value, {
-        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/inversiones', maxAge: 3600,
-      })
-    }
-  }
+  const status = result.ok ? result.skipped ?? 'synced' : result.code
+  const response = NextResponse.redirect(new URL(`/inversiones?trii=${encodeURIComponent(status)}`, origin), 303)
+  response.cookies.set('trii_diag', '', { httpOnly: true, maxAge: 0, path: '/inversiones', sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
   return response
 }
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  if (!secret) return NextResponse.json({ error: 'Cron authentication unavailable' }, { status: 503 })
-  if (!hasValidCronAuthorization(request.headers.get('authorization'), secret)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const bearerSecret = process.env.CRON_SECRET
+  const bearerValid = bearerSecret ? hasValidCronAuthorization(request.headers.get('authorization'), bearerSecret) : false
+  if (!bearerValid && !verifyPortfolioCronRequest(request)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+
   const service = createServiceRoleClient()
-  const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').order('user_id')
+  const { data, error } = await service.from('portfolio_provider_connections')
+    .select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at')
+    .order('last_sync_at', { ascending: true, nullsFirst: true })
+    .order('connected_at', { ascending: true })
   if (error) return NextResponse.json({ error: 'Portfolio sync unavailable' }, { status: 500 })
+
   let succeeded = 0
   let failed = 0
-  for (const connection of (data ?? []) as Connection[]) {
-    const result = await syncConnection(service, connection, false)
-    if (result.ok) succeeded++
-    else failed++
+  let skipped = 0
+  let processed = 0
+  const connections = (data ?? []) as Connection[]
+  const deadline = Date.now() + 45_000
+  while (processed < connections.length && Date.now() < deadline) {
+    const batch = connections.slice(processed, processed + 2)
+    const results = await Promise.all(batch.map((connection) => syncConnection(service, connection, false)))
+    for (const result of results) {
+      if (result.ok && result.skipped) skipped++
+      else if (result.ok) succeeded++
+      else failed++
+    }
+    processed += batch.length
   }
-  return NextResponse.json({ ok: failed === 0, processed: succeeded + failed, succeeded, failed })
+  return NextResponse.json({ ok: failed === 0, processed, succeeded, failed, skipped, deferred: connections.length - processed })
 }
 
-async function syncConnection(service: ReturnType<typeof createServiceRoleClient>, connection: Connection, force = false) {
+function verifyPortfolioCronRequest(request: NextRequest) {
+  return hasValidPortfolioCronSignature(
+    request.headers.get('x-portfolio-cron-timestamp'),
+    request.headers.get('x-portfolio-cron-signature'),
+    process.env.PORTFOLIO_CRON_HMAC_SECRET,
+  )
+}
+
+async function syncConnection(service: ReturnType<typeof createServiceRoleClient>, connection: Connection, force: boolean): Promise<SyncResult> {
+  const lockToken = randomUUID()
+  let claimed = false
+  let succeeded = false
+  let failureCode = 'sync_error'
   try {
-    const { data: latest } = await service.from('portfolio_snapshots').select('captured_at').eq('user_id', connection.user_id).eq('connection_id', connection.id).order('captured_at', { ascending: false }).limit(1).maybeSingle()
-    if (!force && latest?.captured_at && Date.now() - Date.parse(latest.captured_at) < 30 * 60_000) return { ok: true as const }
+    const { data, error } = await service.rpc('try_claim_portfolio_sync', {
+      p_connection_id: connection.id,
+      p_lock_token: lockToken,
+      p_force: force,
+      p_min_interval_seconds: force ? 60 : 300,
+      p_lease_seconds: 75,
+    })
+    if (error) return { ok: false, code: 'sync_error' }
+    if (!data) {
+      const { data: current } = await service.from('portfolio_provider_connections')
+        .select('sync_locked_until').eq('id', connection.id).maybeSingle()
+      const lockIsActive = current?.sync_locked_until && Date.parse(current.sync_locked_until) > Date.now()
+      return { ok: true, skipped: lockIsActive ? 'sync_in_progress' : 'sync_throttled' }
+    }
+    claimed = true
+
     const original = decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
     const adapter = portfolioProviderAdapters[connection.provider]
-    if (!adapter) return { ok: false as const, code: 'provider_not_available' }
+    if (!adapter) throw new Error('provider_not_available')
     const tokens = await adapter.refresh(original, connection.granted_scopes)
     if (JSON.stringify(tokens) !== JSON.stringify(original)) {
-      // Persist a rotated refresh token before reading holdings: a later read can fail independently.
       const { data: saved, error: saveError } = await service.from('portfolio_provider_connections')
         .update({ token_ciphertext: encryptTriiTokens(tokens), updated_at: new Date().toISOString() })
-        .eq('id', connection.id).eq('user_id', connection.user_id)
-        .eq('updated_at', connection.updated_at)
+        .eq('id', connection.id).eq('user_id', connection.user_id).eq('updated_at', connection.updated_at)
         .select('id').maybeSingle()
-      if (saveError || !saved) return { ok: false as const, code: 'sync_error' }
+      if (saveError || !saved) throw new Error('sync_error')
     }
-    const data = await adapter.readPortfolio(tokens, connection.granted_scopes)
+
+    const imported = await adapter.readPortfolio(tokens, connection.granted_scopes)
+    const previous = await readPreviousQuotedPositions(service, connection)
+    const positions = uniquePositions(imported.positions).map((position) => {
+      const prior = previous.get(position.provider_asset_id)
+      const priorPrice = prior?.unit_price
+      const priorQuotedAt = prior?.quoted_at
+      const canCompare = position.quoted_at !== null && position.quoted_at !== undefined && position.unit_price !== null && position.unit_price !== undefined
+        && priorPrice !== null && priorPrice !== undefined && prior?.currency_code === position.currency_code
+        && priorQuotedAt !== null && priorQuotedAt !== undefined && Date.now() - Date.parse(priorQuotedAt) <= 7 * 86_400_000
+      const change = canCompare && priorPrice !== null && priorPrice !== undefined && priorPrice > 0
+        ? ((position.unit_price! - priorPrice) / priorPrice) * 100
+        : null
+      return {
+        ...position,
+        change_pct: Number.isFinite(change) ? change : null,
+        change_compared_at: change === null ? null : priorQuotedAt,
+      }
+    })
+
     const { data: snapshot, error: snapshotError } = await service.from('portfolio_snapshots')
-      .insert({ user_id: connection.user_id, provider: connection.provider, broker_name: connection.broker_name, connection_id: connection.id, captured_at: data.capturedAt }).select('id').single()
-    if (snapshotError || !snapshot) return { ok: false, code: 'sync_error' }
+      .insert({ user_id: connection.user_id, provider: connection.provider, broker_name: connection.broker_name, connection_id: connection.id, captured_at: imported.capturedAt })
+      .select('id').single()
+    if (snapshotError || !snapshot) throw new Error('sync_error')
 
     const snapshotId = snapshot.id
-    const positions = uniquePositions(data.positions).map((position) => ({ ...position, snapshot_id: snapshotId, user_id: connection.user_id }))
-    const { error: positionsError } = positions.length
-      ? await service.from('portfolio_snapshot_positions').insert(positions)
+    const rows = positions.map((position) => ({ ...position, snapshot_id: snapshotId, user_id: connection.user_id }))
+    const { error: positionsError } = rows.length
+      ? await service.from('portfolio_snapshot_positions').insert(rows)
       : { error: null }
     if (positionsError) {
       await service.from('portfolio_snapshots').delete().eq('id', snapshotId).eq('user_id', connection.user_id)
-      return { ok: false, code: 'sync_error' }
+      throw new Error('sync_error')
     }
 
-    const movements = uniqueMovements(data.movements).map((movement) => ({ ...movement, provider: connection.provider, broker_name: connection.broker_name, connection_id: connection.id, user_id: connection.user_id }))
+    const movements = uniqueMovements(imported.movements).map((movement) => ({ ...movement, provider: connection.provider, broker_name: connection.broker_name, connection_id: connection.id, user_id: connection.user_id }))
     if (movements.length) {
-      const { error } = await service.from('portfolio_provider_movements').upsert(movements, { onConflict: 'connection_id,external_movement_id', ignoreDuplicates: true })
-      if (error) {
+      const { error: movementsError } = await service.from('portfolio_provider_movements').upsert(movements, { onConflict: 'connection_id,external_movement_id', ignoreDuplicates: true })
+      if (movementsError) {
         await service.from('portfolio_snapshots').delete().eq('id', snapshotId).eq('user_id', connection.user_id)
-        return { ok: false, code: 'sync_error' }
+        throw new Error('sync_error')
       }
     }
 
-    return { ok: true as const, diagnostics: data.diagnostics }
+    succeeded = true
+    return { ok: true }
   } catch (error) {
-    const code = error instanceof Error && ['trii_initialize_failed', 'trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'
-    return { ok: false as const, code }
+    const known = error instanceof Error && ['provider_not_available', 'trii_initialize_failed', 'trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message)
+    const code = known && error instanceof Error ? error.message : 'sync_error'
+    failureCode = code
+    console.warn('Trii portfolio sync failed', { provider: connection.provider, code })
+    return { ok: false, code }
+  } finally {
+    if (claimed) {
+      await service.rpc('finish_portfolio_sync', {
+        p_connection_id: connection.id,
+        p_lock_token: lockToken,
+        p_succeeded: succeeded,
+        p_error_code: succeeded ? null : failureCode,
+      })
+    }
   }
+}
+
+async function readPreviousQuotedPositions(service: ReturnType<typeof createServiceRoleClient>, connection: Connection) {
+  const previous = new Map<string, { unit_price: number | null; currency_code: string; quoted_at: string | null }>()
+  const { data: snapshots } = await service.from('portfolio_snapshots')
+    .select('id').eq('user_id', connection.user_id).eq('connection_id', connection.id)
+    .order('captured_at', { ascending: false }).limit(8)
+  const ids = (snapshots ?? []).map((snapshot) => snapshot.id)
+  if (!ids.length) return previous
+  const { data: rows } = await service.from('portfolio_snapshot_positions')
+    .select('provider_asset_id, unit_price, currency_code, quoted_at').in('snapshot_id', ids)
+    .not('unit_price', 'is', null).not('quoted_at', 'is', null).order('quoted_at', { ascending: false })
+  for (const row of rows ?? []) {
+    if (!previous.has(row.provider_asset_id)) previous.set(row.provider_asset_id, row)
+  }
+  return previous
 }
 
 function uniquePositions(rows: NormalizedPosition[]) {

@@ -8,7 +8,7 @@ const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read',
 const DERIVED_VALUE = Symbol('triiDerivedValue')
 
 export type TriiTokens = { access_token: string; refresh_token: string | null; expires_at: number | null }
-export type NormalizedPosition = { provider_asset_id: string; asset_name: string; asset_type: 'stock' | 'etf' | 'crypto' | 'fixed_income' | 'real_estate' | 'cash' | 'other'; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string }
+export type NormalizedPosition = { provider_asset_id: string; asset_name: string; asset_type: 'stock' | 'etf' | 'crypto' | 'fixed_income' | 'real_estate' | 'cash' | 'other'; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string; unit_price?: number | null; price_source?: 'broker' | 'quote' | 'derived' | null; quote_delayed?: boolean | null; market_open?: boolean | null; quoted_at?: string | null; change_pct?: number | null; change_compared_at?: string | null }
 export type NormalizedMovement = { external_movement_id: string; movement_type: 'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal' | 'fee' | 'other'; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string }
 
 // Bounded, non-financial sync diagnostics. They explain why a quote phase did or
@@ -95,7 +95,8 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   const readable: ReadableTool[] = []
   for (const tool of Array.from(tools.values())) {
     const kind = readKind(tool.name, tool.description)
-    if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) continue
+    const scopeKind = kind === 'cash' ? 'balance' : kind
+    if (!kind || !granted.has(scopeKind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) continue
     const requiredKeys = requiredToolArguments(tool)
     const propertyKeys = Object.keys(tool.inputSchema?.properties ?? {})
     if (kind === 'market') {
@@ -106,7 +107,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
       const planned = planMarketArguments(tool, requiredKeys)
       readable.push({
         name: tool.name, kind, args: planned?.literalArgs ?? {}, deferred: [],
-        marketPlans: planned?.plans ?? null, requiredKeys, propertyKeys,
+        marketPlans: planned?.plans ?? null, requiredKeys, propertyKeys, marketRegion: marketToolRegion(tool.name),
       })
       continue
     }
@@ -157,21 +158,23 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   // Holdings must be resolved before market quotes: quote context is derived from
   // the imported positions, and quote tools may appear earlier in the catalogue.
   for (const tool of readable) {
-    if (tool.kind !== 'portfolio' && tool.kind !== 'balance') continue
+    if (tool.kind !== 'portfolio' && tool.kind !== 'balance' && tool.kind !== 'cash') continue
     if (!granted.has('portfolio:read')) continue
     try {
       const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
       if (result.result?.isError) throw new Error('trii_provider_unavailable')
       const raw = parseStructuredPayload(result.result)
       const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
-      const rows = extractHoldings(payload, tool.kind === 'balance')
+      const rows = tool.kind === 'cash'
+        ? extractCashBalances(payload)
+        : extractHoldings(payload, tool.kind === 'balance')
       if (!rows) {
         console.warn('Trii holdings format', safeToolName(tool.name))
         incomplete = true
         continue
       }
       positions.push(...rows)
-      portfolioRead = true
+      if (tool.kind !== 'cash') portfolioRead = true
     } catch (error) {
       if (error instanceof Error && error.message.startsWith('trii_')) throw error
       throw new Error('trii_portfolio_format_unavailable')
@@ -219,13 +222,15 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     for (const tool of marketTools) {
       const diagnostic = marketDiagnostic(tool)
       diagnostics.tools.push(diagnostic)
-      if (!quotable.length) { diagnostic.skipped = 'no_quotable_positions'; continue }
+      const eligible = quotable.filter(position => !tool.marketRegion
+        || (tool.marketRegion === 'us') === position.provider_asset_id.includes(':us:'))
+      if (!eligible.length) { diagnostic.skipped = 'no_positions_for_market'; continue }
       if (!tool.marketPlans) { diagnostic.skipped = 'unsupported_required_arguments'; continue }
-      const calls = buildMarketCalls(tool, quotable)
+      const calls = buildMarketCalls(tool, eligible)
       if (!calls.length) { diagnostic.skipped = 'no_call_variants'; continue }
       for (const call of calls) {
         if (Date.now() > deadline) { diagnostic.skipped = 'time_budget'; break }
-        if (quotable.every(position => position.current_value !== null)) break
+        if (eligible.every(position => position.quoted_at != null)) break
         diagnostic.calls++
         try {
           const result = await mcpRequest('tools/call', { name: tool.name, arguments: call.args }, sessionHeaders, callId++)
@@ -233,7 +238,7 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
             diagnostic.errors++
             continue
           }
-          const stats = applyTriiQuotes(parseStructuredPayload(result.result), quotable)
+          const stats = applyTriiQuotes(parseStructuredPayload(result.result), eligible, new Date().toISOString())
           diagnostic.rows += stats.rows
           diagnostic.priced += stats.priced
           diagnostic.applied += stats.applied
@@ -287,7 +292,7 @@ type McpTool = {
   required?: string[]
 }
 
-type ReadKind = 'portfolio' | 'balance' | 'movements' | 'market'
+type ReadKind = 'portfolio' | 'balance' | 'cash' | 'movements' | 'market'
 type DeferredArg = { key: string; kind: 'text' | 'symbols'; type?: string }
 type MarketArgPlan =
   | { kind: 'text'; key: string }
@@ -302,6 +307,7 @@ type ReadableTool = {
   marketPlans?: MarketArgPlan[] | null
   requiredKeys: string[]
   propertyKeys: string[]
+  marketRegion?: 'local' | 'us' | null
 }
 
 function requiredToolArguments(tool: McpTool) {
@@ -311,6 +317,7 @@ function requiredToolArguments(tool: McpTool) {
 function readKind(name: string, description?: string): ReadKind | null {
   if (name === 'get_stock_positions') return 'portfolio'
   if (name === 'get_fund_balances') return 'balance'
+  if (name === 'get_cash_balances') return 'cash'
   if (name === 'list_movements') return 'movements'
   // Analysis, research and news tools can mention prices but are not quote
   // sources; calling them wastes attempts and, in production, returned errors.
@@ -323,6 +330,14 @@ function readKind(name: string, description?: string): ReadKind | null {
   // explain in the description that the tool returns current prices.
   if (description && /(stock|market|instrument|price|quote|cotizacion|precio)/i.test(name)
     && /(cotizaci[oó]n|cotizaciones|precio actual|precios actuales|quote|quotation|last price|market price)/i.test(description)) return 'market'
+  return null
+}
+
+function marketToolRegion(name: string): 'local' | 'us' | null {
+  if (/^(get_us_stock_quote|get_us_stock_quotes|get_us_stock_price|get_us_stock_prices)$/i.test(name)) return 'us'
+  if (/^get_stock_quote$/i.test(name)) return 'local'
+  if (/(^|[_-])(us|usa|united_states|american|global)([_-]|$)/i.test(name)) return 'us'
+  if (/(^|[_-])(local|colombia|colombian|bvc)([_-]|$)/i.test(name)) return 'local'
   return null
 }
 
@@ -473,6 +488,7 @@ function mergeCounts(current: Record<string, number> | undefined, next: Record<s
 function discoveryContext(kind: ReadKind) {
   if (kind === 'portfolio') return 'Consulta mis posiciones actuales de acciones. Para cada acción incluye mercado (local o Estados Unidos), nombre, ticker o símbolo bursátil exacto, cantidad de acciones, moneda, precio de mercado actual por acción, valor total actual de la posición y fecha u hora de cotización. Usa exclusivamente información disponible en Trii. Si el precio o el valor no está disponible, déjalo indicado como no disponible. No inventes ni estimes precios.'
   if (kind === 'balance') return 'Consulta mis fondos actuales con saldo, moneda y fecha de valoración disponibles en Trii. No inventes datos.'
+  if (kind === 'cash') return 'Consulta únicamente mis saldos de efectivo disponibles en Trii, separados por moneda. Devuelve saldo disponible, moneda y tipo de saldo si están disponibles. No incluyas fondos de inversión, no inventes datos y no operes.'
   if (kind === 'market') return 'Consulta en Trii las cotizaciones actuales de las acciones de mi portafolio. Devuelve para cada una símbolo exacto, mercado local o Estados Unidos, moneda, último precio negociado y fecha/hora de cotización. Solicito solo lectura. No inventes valores.'
   return 'Consulta mis movimientos e inversiones en Trii para actualizar mi portafolio.'
 }
@@ -597,7 +613,7 @@ function isSymbolHint(value: string) {
   return !CONTAINER_HINT_KEYS.has(trimmed.toLowerCase())
 }
 
-function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[]) {
+function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[], fetchedAt: string) {
   const stats = {
     applied: 0,
     rows: 0,
@@ -659,10 +675,18 @@ function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[]) {
           if (candidates.length !== 1) reject(candidates.length ? 'ambiguous' : 'no_match')
           else if (currency && candidates[0].currency_code !== currency) reject('currency')
           else if (market && !marketMatchesPosition(candidates[0], market)) reject('market')
-          else if (candidates[0].current_value !== null) reject('already_valued')
           else {
-            // Only fill an absent value. A broker-reported total stays authoritative.
+            // A compatible quote is the best available current market value.
+            // If the quote phase fails, the broker-reported total remains the
+            // fallback already present on the position.
             candidates[0].current_value = price * candidates[0].quantity
+            candidates[0].price_source = 'quote'
+            candidates[0].unit_price = price
+            candidates[0].quote_delayed = typeof row.delayed === 'boolean' ? row.delayed : null
+            candidates[0].market_open = typeof row.market_open === 'boolean' ? row.market_open : null
+            // Trii's observed quote payload has no source timestamp. Keep this as
+            // the fetch time; do not represent it as the exchange observation time.
+            candidates[0].quoted_at = fetchedAt
             stats.applied++
           }
         }
@@ -764,6 +788,8 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
           // Prefer a broker-reported position total. Only derive it from an explicit
           // per-share price and the reported quantity; never guess a missing price.
           current_value: reportedValue ?? derivedValue,
+          unit_price: unitPrice,
+          price_source: reportedValue !== null ? 'broker' : derivedValue !== null ? 'derived' : null,
         }
         if (reportedValue === null && derivedValue !== null) markDerivedValue(position)
         positions.push(position)
@@ -789,7 +815,13 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
     id: row.id ?? row.stock_id ?? row.fund_id,
   })
   if (!position || position.quantity <= 0) return null
-  if (!fund && reportedStockValue === null && derivedStockValue !== undefined) markDerivedValue(position)
+  if (fund) position.price_source = 'broker'
+  else if (reportedStockValue !== null) position.price_source = 'broker'
+  else if (derivedStockValue !== undefined) {
+    position.unit_price = unitPrice
+    position.price_source = 'derived'
+    markDerivedValue(position)
+  }
   if (fund && units === null) {
     position.quantity = 0
     position.cost_basis = null
@@ -801,16 +833,63 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
   return [position]
 }
 
+function extractCashBalances(payload: unknown, depth = 0): NormalizedPosition[] | null {
+  if (depth > 6 || payload === null || typeof payload !== 'object') return null
+  if (Array.isArray(payload)) {
+    const rows: NormalizedPosition[] = []
+    for (const item of payload) {
+      const part = extractCashBalances(item, depth + 1)
+      if (!part) return null
+      rows.push(...part)
+    }
+    return Array.from(rows.reduce((totals, position) => {
+      const existing = totals.get(position.currency_code)
+      if (existing) existing.current_value = (existing.current_value ?? 0) + (position.current_value ?? 0)
+      else totals.set(position.currency_code, { ...position })
+      return totals
+    }, new Map<string, NormalizedPosition>()).values())
+  }
+  const row = payload as Record<string, unknown>
+  if (row.error || row.has_more || row.hasMore || row.next_cursor || row.nextCursor) return null
+  for (const key of ['cash_balances', 'cashBalances', 'balances', 'accounts', 'items', 'data', 'result', 'results']) {
+    if (key in row && typeof row[key] === 'object') return extractCashBalances(row[key], depth + 1)
+  }
+  const currency = firstString(row, ['currency', 'currency_code', 'currencyCode', 'moneda'])?.toUpperCase()
+  const amount = firstNumber(row, [
+    'cash_balance', 'cashBalance', 'available_balance', 'availableBalance', 'available_cash',
+    'availableCash', 'balance', 'amount', 'value', 'saldo',
+  ])
+  if (!currency || !/^[A-Z]{3,8}$/.test(currency) || amount === null) return null
+  return [{
+    provider_asset_id: `trii:cash:${currency}`,
+    asset_name: `Efectivo disponible (${currency})`,
+    asset_type: 'cash', ticker: null, quantity: 1, cost_basis: null,
+    current_value: amount, currency_code: currency, unit_price: null,
+    price_source: 'broker', quote_delayed: null, market_open: null, quoted_at: null,
+  }]
+}
+
 type McpResponse = { result?: { tools?: unknown; [key: string]: unknown }; error?: unknown; sessionId: string | null }
 
 async function mcpRequest(method: string, params: Record<string, unknown>, headers: Record<string, string>, id: number) {
-  let response: Response
-  try {
-    response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
-  } catch {
-    console.warn('Trii MCP request failed', { phase: method, reason: 'network_or_timeout' })
-    throw new Error('trii_provider_unavailable')
+  let response: Response | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await fetch(MCP_URL, { method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
+    } catch {
+      if (attempt === 0) {
+        await new Promise(resolve => setTimeout(resolve, 250))
+        continue
+      }
+      console.warn('Trii MCP request failed', { phase: method, reason: 'network_or_timeout' })
+      throw new Error('trii_provider_unavailable')
+    }
+    if (![429, 502, 503, 504].includes(response.status) || attempt === 1) break
+    const retryAfter = Number(response.headers.get('retry-after'))
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(1_500, retryAfter * 1_000) : 300
+    await new Promise(resolve => setTimeout(resolve, delay))
   }
+  if (!response) throw new Error('trii_provider_unavailable')
   if (!response.ok) {
     if (method === 'initialize' && response.status === 400) {
       const body = await response.text().catch(() => '')

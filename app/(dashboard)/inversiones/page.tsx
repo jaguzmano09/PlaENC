@@ -8,19 +8,15 @@ import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { calculatePortfolioCopEstimate } from '@/lib/portfolio/reporting'
 import { PortfolioPositionForm } from '@/components/portfolio/PortfolioPositionForm'
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
-import { cookies } from 'next/headers'
-import type { TriiSyncDiagnostics } from '@/lib/trii/client'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', fund: 'Fondo de inversión', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
 type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; contribution_date: string | null; notes: string | null }
-type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string }
+type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string; unit_price: number | null; price_source: string | null; quote_delayed: boolean | null; market_open: boolean | null; quoted_at: string | null; change_pct: number | null; change_compared_at: string | null }
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
 type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; diag?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string }> }) {
   const filters = await searchParams
-  const cookieStore = await cookies()
-  const triiDiagnostics = readTriiDiagnostics(cookieStore.get('trii_diag')?.value)
   const supabase = await createClient()
   const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
     supabase.auth.getUser(),
@@ -45,9 +41,13 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const movements = (movementsData ?? []) as Movement[]
   const service = createServiceRoleClient()
   const { data: connections, error: connectionsError } = user
-    ? await service.from('portfolio_provider_connections').select('id, provider, broker_name, connected_at, granted_scopes').eq('user_id', user.id)
+    ? await service.from('portfolio_provider_connections').select('id, provider, broker_name, connected_at, granted_scopes, last_sync_at, last_success_at, last_error_code, consecutive_failures').eq('user_id', user.id)
     : { data: [], error: null }
   if (connectionsError) throw new Error('Portfolio connections could not be loaded')
+  const { data: profile } = user
+    ? await service.from('user_profiles').select('role').eq('user_id', user.id).maybeSingle()
+    : { data: null }
+  const canConnectTrii = profile?.role === 'admin'
   const triiConnection = (connections ?? []).find((item) => item.provider === 'trii' && item.broker_name === 'Trii')
   const triiConnected = Boolean(triiConnection)
   const triiLatestSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === 'trii' && snapshot.broker_name === 'Trii')
@@ -125,7 +125,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     <WorkspacePageHeader guide={["Importa tus posiciones o agrégalas manualmente. Evita incluir el mismo activo dos veces para el mismo broker.","Revisa la fecha del corte y compara por moneda. El equivalente COP es informativo y solo está completo si todas las posiciones tienen valoración y tasa de referencia.","Las posiciones manuales conservan su valor actual incluso al consultar cortes anteriores."]} title="Portafolio de inversiones" description="Consulta tus inversiones de distintos brokers en un solo lugar, en su moneda original y sin mezclarlas con tus presupuestos." context="Valores por moneda · lectura informativa" />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
     {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
-    {filters.trii && <p role={filters.trii === 'connected' || filters.trii === 'synced' || filters.trii === 'disconnected' ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
+    {filters.trii && <p role={['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
 
     <section aria-labelledby="trii-heading" className="surface-card overflow-hidden p-5 sm:p-6">
@@ -133,10 +133,10 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Primer conector automático · solo lectura</p>
           <h2 id="trii-heading" className="mt-1 font-serif text-2xl text-ledger-text">Trii</h2>
-          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. PlaENC solicita a Trii consulta de saldos, portafolio y movimientos, sin permisos para crear ni cancelar órdenes.</p>
+          <p className="mt-2 text-sm leading-6 text-ledger-muted">El portafolio admite posiciones de varias fuentes y monedas. Trii es el primer conector automático; otros brokers pueden registrarse manualmente mientras evaluamos conexiones de solo lectura. PlaENC solicita saldos, posiciones, movimientos y cotizaciones de lectura; no puede crear ni cancelar órdenes. Al enlazar, autorizas que esos datos se consulten y guarden en tu portafolio hasta que desconectes Trii o elimines los datos importados. <a href="/privacidad" className="font-medium text-ledger-green underline">Lee cómo se tratan estos datos.</a></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!triiConnected ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : <>
+          {!triiConnected && canConnectTrii ? <a className="btn btn-primary" href="/api/portfolio/trii/connect">Enlazar cuenta Trii</a> : !triiConnected ? <p className="max-w-sm text-sm text-ledger-muted">La conexión automática está limitada mientras confirmamos los términos de uso de datos de Trii para productos de terceros. Puedes agregar posiciones manuales o por CSV.</p> : <>
             {filters.trii === 'trii_reconnect_required' && <a className="btn btn-primary" href="/api/portfolio/trii/connect">Volver a autorizar Trii</a>}
             <form action="/api/portfolio/trii/sync" method="post"><button className="btn btn-primary">Actualizar portafolio</button></form>
             <form action="/api/portfolio/trii/disconnect" method="post"><button className="btn btn-secondary">Desconectar y borrar datos importados</button></form>
@@ -145,30 +145,15 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </div>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-ledger-line pt-3 text-xs leading-5 text-ledger-muted">
         <span>{triiConnected ? `Enlazado desde ${formatDate(triiConnection?.connected_at ?? '')}` : 'Cuenta aún no enlazada'}</span>
-        <span>{triiLatestSnapshot ? `Último corte guardado: ${formatDate(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
-        <span>Sincronización automática diaria a las 8:00 a. m. (hora Colombia)</span>
+        <span>{triiConnection?.last_success_at ? `Última sincronización correcta: ${formatDateTime(triiConnection.last_success_at)}` : triiLatestSnapshot ? `Último corte guardado: ${formatDateTime(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
+        {triiConnection?.last_sync_at && <span>Último intento: {formatDateTime(triiConnection.last_sync_at)}</span>}
+        <span>Actualización automática 3 veces por día hábil y 1 vez el fin de semana (hora Colombia) · también puedes actualizar manualmente. Las cotizaciones pueden ser diferidas y no son tiempo real.</span>
+        {Boolean(triiConnection?.consecutive_failures) && <span role="status" className="text-amber-900">La última actualización tuvo un problema. Conservamos el último corte correcto.</span>}
         {triiConnected && <span>La desconexión elimina el token y los datos importados de Trii.</span>}
-        {triiConnected && triiDiagnostics && <a className="underline" href="/inversiones?diag=1">Ver diagnóstico de cotizaciones</a>}
       </div>
     </section>
 
-    {triiDiagnostics && filters.diag === '1' && <details className="surface-card p-5 sm:p-6">
-      <summary className="cursor-pointer font-serif text-xl text-ledger-text">Diagnóstico de cotizaciones Trii</summary>
-      <p className="mt-2 text-sm leading-6 text-ledger-muted">Resumen técnico de la última sincronización. No incluye montos, nombres de posiciones, tokens ni correos.</p>
-      <p className="mt-2 text-sm text-ledger-text">Acciones con cotización: {triiDiagnostics.quoted} de {triiDiagnostics.quotable}. Herramientas de precio detectadas: {triiDiagnostics.marketTools}.</p>
-      {triiDiagnostics.tools.length === 0 ? <p className="mt-2 text-sm text-ledger-muted">Trii no expuso una herramienta de precios para los permisos concedidos.</p> : <ul className="mt-3 space-y-2 text-sm">
-        {triiDiagnostics.tools.map((tool, index) => <li key={`${tool.tool}-${index}`} className="rounded-xl border border-ledger-line bg-ledger-canvas/60 p-3">
-          <p className="font-semibold text-ledger-text">{tool.tool}</p>
-          <p className="text-ledger-muted">Llamadas: {tool.calls} · errores: {tool.errors} · filas de precio: {tool.rows} · aplicadas: {tool.applied} · descartadas: {tool.rejected}</p>
-          {tool.skipped && <p className="text-ledger-muted">Omitida: {tool.skipped}</p>}
-          {tool.rejections && Object.keys(tool.rejections).length > 0 && <p className="text-ledger-muted">Motivos de descarte: {Object.entries(tool.rejections).map(([reason, count]) => `${reason} (${count})`).join(', ')}</p>}
-          {tool.required.length > 0 && <p className="text-ledger-muted">Argumentos requeridos: {tool.required.join(', ')}</p>}
-          {tool.keys && tool.keys.length > 0 && <p className="text-ledger-muted">Campos de la respuesta: {tool.keys.join(', ')}</p>}
-        </li>)}
-      </ul>}
-      {triiDiagnostics.catalog && triiDiagnostics.catalog.length > 0 && <p className="mt-3 text-xs leading-5 text-ledger-muted">Otras herramientas de lectura detectadas: {triiDiagnostics.catalog.join(', ')}.</p>}
-      <p className="mt-3 text-xs leading-5 text-ledger-muted">Generado: {triiDiagnostics.generated_at ? formatDateTime(triiDiagnostics.generated_at) : 'sin fecha'}. Este detalle se borra solo después de una hora. Úsalo para soporte; no cambia tus posiciones.</p>
-    </details>}
+    {isCurrentSnapshot && <QuoteMovementNotice positions={importedPositions.filter((position) => position.asset_type === 'stock' || position.asset_type === 'etf')} />}
 
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
@@ -202,7 +187,9 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <strong>{p.asset_name}</strong>
         <p className="text-sm">{snapshotById.get(p.snapshot_id)?.broker_name} · {p.provider_asset_id.startsWith('trii:us:') ? 'EE. UU. · ' : p.provider_asset_id.startsWith('trii:local:') ? 'Mercado local · ' : ''}{p.currency_code}</p>
         <p className="my-2 text-xl font-semibold text-ledger-green">{p.quantity.toLocaleString('es-CO',{maximumFractionDigits:12})} {p.quantity === 1 ? 'acción' : 'acciones'}</p>
-        <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}</p>
+        <p className="text-sm">{p.current_value === null ? 'Cotización pendiente' : formatMoney(p.current_value,p.currency_code)}{p.unit_price !== null && p.unit_price !== undefined && <span className="block text-xs text-ledger-muted">{formatMoney(p.unit_price,p.currency_code)} por acción</span>}</p>
+        <p className="mt-1 text-xs leading-5 text-ledger-muted">{quoteFreshnessLabel(p)}</p>
+        {p.change_pct !== null && <p className={`mt-1 text-sm font-semibold ${p.change_pct < 0 ? 'text-red-800' : 'text-ledger-green'}`}>{p.change_pct > 0 ? '+' : ''}{p.change_pct.toLocaleString('es-CO',{maximumFractionDigits:2})}% desde {formatDateTime(p.change_compared_at ?? '')}</p>}
       </li>)}</ul>
       </div>}
       {importedPositions.some(p => p.asset_type !== 'stock') && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Fondos y otros activos</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type !== 'stock').map(item => { const snapshot = snapshotById.get(item.snapshot_id); return <article key={item.id} className="rounded-xl border border-ledger-line bg-ledger-paper/80 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.asset_name}</h3><span className="text-xs">{item.currency_code}</span></div><p className="mt-1 text-sm text-ledger-muted">{assetLabels[item.asset_type] ?? item.asset_type} · {item.quantity > 0 ? item.quantity.toLocaleString('es-CO') + ' unidades' : 'Sin cantidad informada'} · {snapshot?.broker_name ?? 'Broker'}</p><p className="mt-2 text-sm">{item.current_value === null ? 'Sin valoración informada' : formatMoney(item.current_value,item.currency_code)}</p></article>})}</div></div>}
@@ -310,18 +297,31 @@ function formatDateTime(value: string) {
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(new Date(value))
 }
 
-// Decodes the short-lived diagnostics cookie written by the Trii sync route.
-// The payload only carries tool names and counters, so a malformed or missing
-// cookie simply hides the panel instead of failing the page.
-function readTriiDiagnostics(value: string | undefined): TriiSyncDiagnostics | null {
-  if (!value) return null
-  try {
-    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as TriiSyncDiagnostics
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 || !Array.isArray(parsed.tools)) return null
-    return parsed
-  } catch {
-    return null
+function quoteFreshnessLabel(position: ImportedPosition) {
+  if (position.quoted_at) {
+    const market = position.market_open === false ? 'mercado cerrado · último precio disponible' : 'cotización consultada a Trii'
+    const delayed = position.quote_delayed ? ' · diferida por el proveedor' : ''
+    const time = ` · ${formatDateTime(position.quoted_at)}`
+    const brokerTotal = position.price_source === 'broker' ? 'Saldo total informado por Trii · ' : ''
+    return `${brokerTotal}${market}${delayed}${time}`
   }
+  if (position.price_source === 'broker') return 'Saldo informado por Trii'
+  if (position.price_source === 'derived') return 'Valor calculado con el precio por unidad informado por Trii'
+  return 'Valor informado por el broker'
+}
+
+function QuoteMovementNotice({ positions }: { positions: ImportedPosition[] }) {
+  const changes = positions.filter((position) => position.change_pct !== null && Math.abs(position.change_pct) >= 3)
+  if (!positions.length) return null
+  return <section aria-labelledby="portfolio-movements-heading" className="surface-card p-5 sm:p-6">
+    <h2 id="portfolio-movements-heading" className="font-serif text-xl text-ledger-text">Movimientos relevantes</h2>
+    <p className="mt-1 text-sm leading-6 text-ledger-muted">Cambios de 3 % o más entre las dos últimas cotizaciones guardadas. La comparación no representa necesariamente la variación diaria.</p>
+    {changes.length ? <ul className="mt-3 grid gap-2 sm:grid-cols-2">{changes.map((position) => <li key={position.id} className="rounded-xl border border-ledger-line bg-ledger-canvas/60 p-3">
+      <p className="font-semibold text-ledger-text">{position.ticker ?? position.asset_name}</p>
+      <p className={position.change_pct! < 0 ? 'text-red-800' : 'text-ledger-green'}>{position.change_pct! > 0 ? '+' : ''}{position.change_pct!.toLocaleString('es-CO', { maximumFractionDigits: 2 })}% desde la cotización anterior</p>
+      <p className="text-xs text-ledger-muted">{position.currency_code} · {quoteFreshnessLabel(position)}</p>
+    </li>)}</ul> : <p className="mt-3 text-sm text-ledger-muted">No se detectaron cambios de 3 % o más desde la lectura anterior. La comparación estará disponible tras guardar otra cotización.</p>}
+  </section>
 }
 
 function movementLabel(type: string) {
@@ -342,6 +342,9 @@ function triiMessage(status: string) {
     save: 'No pudimos guardar la conexión cifrada. Intenta de nuevo más tarde.',
     error: 'No pudimos completar la conexión con Trii. Intenta de nuevo más tarde.',
     sync_error: 'No se pudo actualizar el portafolio. Conservamos el último corte disponible.',
+    sync_in_progress: 'La actualización ya está en curso. Conservamos el último corte disponible; vuelve a intentarlo en un momento.',
+    sync_throttled: 'El portafolio se actualizó hace poco. Espera un minuto antes de solicitar otra lectura.',
+    provider_review: 'La conexión automática con Trii está en revisión para confirmar los términos de uso de sus datos en productos de terceros. El registro manual sigue disponible.',
     trii_reconnect_required: 'Trii requiere que vuelvas a autorizar el acceso de lectura.',
     trii_read_tools_unavailable: 'PlaENC inició la conexión con Trii, pero aún no pudo consultar tus inversiones. Conservamos el último corte si existe. No necesitas volver a enlazar la cuenta.',
     trii_initialize_failed: 'No se pudo iniciar la sesión de consulta con Trii. Tus posiciones guardadas se conservan. Puedes seguir usando el registro manual.',

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { getTrustedSiteOrigin } from '@/lib/site-origin'
 
 const AUTHORIZATION_ENDPOINT = 'https://connect.trii.ws/oauth2/authorize'
@@ -15,6 +15,9 @@ export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login', origin))
+  const service = createServiceRoleClient()
+  const { data: profile } = await service.from('user_profiles').select('role').eq('user_id', user.id).maybeSingle()
+  if (profile?.role !== 'admin') return NextResponse.redirect(new URL('/inversiones?trii=provider_review', origin))
 
   const state = randomBytes(32).toString('base64url')
   const verifier = randomBytes(32).toString('base64url')

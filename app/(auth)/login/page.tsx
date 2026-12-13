@@ -8,7 +8,7 @@ import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 type Mode = 'login' | 'signup' | 'magic' | 'recovery'
 
 const TERMS_VERSION = '2026-11-08'
-const PRIVACY_VERSION = '2026-11-20.2'
+const PRIVACY_VERSION = '2026-12-13.1'
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
 export default function LoginPage() {

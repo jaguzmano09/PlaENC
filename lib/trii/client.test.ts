@@ -37,10 +37,14 @@ function installMcpMock(options: {
   stale?: boolean
   quoteTool?: Record<string, unknown>
   quoteResult?: unknown | ((args: Record<string, unknown>) => unknown)
+  quoteResults?: Record<string, unknown | ((args: Record<string, unknown>) => unknown)>
+  cashBalances?: unknown
   positions?: unknown
   extraTools?: Record<string, unknown>[]
+  transientQuoteFailures?: number
 } = {}) {
   const calls: RpcCall[] = []
+  let transientQuoteFailures = options.transientQuoteFailures ?? 0
   const quoteTimestamp = new Date(Date.now() - (options.stale ? 30 : 1) * 86_400_000).toISOString()
   const quoteTool = options.quoteTool ?? {
     name: 'get_stock_quotes',
@@ -92,11 +96,21 @@ function installMcpMock(options: {
     [quoteToolName]: options.quoteResult ?? defaultQuoteResult,
     list_movements: { content: [{ type: 'text', text: JSON.stringify({ movements: [] }) }] },
   }
+  Object.assign(toolResults, options.quoteResults ?? {})
+  if (options.cashBalances !== undefined) {
+    toolResults.get_cash_balances = {
+      content: [{ type: 'text', text: JSON.stringify(options.cashBalances) }],
+    }
+  }
 
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as RpcCall
     calls.push(body)
     if (body.id === undefined) return new Response(null, { status: 202 })
+    if (body.method === 'tools/call' && body.params?.name === quoteToolName && transientQuoteFailures > 0) {
+      transientQuoteFailures--
+      return new Response('temporarily unavailable', { status: 503, headers: { 'Retry-After': '0' } })
+    }
     let result: unknown = {}
     if (body.method === 'initialize') result = { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: { name: 'trii', version: 'test' } }
     else if (body.method === 'tools/list') result = { tools }
@@ -128,15 +142,17 @@ test('applies stock quotes and keeps fund balances when the quote tool precedes 
   const apple = snapshot.positions.find(position => position.asset_name === 'AAPL')
   const fund = snapshot.positions.find(position => position.asset_name === 'Fondo Vista')
   assert.equal(eco?.current_value, 20000)
-  // A broker-reported total is authoritative; the quote does not overwrite it.
-  assert.equal(apple?.current_value, 400)
+  // A compatible market quote refreshes the valuation used by the chart.
+  assert.equal(apple?.current_value, 500)
   assert.equal(fund?.current_value, 500000)
   assert.equal(snapshot.diagnostics.quotable, 2)
   assert.equal(snapshot.diagnostics.quoted, 2)
   assert.equal(snapshot.diagnostics.marketTools, 1)
   assert.equal(snapshot.diagnostics.tools[0]?.rows, 2)
-  assert.equal(snapshot.diagnostics.tools[0]?.applied, 1)
-  assert.equal(snapshot.diagnostics.tools[0]?.rejections?.already_valued, 1)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 2)
+  assert.equal(apple?.price_source, 'quote')
+  assert.equal(apple?.unit_price, 250)
+  assert.ok(apple?.quoted_at)
 
   const toolCalls = calls.filter(call => call.method === 'tools/call').map(call => call.params?.name)
   assert.deepEqual(toolCalls, ['get_stock_positions', 'get_fund_balances', 'get_stock_quotes', 'list_movements'])
@@ -230,9 +246,9 @@ test('reads quotes from maps keyed by symbol', async () => {
 
   assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 20000)
   assert.equal(snapshot.positions.find(position => position.asset_name === 'NUCO')?.current_value, 300)
-  assert.equal(snapshot.positions.find(position => position.asset_name === 'AAPL')?.current_value, 400)
-  assert.equal(snapshot.diagnostics.tools[0]?.applied, 2)
-  assert.equal(snapshot.diagnostics.tools[0]?.rejections?.already_valued, 1)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'AAPL')?.current_value, 500)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 3)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'AAPL')?.unit_price, 250)
 })
 
 test('keeps the snapshot and reports an unsupported quote schema', async () => {
@@ -333,6 +349,69 @@ test('applies the observed local stock quote contract', async () => {
   const quoteCalls = calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_stock_quote')
   assert.equal(quoteCalls.length, 2)
   assert.ok(quoteCalls.every(call => typeof call.params?.arguments?.stock === 'string' && typeof call.params?.arguments?.context === 'string'))
+})
+
+test('routes local and US holdings only to their matching Trii quote tools', async () => {
+  const calls = installMcpMock({
+    quoteTool: {
+      name: 'get_stock_quote', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['stock', 'context'], properties: { stock: { type: 'string' }, context: { type: 'string' } } },
+    },
+    extraTools: [{
+      name: 'get_us_stock_quote', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['symbol', 'context'], properties: { symbol: { type: 'string' }, context: { type: 'string' } } },
+    }],
+    positions: {
+      local: [{ stock: 'ECOPETROL', quantity: 2, currency: 'COP' }],
+      us: [{ stock: 'AAPL', quantity: 3, currency: 'USD' }],
+    },
+    quoteResults: {
+      get_stock_quote: (args: Record<string, unknown>) => ({ content: [{ type: 'text', text: JSON.stringify({ stock: args.stock, currency: 'COP', price: 2200, market_open: true, delayed: false }) }] }),
+      get_us_stock_quote: (args: Record<string, unknown>) => ({ content: [{ type: 'text', text: JSON.stringify({ symbol: args.symbol, currency: 'USD', price: 100, market_open: true, delayed: true }) }] }),
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+  const callsFor = (tool: string) => calls.filter(call => call.method === 'tools/call' && call.params?.name === tool)
+  assert.deepEqual(callsFor('get_stock_quote').map(call => call.params?.arguments?.stock), ['ECOPETROL'])
+  assert.deepEqual(callsFor('get_us_stock_quote').map(call => call.params?.arguments?.symbol), ['AAPL'])
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 4400)
+  const apple = snapshot.positions.find(position => position.asset_name === 'AAPL')
+  assert.equal(apple?.current_value, 300)
+  assert.equal(apple?.quote_delayed, true)
+  assert.equal(apple?.market_open, true)
+  assert.equal(apple?.price_source, 'quote')
+  assert.equal(apple?.unit_price, 100)
+})
+
+test('retries one transient Trii quote outage and keeps the complete holdings response', async () => {
+  const calls = installMcpMock({ transientQuoteFailures: 1 })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+  const quoteCalls = calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_stock_quotes')
+  assert.equal(quoteCalls.length, 2)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 20000)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 2)
+})
+
+test('imports cash balances by currency and aggregates repeated rows without valuing them as shares', async () => {
+  const calls = installMcpMock({
+    extraTools: [{
+      name: 'get_cash_balances', annotations: { readOnlyHint: true },
+      inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
+    }],
+    cashBalances: { cash_balances: [
+      { currency: 'COP', available_balance: 15000 },
+      { currency: 'COP', available_balance: 5000 },
+      { currency: 'USD', balance: 25 },
+    ] },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+  const cash = snapshot.positions.filter(position => position.asset_type === 'cash')
+  assert.equal(calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_cash_balances').length, 1)
+  assert.deepEqual(cash.map(position => [position.currency_code, position.current_value]), [['COP', 20000], ['USD', 25]])
+  assert.ok(cash.every(position => position.quantity === 1 && position.unit_price === null && position.price_source === 'broker'))
 })
 
 test('does not treat analysis tools as quote sources', async () => {
