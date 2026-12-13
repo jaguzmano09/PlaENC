@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { lookupFundUnit } from '@/lib/actions/portfolio'
 
-export function FundUnitCalculator({ linkCurrency }: {linkCurrency?: string} = {}) {
-  const [code, setCode] = useState('')
-  const [kind, setKind] = useState('')
+export function FundUnitCalculator({ linkCurrency, initialCode = '', initialKind = '', currency }: {linkCurrency?: string; initialCode?:string; initialKind?:string; currency?:string} = {}) {
+  const [code, setCode] = useState(initialCode)
+  const [kind, setKind] = useState(initialKind)
   const [units, setUnits] = useState('')
   const [price, setPrice] = useState('')
   const [quote, setQuote] = useState<Awaited<ReturnType<typeof lookupFundUnit>>>()
@@ -17,14 +17,14 @@ export function FundUnitCalculator({ linkCurrency }: {linkCurrency?: string} = {
     setQuote(undefined)
     setPrice('')
   }
-  return <details onKeyDown={event => {
+  return <details open={initialCode ? true : undefined} onKeyDown={event => {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
   }} className="min-w-0 text-sm sm:col-span-2">
     <summary className="cursor-pointer font-medium">{linkCurrency ? 'Vincular precio de la SFC' : 'Calcular valor con las participaciones de mi extracto'}</summary>
     <p className="my-2">Usa las unidades que tienes hoy y el precio de la misma clase y moneda. {linkCurrency ? 'Consulta tu fondo colombiano y confirma la participación.' : 'Puedes consultar un fondo colombiano o escribir el precio de cualquier fondo.'}</p>
     <fieldset disabled={busy} className="grid min-w-0 gap-2 sm:grid-cols-2">
       <legend className="mb-2">Consulta opcional · Superfinanciera de Colombia</legend>
-      <label>Código de negocio<input className="input w-full" inputMode="numeric" maxLength={12} value={code} onChange={e => { clearQuote(); setCode(e.target.value) }} /></label>
+      <label>Código de negocio<input className="input w-full" inputMode="numeric" maxLength={12} readOnly={Boolean(initialCode)} value={code} onChange={e => { clearQuote(); setCode(e.target.value) }} /></label>
       <label>Tipo de participación<input className="input w-full" inputMode="numeric" maxLength={12} value={kind} onChange={e => { clearQuote(); setKind(e.target.value) }} /></label>
       <p className="sm:col-span-2">Solo se envían estos dos códigos públicos a datos.gov.co.</p>
       <button type="button" className="btn btn-secondary" disabled={!/^\d+$/.test(code) || !/^\d+$/.test(kind)} onClick={async () => {
@@ -52,12 +52,12 @@ export function FundUnitCalculator({ linkCurrency }: {linkCurrency?: string} = {
     {linkCurrency ? <>
       <input type="hidden" name="key" value={quote?.key ?? ''} />
       <input type="hidden" name="units" value={units} />
-      <button type="submit" className="btn btn-primary" disabled={busy || !valid || !quote}>Confirmo clase y moneda {linkCurrency} · Activar actualización</button>
+      <button type="submit" className="btn btn-primary" disabled={busy || !valid || !quote}>Confirmo clase, participaciones y moneda {linkCurrency} · Activar actualización</button>
     </> : <>
-    {valid && quote && <>
+    {valid && quote && currency && <>
       <input type="hidden" name="fund_units" value={units} />
-      <label className="my-2 flex items-start gap-2"><input key={quote.key + units} type="checkbox" name="follow_fund" value={quote.key} />
-        Confirmo la clase y moneda. Usar el precio de la SFC al guardar y actualizarlo automáticamente con estas participaciones.</label>
+      <label className="my-2 flex items-start gap-2"><input key={quote.key + units + currency} type="checkbox" name="follow_fund" value={quote.key} />
+        Confirmo la entidad, la clase, la moneda y las participaciones de mi extracto. Usar el precio de la SFC al guardar y actualizarlo automáticamente con estas participaciones.</label>
     </>}
     <p className="my-2">Para usar solo el valor de hoy, deja la actualización desmarcada y copia el monto al formulario.</p>
     <button type="button" className="btn btn-secondary" disabled={!valid || busy} onClick={event => {

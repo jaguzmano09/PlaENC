@@ -527,3 +527,21 @@ test('prices an external US symbol separately from broker holdings', async () =>
   assert.equal(snapshot.manualQuotes[0].unit_price, 100)
   assert.equal(calls.filter(call => call.params?.arguments?.symbol === 'MSFT').length, 1)
 })
+
+test('preview reads only the selected market and rejects incompatible listings', async () => {
+  const { previewTriiQuote } = await clientPromise
+  for (const mismatch of [null, {market:'BVC'}, {market:'LSE'}, {currency:'COP'}, {symbol:'TSM2'}]) {
+    const calls = installMcpMock({
+      quoteTool: {
+        name:'get_us_stock_quote', annotations:{readOnlyHint:true},
+        inputSchema:{required:['symbol','context'],properties:{symbol:{type:'string'},context:{type:'string'}}},
+      },
+      quoteResult:{content:[{type:'text',text:JSON.stringify({symbol:'TSM',currency:'USD',market:'NYSE',price:101,...mismatch})}]},
+    })
+    assert.equal(await previewTriiQuote(tokens, [], 'trii:watch:us:TSM'), null)
+    assert.equal(calls.length,0)
+    const result = await previewTriiQuote(tokens, scopes, 'trii:watch:us:TSM')
+    assert.equal(result?.unit_price, mismatch ? undefined : 101)
+    assert.deepEqual(calls.filter(c=>c.method==='tools/call').map(c=>c.params?.name),['get_us_stock_quote'])
+  }
+})

@@ -2,7 +2,9 @@
 
 import { FundUnitCalculator } from './FundUnitCalculator'
 import { useState, useRef } from 'react'
-import { savePortfolioPosition, searchInstruments } from '@/lib/actions/portfolio'
+import { savePortfolioPosition, searchInstruments, verifyPrice } from '@/lib/actions/portfolio'
+
+import { PortfolioCurrency } from './PortfolioCurrency'
 
 const assetOptions = [['stock', 'Acción'], ['etf', 'ETF'], ['fund', 'Fondo de inversión'], ['crypto', 'Criptoactivo'], ['fixed_income', 'Renta fija'], ['real_estate', 'Inmueble'], ['cash', 'Efectivo'], ['other', 'Otro']] as const
 
@@ -21,70 +23,124 @@ type PositionDraft = {
   notes: string | null
 }
 
-export function PortfolioPositionForm({ position, currency = 'USD', compact = false, marketAccess = false }: { marketAccess?: boolean; position?: PositionDraft; currency?: string; compact?: boolean }) {
-  const [assetType, setAssetType] = useState(position?.asset_type ?? 'stock')
-  const [code,setCode] = useState(currency)
-  const [symbol,setSymbol] = useState(position?.pricing_key?.startsWith('trii:watch:') ? position.pricing_key.split(':').at(-1)! : position?.ticker ?? '')
-  const isFund = assetType === 'fund'
-  const query = useRef<HTMLInputElement>(null)
-  const [results, setResults] = useState<Awaited<ReturnType<typeof searchInstruments>>>()
-  const [busy, setBusy] = useState(false)
-  const generation = useRef(0)
 
-  return <form action={savePortfolioPosition} className={compact ? 'mt-3 grid min-w-64 gap-3 rounded-xl border border-ledger-line bg-ledger-paper p-4 sm:min-w-96 sm:grid-cols-2' : 'mt-5 grid gap-4 sm:grid-cols-2'}>
+type Result = NonNullable<Awaited<ReturnType<typeof searchInstruments>>>[number]
+export type ImportedIdentity = {broker:string; name:string; symbol:string|null; currency:string}
+function venue(item:Result) {
+  if (item.figi === 'BBG000BD8ZK0') return 'NYSE · EE. UU.'
+  return item.exchange === 'US' ? 'EE. UU.' : item.exchange === 'CB' ? 'Colombia' : item.exchange
+}
+
+export function PortfolioPositionForm({ position, currency = '', compact = false, marketAccess = false, triiConnected = false, imported = [] }: {
+  marketAccess?: boolean; triiConnected?:boolean; imported?:ImportedIdentity[]; position?: PositionDraft; currency?: string; compact?: boolean
+}) {
+  const [assetType,setAssetType] = useState(position?.asset_type ?? 'stock')
+  const [name,setName] = useState(position?.asset_name ?? '')
+  const [broker,setBroker] = useState(position?.broker_name ?? '')
+  const [code,setCode] = useState(currency)
+  const [symbol,setSymbol] = useState(position?.ticker ?? '')
+  const [units,setUnits] = useState(String(position?.quantity ?? ''))
+  const [query,setQuery] = useState('')
+  const [market,setMarket] = useState('auto')
+  const [results,setResults] = useState<Result[]|null>()
+  const [selected,setSelected] = useState<Result>()
+  const [quote,setQuote] = useState<Awaited<ReturnType<typeof verifyPrice>>>()
+  const [busy,setBusy] = useState('')
+  const generation = useRef(0)
+  const isFund = assetType === 'fund'
+  const equity = ['stock','etf'].includes(assetType)
+  const same = position && position.asset_name === name && position.currency_code === code && position.asset_type === assetType && (position.ticker ?? '') === symbol
+  const watch = same && position.pricing_key?.startsWith('trii:watch:') ? position.pricing_key.split(':').at(-1) : undefined
+  const total = quote && Number(units)>0 ? Number((quote.price * Number(units)).toFixed(6)) : ''
+  const duplicate = imported.some(row => row.broker.trim().toUpperCase() === broker.trim().toUpperCase() && row.currency === code
+    && ((symbol && row.symbol?.toUpperCase() === symbol) || (name && row.name.toUpperCase() === name.trim().toUpperCase())))
+
+  function reset() {
+    generation.current++
+    setSelected(undefined)
+    setQuote(undefined)
+    setResults(undefined)
+    setBusy('')
+  }
+  async function search() {
+    reset()
+    if (!query.trim()) return
+    const id = generation.current
+    setBusy('search')
+    try {
+      const items = await searchInstruments(query,market)
+      if (generation.current === id) setResults(items)
+    } catch { if (generation.current === id) setResults(null) }
+    finally { if (generation.current === id) setBusy('') }
+  }
+  async function choose(item:Result) {
+    reset()
+    const id = generation.current
+    setSelected(item)
+    setName(item.name)
+    setSymbol(item.ticker || item.figi)
+    setAssetType(item.type)
+    setCode(item.currency)
+    if (!marketAccess || item.type === 'fund' || !item.currency || !['US','CB'].includes(item.exchange)) return
+    setBusy('price')
+    try {
+      const value = await verifyPrice(item.ticker,item.exchange,item.currency)
+      if (generation.current === id) setQuote(value)
+    } catch { if (generation.current === id) setQuote(null) }
+    finally { if (generation.current === id) setBusy('') }
+  }
+
+  return <form action={savePortfolioPosition} className={'mt-4 grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-2 ' + (compact ? 'rounded-xl border border-ledger-line bg-ledger-paper p-3' : '')}>
     {position && <input type="hidden" name="id" value={position.id} />}
-    {!position && ['stock','fund','etf'].includes(assetType) && <details className="min-w-0 text-sm sm:col-span-2">
-      <summary className="cursor-pointer font-medium">Buscar por nombre o símbolo en OpenFIGI</summary>
-      <p className="my-2">Elige el tipo de inversión abajo. Solo se envían la búsqueda y el tipo a OpenFIGI. Verifica el mercado y la clase antes de confirmar. Puedes completar el formulario a mano.</p>
-      <label>Nombre público o símbolo (mínimo 3 caracteres)<input ref={query} maxLength={80} className="input my-2 w-full" onChange={() => { generation.current++; setResults(undefined) }} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></label>
-      <button className="btn btn-secondary" type="button" disabled={busy} onClick={async () => {
-        const request = ++generation.current
-        setBusy(true)
-        try {
-          const data = await searchInstruments(query.current?.value ?? '', assetType)
-          if (generation.current === request) setResults(data)
-        } catch { if (generation.current === request) setResults(null) }
-        finally { setBusy(false) }
-      }}>{busy ? 'Buscando…' : 'Buscar'}</button>
-      <div role="status">{results === null ? 'No se pudo consultar. Revisa el nombre o ingrésalo manualmente.' : results?.length === 0 ? 'Sin coincidencias en la primera página. Prueba un nombre más preciso.' : ''}</div>
-      <ul className="max-h-64 divide-y overflow-auto">{results?.map(item => <li className="py-2" key={item.figi}>
-        {item.name} · {item.securityType} · {item.ticker} · {item.exchange} · {item.figi}
-        <button type="button" className="btn btn-secondary block" onClick={event => {
-          const form = event.currentTarget.form!
-          const name = form.elements.namedItem('asset_name') as HTMLInputElement
-          name.value = item.name
-          setSymbol(item.ticker ?? "")
-          ;(form.elements.namedItem('ticker') as HTMLInputElement).value = item.figi
-          setResults(undefined)
-          name.focus()
-        }}>Usar este instrumento</button>
+    <section className="min-w-0 rounded-xl border border-ledger-line bg-ledger-canvas/70 p-4 sm:col-span-2">
+      <label className="block font-semibold">Buscar por nombre o símbolo
+        <input className="input mt-2 w-full" maxLength={80} placeholder="Ej. Nubank, TSM o Acciones y Valores" value={query}
+          onChange={e=>{reset();setQuery(e.target.value)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void search()}}} />
+      </label>
+      <div className="my-2 flex flex-wrap gap-2">
+        <select className="input min-w-0 flex-1" aria-label="Mercado de búsqueda" value={market} onChange={e=>{reset();setMarket(e.target.value)}}>
+          <option value="auto">Automático</option><option value="US">EE. UU.</option><option value="CB">Colombia</option><option value="world">Global</option>
+        </select>
+        <button type="button" className="btn btn-primary" disabled={!query.trim() || busy==='search'} onClick={search}>{busy==='search'?'Buscando…':'Buscar'}</button>
+      </div>
+      <details><summary className="cursor-pointer underline">¿Qué es el símbolo?</summary>Es el código del activo en una bolsa, como NU para Nu Holdings. Usa solo nombres públicos. OpenFIGI recibe la consulta y los filtros. Para fondos colombianos revisa la entidad y la clase en la SFC. También puedes completar los datos a mano.</details>
+      <p role="status" className="mt-2">{results===null?'No pudimos consultar el catálogo. Intenta de nuevo o completa los datos abajo.':results?.length===0?'Sin coincidencias confirmadas. Prueba otro mercado o registra el activo a mano.':results?.length?'Elige el instrumento de tu extracto. Revisa el mercado y la moneda.':''}</p>
+      <ul className="max-h-72 divide-y divide-ledger-line overflow-auto">{results?.map(item=><li key={item.figi+':'+item.participation}>
+        <button type="button" className="w-full rounded-lg p-3 text-left hover:bg-ledger-paper focus-visible:underline" onClick={()=>choose(item)}>
+          <strong className="block">{item.name}</strong>
+          {item.description!==item.name && <span className="block">{item.description}</span>}
+          {item.ticker || 'Sin símbolo'} · {venue(item)} · {item.currency || 'Moneda por confirmar'} · {assetOptions.find(a=>a[0]===item.type)?.[1]} {item.securityType==='ADR'?'· ADR':''}
+          <span className="block text-xs">{item.participation?'Código '+item.figi+' · Clase '+item.participation:item.figi}</span>
+        </button>
       </li>)}</ul>
-      <p>Al elegir una opción se copia el nombre y el identificador FIGI. Verifica el símbolo y mercado antes de activar una fuente de precios.</p>
-    </details>}
-    <label className="text-sm">{isFund ? 'Nombre del fondo' : 'Activo'}<input className="input mt-1 w-full" name="asset_name" required maxLength={120} defaultValue={position?.asset_name} placeholder={isFund ? 'Nombre y clase del fondo' : 'Ej. Acción o ETF'} /></label>
-    <label className="text-sm">Tipo<select className="input mt-1 w-full" name="asset_type" value={assetType} onChange={(event) => { generation.current++; setResults(undefined); setAssetType(event.target.value) }}>{assetOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-    <label className="text-sm">Broker o custodio<input className="input mt-1 w-full" name="broker_name" required maxLength={100} defaultValue={position?.broker_name} placeholder="Entidad donde mantienes la inversión" /></label>
-    <label className="text-sm">{isFund ? 'Identificador del fondo (opcional)' : 'Símbolo o FIGI (opcional)'}<input className="input mt-1 w-full" name="ticker" onChange={event => setSymbol(event.target.value.toUpperCase())} maxLength={24} defaultValue={position?.ticker ?? ''} /></label>
+      <div role="status">{selected && <p className="mt-2 font-semibold">{selected.name} · {venue(selected)} · {selected.figi}</p>}
+      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Cotización verificada · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad · Trii {quote.delayed?'· Con retraso':''} {quote.open===false?'· Mercado cerrado':''}</p>:<p>{triiConnected?'Sin cotización confirmada':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
+      {equity && (quote || watch) && <>
+        <input type="hidden" name="market_symbol" value={quote?symbol:watch} />
+        <label className="mt-3 flex items-start gap-2"><input type="checkbox" name="follow_price" key={symbol+code+assetType} defaultChecked={Boolean(watch)} />
+          Actualizar el precio de {quote?symbol:watch} en cada sincronización de Trii. Si falla, se mantiene el último valor.</label>
+      </>}
+    </section>
+    <label>Nombre del activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} value={name} onChange={e=>{reset();setName(e.target.value)}} /></label>
+    <label>Tipo de inversión<select className="input mt-1 w-full" name="asset_type" value={assetType} onChange={e=>{reset();setAssetType(e.target.value)}}>{assetOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label>{isFund?'Identificador del fondo':'Símbolo o FIGI'} (opcional)<input className="input mt-1 w-full" name="ticker" maxLength={24} value={symbol} onChange={e=>{reset();setSymbol(e.target.value.toUpperCase())}} /></label>
+    <PortfolioCurrency key={selected?.figi ?? 'manual'} value={code} onChange={v=>{if(!isFund && selected?.currency) reset();setCode(v)}} />
+    <label className="sm:col-span-2">Bróker o custodio<input className="input mt-1 w-full" name="broker_name" required maxLength={100} value={broker} onChange={e=>setBroker(e.target.value)} placeholder="Entidad donde mantienes la inversión" /></label>
+    {duplicate && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-amber-900 sm:col-span-2">Este bróker ya importó una posición coincidente. Si la guardas también a mano, podrías contarla dos veces.</p>}
     {isFund ? <>
       <label className="text-sm">Aporte registrado<input className="input mt-1 w-full" name="contribution_amount" type="number" required min="0.000001" step="any" defaultValue={position?.asset_type === 'fund' ? position.cost_basis : undefined} /><span className="mt-1 block text-xs text-ledger-muted">Monto aportado, en la moneda del fondo.</span></label>
       <label className="text-sm">Fecha del aporte<input className="input mt-1 w-full" name="contribution_date" type="date" required defaultValue={position?.contribution_date ?? undefined} /></label>
-      <FundUnitCalculator />
+      <FundUnitCalculator key={symbol+name} currency={code} initialCode={selected?.participation ? symbol : undefined} initialKind={selected?.participation} />
     </> : <>
-      <label className="text-sm">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" defaultValue={position?.quantity} /></label>
+      <label className="text-sm">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" value={units} onChange={e=>setUnits(e.target.value)} /></label>
       <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={position?.cost_basis} /></label>
     </>}
-    <label className="text-sm">Valor total actual (opcional)<input className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" defaultValue={position?.current_value ?? ''} /><span className="mt-1 block text-xs text-ledger-muted">Valor total que consultaste en tu entidad. Se marcará como manual, no como cotización en vivo.</span></label>
-    <label className="text-sm">Moneda<input className="input mt-1 w-full" name="currency_code" required maxLength={5} value={code} onChange={event => setCode(event.target.value.toUpperCase())} placeholder="USD, COP, USDC…" /></label>
-    {['stock','etf'].includes(assetType) && ['USD','COP'].includes(code) && <fieldset className="min-w-0 rounded-xl border border-ledger-line p-3 text-sm sm:col-span-2">
-      <legend className="font-semibold">Cotización automática · {code === 'USD' ? 'EE. UU.' : 'Colombia'}</legend>
-      {marketAccess ? <>
-        <label>Símbolo en este mercado<input className="input w-full" name="market_symbol" maxLength={14} value={symbol} onChange={event => setSymbol(event.target.value.toUpperCase())} /></label>
-        <label className="mt-2 flex items-start gap-2"><input key={code + symbol + assetType} type="checkbox" name="follow_price" defaultChecked={Boolean(position?.pricing_key === 'trii:watch:' + (code === 'USD' ? 'us:' : 'local:') + symbol)} />
-          Confirmo el símbolo y mercado. Consultar el precio en cada sincronización de Trii.</label>
-        <p className="mt-1 text-xs">Solo se envía el símbolo. Puedes tener la inversión en otro broker. Si Trii no devuelve un precio compatible se conserva tu valoración.</p>
-      </> : <p>Conecta Trii con permiso de mercado para consultar precios de acciones de otros brokers.</p>}
-    </fieldset>}
+
+    <label className="sm:col-span-2">{quote?'Valor calculado · '+code:'Valor total actual (opcional)'}
+      {quote?<input className="input mt-1 w-full" name="current_value" value={total} readOnly placeholder="Ingresa las unidades" />:
+      <input key={symbol+code+assetType} className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" placeholder={same && position.current_value !== null ? 'Conservar ' + position.current_value.toLocaleString('es-CO',{maximumFractionDigits:6}) + ' ' + code : ''} />}
+    </label>
     <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={position?.notes ?? ''} rows={2} /></label>
-    <button className="btn btn-primary sm:col-span-2 sm:justify-self-start">{position ? 'Guardar posición' : 'Guardar posición manual'}</button>
+    <button disabled={Boolean(busy)} className="btn btn-primary sm:col-span-2 sm:justify-self-start">{position ? 'Guardar posición' : 'Guardar posición manual'}</button>
   </form>
 }

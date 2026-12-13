@@ -54,7 +54,9 @@ Manual Trii refreshes now bypass the 30-minute snapshot throttle so members can 
 
 The first production snapshot with stocks was confirmed. The allocation defaults to instrument name and class, so matching labels may combine distinct listings. Unpriced stocks appear by market with quantities. Manual activity is a separate owner-only journal with export and deletion. Reconciliation, automated prices and realized returns remain pending.
 
-OpenFIGI candidate search returns up to 20 first-page matches. Confirmation copies the name and identifier to the manual form. The identifier is editable and cannot be trusted for automatic pricing without a fresh identity, market and currency check.
+The single search sends public names or symbols and filters to OpenFIGI. Exact US/USD and CB/COP ticker mappings precede first-page name results. Unknown currencies require manual selection. Only explicit selection triggers a read-only Trii preview for supported listings. The region-specific tool, exact symbol, explicit currency and any reported market must agree. This does not establish exchange-level execution or live pricing. The user supplies broker, units and cost and opts into tracking. Matching imported broker positions trigger a duplicate warning. Blank valuation on an unchanged edit retains the stored value and date.
+
+Acciones y Valores searches use recent SFC records. MPF is a search hint, never an inferred broker. The Colombian Acciones USA VOO fund (123532) requires matching fund and manager on unit lookup. Confirm the class, currency and statement units before enabling updates. Never proxy this fund with the ETF. Browser checks use synthetic responses and do not verify live account access.
 
 Production stock discovery returned local and us arrays with stock, quantity and currency. Use market-specific IDs and preserve missing valuations as null. Historical charts use at most 30 daily cuts per connection and exclude manual positions.
 

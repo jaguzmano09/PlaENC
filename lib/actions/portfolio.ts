@@ -3,8 +3,9 @@
 import { readFundUnit } from '@/lib/portfolio/linked-prices'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
-import { isSupportedCurrency } from '@/lib/finance/currency'
+import { decryptTriiTokens } from '@/lib/trii/vault'
+import { previewTriiQuote, type TriiTokens } from '@/lib/trii/client'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
@@ -17,7 +18,7 @@ export async function recordActivity(form: FormData) {
   const currency_code = get('currency_code').toUpperCase()
   const movement = get('movement_type')
   const soldCost = movement === 'sell' && get('sold_cost') ? Number(get('sold_cost')) : null
-  if (!get('remove') && (!isSupportedCurrency(currency_code)
+  if (!get('remove') && (!/^[A-Z]{3,5}$/.test(currency_code)
     || !['buy','sell','deposit','withdrawal','dividend','fee'].includes(movement)
     || (soldCost !== null && (!Number.isFinite(soldCost) || soldCost < 0.000001 || soldCost >= 1e14))
     || !Number.isFinite(Number(get('amount'))) || Number(get('amount')) <= 0)) {
@@ -35,25 +36,97 @@ export async function recordActivity(form: FormData) {
   redirect('/inversiones?saved=activity#manual-activity')
 }
 
-export async function searchInstruments(query: string, type: string) {
-  if (typeof query !== 'string' || query.trim().length < 3 || query.length > 80 || !['stock','fund','etf'].includes(type)) return null
+export async function verifyPrice(ticker:string, exchange:string, currency:string) {
+  if (typeof ticker !== 'string' || !/^[A-Z][A-Z0-9.-]{0,13}$/.test(ticker)) return null
+  const region = exchange === 'US' && currency === 'USD' ? 'us' : exchange === 'CB' && currency === 'COP' ? 'local' : null
+  if (!region) return null
+  const db = await createClient()
+  const {data:{user}} = await db.auth.getUser()
+  if (!user) return null
+  try {
+    const {data} = await createServiceRoleClient().from('portfolio_provider_connections')
+      .select('token_ciphertext,granted_scopes').eq('user_id',user.id).eq('provider','trii').maybeSingle()
+    if (!data?.granted_scopes.includes('market:read')) return null
+    const quote = await previewTriiQuote(decryptTriiTokens<TriiTokens>(data.token_ciphertext),data.granted_scopes,'trii:watch:' + region + ':' + ticker)
+    if (!quote?.unit_price || !quote.quoted_at) return null
+    return {price:quote.unit_price, at:quote.quoted_at, delayed:quote.quote_delayed, open:quote.market_open}
+  } catch { return null }
+}
+
+export async function searchInstruments(query: string, market: string) {
+  if (typeof query !== 'string' || !query.trim() || query.length > 80 || !['auto','US','CB','world'].includes(market)) return null
   const db = await createClient()
   if (!(await db.auth.getUser()).data.user) return null
-  try {
-    const response = await fetch('https://api.openfigi.com/v3/search', {
+  const term = query.trim().toUpperCase()
+  const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
+  async function searchManager() {
+    const url = new URL('https://www.datos.gov.co/resource/qhpu-8ixx.json')
+    const since = new Date(Date.now()-30*86400000).toISOString().slice(0,10)
+    url.search = new URLSearchParams({
+      '$select':'distinct nombre_patrimonio,nombre_entidad,codigo_negocio,tipo_participacion',
+      '$where':"upper(nombre_entidad) like 'ACCIONES Y VALORES %' AND fecha_corte > '"+since+"T00:00:00'",
+      '$limit':'100',
+    }).toString()
+    try {
+      const res = await fetch(url,{signal:AbortSignal.timeout(6000),next:{revalidate:3600}})
+      if (!res.ok) return null
+      const rows = await res.json()
+      const normalize = (name:string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+      const words = normalize(term).replace('ACCIONES Y VALORES','').trim().split(/\s+/).filter(w=>!['FIC','FONDO','MPF','123532'].includes(w))
+      return (rows as Record<string,string>[]).filter(r=>/^\d+$/.test(r.codigo_negocio) && /^\d+$/.test(r.tipo_participacion)
+        && (term !== '123532' || r.codigo_negocio==='123532')
+        && words.every(w=>normalize(r.nombre_patrimonio).includes(w))).map(r=>({ticker:'', exchange:'SFC',type:'fund',currency:'',securityType:'FIC',name:r.nombre_patrimonio,
+          description:r.nombre_entidad,figi:r.codigo_negocio,participation:r.tipo_participacion}))
+    } catch {return null}
+  }
+  if (term.includes('ACCIONES Y VALORES') || term==='123532' || /\bMPF\b/.test(term) || (fundQuery && /\bVOO\b/.test(term))) return searchManager()
+  const markets = [{exchCode:'US',currency:'USD'}, {exchCode:'CB',currency:'COP'}]
+  const selected = markets.filter(m => market === 'auto' || m.exchCode === market)
+  async function request(path: string, body: unknown) {
+    const response = await fetch('https://api.openfigi.com/v3/' + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: query.trim(), securityType2: type === 'stock' ? 'Common Stock' : 'Mutual Fund' }),
-      signal: AbortSignal.timeout(6500), cache: 'no-store',
+      body: JSON.stringify(body), signal: AbortSignal.timeout(6500), cache: 'no-store',
     })
-    if (!response.ok) return null
-    const { data } = await response.json()
-    if (!Array.isArray(data)) return null
+    if (!response.ok) throw new Error('Instrument search unavailable')
+    return response.json()
+  }
+  function parse(data: unknown, currency = '') {
+    if (!Array.isArray(data)) return []
     return data.flatMap((item: Record<string,unknown>) => {
-      const { name, figi, ticker, exchCode, securityType } = item
+      const {name,figi,ticker,exchCode,securityType,securityType2} = item
       if (typeof name !== 'string' || name.length > 120 || typeof figi !== 'string' || !/^BBG[A-Z0-9]{9}$/.test(figi)
-        || typeof securityType !== 'string' || (type === 'stock' ? securityType !== 'Common Stock' : type === 'fund' ? securityType === 'ETP' : securityType !== 'ETP')) return []
-      return [{ name, figi, ticker: typeof ticker === 'string' ? ticker : '', exchange: typeof exchCode === 'string' ? exchCode : '', securityType }]
-    }).slice(0,20)
+        || typeof ticker !== 'string' || ticker.length > 24 || typeof exchCode !== 'string') return []
+      const type = securityType === 'Common Stock' || securityType === 'ADR' ? 'stock'
+        : securityType === 'ETP' && /\bETF\b/i.test(name) ? 'etf'
+        : securityType !== 'ETP' && securityType2 === 'Mutual Fund' ? 'fund' : ''
+      if (!type) return []
+      return [{name,figi,ticker,exchange:exchCode,type,currency,securityType:String(securityType),participation:'',
+        description: figi === 'BBG0136WM1M4' ? 'Nu Holdings · Nubank, acción clase A' : name}]
+    })
+  }
+  try {
+    if (selected.length && /^[A-Z][A-Z0-9.-]{0,13}$/.test(term)) {
+      const response = await request('mapping', selected.map(m => ({idType:'TICKER',idValue:term,...m})))
+      const exact = selected.flatMap((m,i) => parse(response[i]?.data,m.currency)
+        .filter(item => item.exchange === m.exchCode && item.ticker.toUpperCase() === term))
+      if (exact.length) return [...exact.slice(0,20), ...(term === 'VOO' && market === 'auto' ? await searchManager() ?? [] : [])]
+    }
+    const scope = selected.length === 1 ? selected[0] : undefined
+    const response = await request('search',{query:term === 'NUBANK' ? 'NU HOLDINGS' : term,marketSecDes:'Equity',...scope})
+    const candidates = parse(response.data,scope?.currency).filter(item => !fundQuery || item.type === 'fund').sort((a,b) => Number(b.ticker === term) - Number(a.ticker === term)).slice(0,20)
+    if (market !== 'auto') return candidates
+    const jobs = candidates.flatMap(item => markets.filter(m=>m.exchCode===item.exchange)
+      .map(m=>({idType:'TICKER',idValue:item.ticker,...m}))).slice(0,10)
+    if (jobs.length) {
+      try {
+        const mapped = await request('mapping',jobs)
+        jobs.forEach((job,i)=> {
+          const matches = parse(mapped[i]?.data,job.currency)
+          for (const item of candidates) if (matches.some(match=>match.figi===item.figi && match.exchange===item.exchange && match.ticker===item.ticker)) item.currency=job.currency
+        })
+      } catch { /* Keep unconfirmed listings available for manual entry. */ }
+    }
+    return candidates
   } catch { return null }
 }
 
@@ -109,7 +182,7 @@ export async function savePortfolioPosition(formData: FormData) {
     || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(costBasis) || costBasis < 0
     || quantity > 1e12 || costBasis > 1e12 || quantity * costBasis > 1e14
     || (currentValue !== null && (!Number.isFinite(currentValue) || currentValue < 0 || currentValue > 1e14))
-    || !isSupportedCurrency(currencyCode) || notes.length > 500
+    || !/^[A-Z]{3,5}$/.test(currencyCode) || notes.length > 500
     || (isFund && (costBasis <= 0 || !validContributionDate))) redirect(`${PORTFOLIO_PATH}?error=invalid`)
 
   let pricingKey: string | null = null
@@ -126,7 +199,7 @@ export async function savePortfolioPosition(formData: FormData) {
     const quote = await readFundUnit(code,kind)
     const raw = String(formData.get('fund_units'))
     units = Number(raw)
-    if (!quote || quote.key !== key || !/^\d+(?:\.\d{1,10})?$/.test(raw) || !(units > 0 && units < 1e14)
+    if ((/^\d+$/.test(ticker) && ticker !== code) || !quote || quote.key !== key || !/^\d+(?:\.\d{1,10})?$/.test(raw) || !(units > 0 && units < 1e14)
       || units * quote.price >= 1e14) redirect('/inversiones?error=pricing')
     pricingKey = key
     currentValue = units * quote.price
@@ -134,12 +207,20 @@ export async function savePortfolioPosition(formData: FormData) {
   }
   const existingPosition = id
     ? await supabase.from('portfolio_positions')
-      .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at')
+      .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at, pricing_key, fund_units, price_checked_at')
       .eq('id', id).eq('user_id', user.id).maybeSingle()
     : null
   if (existingPosition?.error || (id && !existingPosition?.data)) redirect(`${PORTFOLIO_PATH}?error=save`)
 
-  const valuedAt = currentValue === null ? null : new Date().toISOString()
+  const previous = existingPosition?.data
+  const same = previous && previous.currency_code === currencyCode && previous.asset_type === assetType
+    && (previous.ticker ?? '') === ticker && previous.asset_name === assetName
+  if (same && !pricingKey && previous.pricing_key?.startsWith('sfc:') && currentValue === null) {
+    pricingKey = previous.pricing_key
+    units = previous.fund_units
+  }
+  if (same && currentValue === null) currentValue = previous.current_value
+  const valuedAt = same && currentValue === previous.current_value ? previous.valued_at : currentValue === null ? null : new Date().toISOString()
   const currentValuation = {
     asset_name: assetName,
     asset_type: assetType,
@@ -164,7 +245,7 @@ export async function savePortfolioPosition(formData: FormData) {
     current_value: currentValue,
     currency_code: currencyCode,
     valued_at: sourceDate ?? valuedAt,
-    pricing_key: pricingKey, fund_units: units, price_checked_at: sourceDate ? new Date().toISOString() : null,
+    pricing_key: pricingKey, fund_units: units, price_checked_at: sourceDate ? new Date().toISOString() : same && pricingKey === previous.pricing_key ? previous.price_checked_at : null,
     change_pct: priceChange.change_pct,
     change_compared_at: priceChange.change_compared_at,
     notes: notes || null,

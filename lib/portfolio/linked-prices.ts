@@ -24,6 +24,8 @@ export async function readFundUnit(code: string, participation: string) {
     if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > todayInBogota()
       || previous?.fecha_corte === row.fecha_corte || !Number.isFinite(price) || price <= 0
       || typeof row.nombre_patrimonio !== 'string' || typeof row.nombre_entidad !== 'string') return null
+    if (code === '123532' && (!/^Acciones y Valores S\.A\.\s+Comisionistas de Bolsa$/i.test(row.nombre_entidad.trim())
+      || !/^FONDO DE INVERSI[ÓO]N COLECTIVA ACCIONES USA VOO$/i.test(row.nombre_patrimonio.trim()))) return null
     const identity = createHash('sha256').update(JSON.stringify([row.nombre_patrimonio,row.nombre_entidad,row.principal_compartimento])).digest('hex')
     return { key: ['sfc', code, participation, identity].join(':'), day, price, name: row.nombre_patrimonio as string, manager: row.nombre_entidad as string,
       compartment: String(row.principal_compartimento ?? 'Sin dato') }
