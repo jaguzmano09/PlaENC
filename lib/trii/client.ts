@@ -57,17 +57,26 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   const readable = Array.from(tools.values()).flatMap(tool => {
     const kind = readKind(tool.name)
     if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) return []
-    const args: Record<string, string | number | boolean> = {}
+    const args: Record<string, unknown> = {}
     for (const key of [...(tool.required ?? []), ...(tool.inputSchema?.required ?? [])]) {
       if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return []
       const field = tool.inputSchema?.properties?.[key]
+      if (key === 'context' && field && !field.enum && field.const === undefined && field.default === undefined) {
+        if (field.type === 'string') args.context = 'Consultar mis inversiones en Trii para actualizar mi portafolio de PlaENC.'
+        else if (field.type === 'object' && !field.required?.length) args.context = {}
+        else {
+          console.warn('Trii context schema', { object: field.type === 'object', required: field.required?.filter(k => /^[a-z_]{1,40}$/i.test(k)).slice(0, 8) })
+          return []
+        }
+        continue
+      }
       const value = field?.const ?? field?.default ?? (field?.enum?.length === 1 ? field.enum[0] : undefined)
       if (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number') return []
       args[key] = value
     }
     return [{ name: tool.name, kind, args }]
   })
-  if (!readable.some(tool => tool.kind === 'portfolio')) {
+  if (!readable.some(tool => tool.name === 'get_stock_positions') || (granted.has('balance:read') && tools.has('get_fund_balances') && !readable.some(tool => tool.name === 'get_fund_balances'))) {
     const identifier = (name: string) => /^[a-z][a-z_.-]{0,64}$/i.test(name) ? name : '?'
     console.warn('Trii MCP discovery', JSON.stringify(Array.from(tools.values()).slice(0, 40).map(tool => ({
       name: identifier(tool.name), required: (tool.inputSchema?.required ?? tool.required ?? []).slice(0, 10).map(identifier),
@@ -80,13 +89,20 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   let portfolioRead = false
   let callId = 10
   for (const tool of readable) {
-    if (tool.kind === 'portfolio') {
+    if (tool.kind === 'portfolio' || tool.kind === 'balance') {
       if (!granted.has('portfolio:read')) continue
       try {
         const result = await mcpRequest('tools/call', { name: tool.name, arguments: tool.args }, sessionHeaders, callId++)
         if (result.result?.isError) throw new Error('trii_provider_unavailable')
-        const recognized = collectRows(result.result, positions, [])
-        portfolioRead = portfolioRead || recognized
+        const raw = parseStructuredPayload(result.result)
+        const payload = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
+        const rows = extractHoldings(payload, tool.kind === 'balance')
+        if (!rows) {
+          console.warn('Trii holdings format', { tool: tool.name, array: Array.isArray(payload), object: typeof payload === 'object' })
+          throw new Error('trii_portfolio_format_unavailable')
+        }
+        positions.push(...rows)
+        portfolioRead = true
       } catch (error) {
         if (error instanceof Error && error.message.startsWith('trii_')) throw error
         throw new Error('trii_portfolio_format_unavailable')
@@ -106,16 +122,53 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
 type McpTool = {
   name: string
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
-  inputSchema?: { required?: string[]; properties?: Record<string, { default?: unknown; const?: unknown; enum?: unknown[] }> }
+  inputSchema?: { required?: string[]; properties?: Record<string, { default?: unknown; type?: string; required?: string[]; const?: unknown; enum?: unknown[] }> }
   required?: string[]
 }
 
 function readKind(name: string) {
-  const key = name.replace(/[-_.]/g, '').toLowerCase()
-  if (/^(trii)?(get|list|read|fetch|consultar|obtener|listar)?(my|user|mi|account)?(portfolio|portafolio|holdings|positions|posiciones|inversiones)(positions|holdings|details|assets|read)?$/.test(key)) return 'portfolio'
-  if (/^(trii)?(get|list|read|fetch|consultar|obtener|listar)?(my|user|mi|account)?(movements|transactions|movimientos|transacciones)(read)?$/.test(key)) return 'movements'
+  if (name === 'get_stock_positions') return 'portfolio'
+  if (name === 'get_fund_balances') return 'balance'
+  if (name === 'list_movements') return 'movements'
   return null
 }
+
+function extractHoldings(payload: unknown, fund: boolean, depth = 0): NormalizedPosition[] | null {
+  if (depth > 5 || !payload || typeof payload !== 'object') return null
+  if (Array.isArray(payload)) {
+    const rows: NormalizedPosition[] = []
+    for (const item of payload) {
+      const part = extractHoldings(item, fund, depth + 1)
+      if (!part) return null
+      rows.push(...part)
+    }
+    return rows
+  }
+  const row = payload as Record<string, unknown>
+  if (row.has_more || row.hasMore || row.next_cursor || row.nextCursor || row.error) return null
+  for (const key of ['data','result','positions','stock_positions','stockPositions','stocks','holdings','funds','fund_balances','fundBalances','balances','items','assets','portfolio']) {
+    if (key in row && typeof row[key] === 'object') return extractHoldings(row[key], fund, depth + 1)
+  }
+  const position = normalizePosition({
+    ...row,
+    asset_name: row.asset_name ?? row.stock_name ?? row.fund_name ?? row.company_name,
+    quantity: row.quantity ?? row.units ?? row.shares ?? row.total_shares ?? row.participations ?? (fund && typeof row.balance === 'number' ? 1 : undefined),
+    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? row.balance : undefined),
+    asset_type: row.asset_type ?? row.assetType ?? (fund ? 'fund' : 'stock'),
+    id: row.id ?? row.stock_id ?? row.fund_id,
+  })
+  if (!position || position.quantity <= 0) return null
+  if (fund && !['quantity','units','shares','total_shares','participations'].some(key => row[key] != null)) {
+    position.quantity = 0
+    position.cost_basis = null
+  }
+  if (fund) {
+    position.asset_type = 'other'
+    position.provider_asset_id = ('trii:fund:' + position.provider_asset_id).slice(0, 160)
+  }
+  return [position]
+}
+
 type McpResponse = { result?: { tools?: unknown; [key: string]: unknown }; error?: unknown; sessionId: string | null }
 
 async function mcpRequest(method: string, params: Record<string, unknown>, headers: Record<string, string>, id: number) {
@@ -198,6 +251,7 @@ function parseStructuredPayload(payload: unknown): unknown {
   const record = payload as Record<string, unknown>
   if (record.structuredContent) return parseStructuredPayload(record.structuredContent)
   if (Array.isArray(record.content)) {
+    if (!record.content.length) return null
     return record.content.map((block) => typeof block === 'object' && block !== null && 'text' in block ? parseStructuredPayload((block as { text: unknown }).text) : block)
   }
   return payload
@@ -248,7 +302,7 @@ function normalizeMovement(row: Record<string, unknown>): NormalizedMovement | n
 
 function normalizePosition(row: Record<string, unknown>): NormalizedPosition | null {
   const name = firstString(row, ['assetName', 'asset_name', 'name', 'instrument', 'description', 'ticker', 'symbol'])
-  const quantity = firstNumber(row, ['quantity', 'shares', 'units', 'balance'])
+  const quantity = firstNumber(row, ['quantity', 'shares', 'units'])
   const value = firstNumber(row, ['currentValue', 'current_value', 'marketValue', 'market_value', 'totalValue', 'total_value'])
   const currency = firstString(row, ['currency', 'currencyCode', 'currency_code', 'currencySymbol'])
   if (!name || quantity === null || value === null || !currency || !/^[A-Z]{3,8}$/i.test(currency)) return null

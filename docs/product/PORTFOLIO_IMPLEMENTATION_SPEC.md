@@ -16,6 +16,8 @@ Production logs subsequently confirmed HTTP 400 during initialization before too
 
 The next production attempt reached tool discovery. The client now follows catalogue pagination and restricts matching to scoped read operations. Required scalar arguments must have a schema constant, default or single choice. Discovery failures record bounded technical names and required keys without argument values. Confirm the actual tool contract and first complete import before marking the connector ready.
 
+Production discovery identified get_stock_positions, get_fund_balances and list_movements with required context. Restrict calls to these three reads. Context uses the advertised schema and excludes member details. Amount-only imported funds use zero for unavailable units and null cost in the legacy snapshot schema. The trii:fund: identifier prefix preserves fund classification. Verify actual response fields before accepting the connector.
+
 ## Product outcome
 
 Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.
