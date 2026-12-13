@@ -8,6 +8,8 @@ import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { calculatePortfolioCopEstimate } from '@/lib/portfolio/reporting'
 import { PortfolioPositionForm } from '@/components/portfolio/PortfolioPositionForm'
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
+import { cookies } from 'next/headers'
+import type { TriiSyncDiagnostics } from '@/lib/trii/client'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', fund: 'Fondo de inversión', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
 type Position = { id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; contribution_date: string | null; notes: string | null }
@@ -15,8 +17,10 @@ type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: st
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
 type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; diag?: string }> }) {
   const filters = await searchParams
+  const cookieStore = await cookies()
+  const triiDiagnostics = readTriiDiagnostics(cookieStore.get('trii_diag')?.value)
   const supabase = await createClient()
   const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
     supabase.auth.getUser(),
@@ -144,8 +148,27 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <span>{triiLatestSnapshot ? `Último corte guardado: ${formatDate(triiLatestSnapshot.captured_at)}` : 'Aún no hay un corte importado de Trii'}</span>
         <span>Sincronización automática diaria a las 8:00 a. m. (hora Colombia)</span>
         {triiConnected && <span>La desconexión elimina el token y los datos importados de Trii.</span>}
+        {triiConnected && triiDiagnostics && <a className="underline" href="/inversiones?diag=1">Ver diagnóstico de cotizaciones</a>}
       </div>
     </section>
+
+    {triiDiagnostics && filters.diag === '1' && <details className="surface-card p-5 sm:p-6">
+      <summary className="cursor-pointer font-serif text-xl text-ledger-text">Diagnóstico de cotizaciones Trii</summary>
+      <p className="mt-2 text-sm leading-6 text-ledger-muted">Resumen técnico de la última sincronización. No incluye montos, nombres de posiciones, tokens ni correos.</p>
+      <p className="mt-2 text-sm text-ledger-text">Acciones con cotización: {triiDiagnostics.quoted} de {triiDiagnostics.quotable}. Herramientas de precio detectadas: {triiDiagnostics.marketTools}.</p>
+      {triiDiagnostics.tools.length === 0 ? <p className="mt-2 text-sm text-ledger-muted">Trii no expuso una herramienta de precios para los permisos concedidos.</p> : <ul className="mt-3 space-y-2 text-sm">
+        {triiDiagnostics.tools.map((tool, index) => <li key={`${tool.tool}-${index}`} className="rounded-xl border border-ledger-line bg-ledger-canvas/60 p-3">
+          <p className="font-semibold text-ledger-text">{tool.tool}</p>
+          <p className="text-ledger-muted">Llamadas: {tool.calls} · errores: {tool.errors} · filas de precio: {tool.rows} · aplicadas: {tool.applied} · descartadas: {tool.rejected}</p>
+          {tool.skipped && <p className="text-ledger-muted">Omitida: {tool.skipped}</p>}
+          {tool.rejections && Object.keys(tool.rejections).length > 0 && <p className="text-ledger-muted">Motivos de descarte: {Object.entries(tool.rejections).map(([reason, count]) => `${reason} (${count})`).join(', ')}</p>}
+          {tool.required.length > 0 && <p className="text-ledger-muted">Argumentos requeridos: {tool.required.join(', ')}</p>}
+          {tool.keys && tool.keys.length > 0 && <p className="text-ledger-muted">Campos de la respuesta: {tool.keys.join(', ')}</p>}
+        </li>)}
+      </ul>}
+      {triiDiagnostics.catalog && triiDiagnostics.catalog.length > 0 && <p className="mt-3 text-xs leading-5 text-ledger-muted">Otras herramientas de lectura detectadas: {triiDiagnostics.catalog.join(', ')}.</p>}
+      <p className="mt-3 text-xs leading-5 text-ledger-muted">Este detalle se borra solo después de una hora. Úsalo para soporte; no cambia tus posiciones.</p>
+    </details>}
 
     {allocationPositions.length > 0 && <PortfolioAllocationChart positions={allocationPositions} rates={chartRates} />}
 
@@ -173,7 +196,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       <summary className="cursor-pointer font-serif text-xl">Posiciones <span className="font-sans text-sm text-ledger-muted">{importedPositions.length + positions.length} en total</span></summary>
       {importedPositions.some(p => p.asset_type === 'stock') && <div className="mt-4" aria-labelledby="broker-stocks">
       <h2 id="broker-stocks" className="font-serif text-lg">Acciones en tus brokers</h2>
-      <p className="mt-1 text-sm text-ledger-muted">Trii proporciona cantidades y moneda. No devuelve precios en esta consulta, por eso estas acciones no entran en los totales ni en el gráfico por valor.</p>
+      <p className="mt-1 text-sm text-ledger-muted">Trii informa cantidades, moneda y, cuando está disponible, el precio por acción o el valor de mercado. Las acciones con cotización confirmada entran en los totales y en el gráfico por valor; las que siguen en «Cotización pendiente» se muestran solo con su cantidad.</p>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2">{importedPositions.filter(p => p.asset_type === 'stock').map(p => <li key={p.id} className="min-w-0 break-words rounded-xl border border-ledger-line bg-ledger-canvas/60 p-4">
         <strong>{p.asset_name}</strong>
         <p className="text-sm">{snapshotById.get(p.snapshot_id)?.broker_name} · {p.provider_asset_id.startsWith('trii:us:') ? 'EE. UU. · ' : p.provider_asset_id.startsWith('trii:local:') ? 'Mercado local · ' : ''}{p.currency_code}</p>
@@ -279,6 +302,20 @@ function bogotaDate(value: string) {
 function formatDate(value: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'fecha no disponible'
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(new Date(value))
+}
+
+// Decodes the short-lived diagnostics cookie written by the Trii sync route.
+// The payload only carries tool names and counters, so a malformed or missing
+// cookie simply hides the panel instead of failing the page.
+function readTriiDiagnostics(value: string | undefined): TriiSyncDiagnostics | null {
+  if (!value) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as TriiSyncDiagnostics
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 || !Array.isArray(parsed.tools)) return null
+    return parsed
+  } catch {
+    return null
+  }
 }
 
 function movementLabel(type: string) {

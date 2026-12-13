@@ -22,7 +22,19 @@ export async function POST(request: NextRequest) {
   const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
   if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin), 303)
   const result = await syncConnection(service, data as Connection, true)
-  return NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
+  const response = NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
+  if (result.ok && 'diagnostics' in result && result.diagnostics) {
+    // Short-lived, owner-only diagnostics. They explain quote discovery without
+    // storing amounts, position names or tokens. Browsers cap cookie size, so an
+    // oversized payload is dropped instead of breaking the redirect.
+    const value = Buffer.from(JSON.stringify(result.diagnostics)).toString('base64url')
+    if (value.length <= 3800) {
+      response.cookies.set('trii_diag', value, {
+        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/inversiones', maxAge: 3600,
+      })
+    }
+  }
+  return response
 }
 
 export async function GET(request: NextRequest) {
@@ -83,7 +95,7 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
       }
     }
 
-    return { ok: true as const }
+    return { ok: true as const, diagnostics: data.diagnostics }
   } catch (error) {
     const code = error instanceof Error && ['trii_initialize_failed', 'trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'
     return { ok: false as const, code }

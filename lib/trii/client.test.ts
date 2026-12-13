@@ -33,15 +33,23 @@ const scopes = ['balance:read', 'portfolio:read', 'movements:read', 'market:read
 
 // The quote tool is deliberately listed before the holdings tool: discovery must
 // not read position state, and the quote phase must run after positions resolve.
-function installMcpMock(options: { stale?: boolean } = {}) {
+function installMcpMock(options: {
+  stale?: boolean
+  quoteTool?: Record<string, unknown>
+  quoteResult?: unknown | ((args: Record<string, unknown>) => unknown)
+  positions?: unknown
+  extraTools?: Record<string, unknown>[]
+} = {}) {
   const calls: RpcCall[] = []
   const quoteTimestamp = new Date(Date.now() - (options.stale ? 30 : 1) * 86_400_000).toISOString()
+  const quoteTool = options.quoteTool ?? {
+    name: 'get_stock_quotes',
+    annotations: { readOnlyHint: true },
+    inputSchema: { required: ['context', 'symbols'], properties: { context: { type: 'string' }, symbols: { type: 'array' } } },
+  }
+  const quoteToolName = String(quoteTool.name ?? 'get_stock_quotes')
   const tools = [
-    {
-      name: 'get_stock_quotes',
-      annotations: { readOnlyHint: true },
-      inputSchema: { required: ['context', 'symbols'], properties: { context: { type: 'string' }, symbols: { type: 'array' } } },
-    },
+    quoteTool,
     {
       name: 'get_stock_positions',
       annotations: { readOnlyHint: true },
@@ -57,31 +65,31 @@ function installMcpMock(options: { stale?: boolean } = {}) {
       annotations: { readOnlyHint: true },
       inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
     },
+    ...(options.extraTools ?? []),
   ]
+  const defaultPositions = {
+    local: [{ stock: 'ECOPETROL', quantity: 10, currency: 'COP', price: 1950 }],
+    us: [{ stock: 'AAPL', quantity: 2, currency: 'USD', market_value: 400 }],
+  }
+  const defaultQuoteResult = {
+    content: [{
+      type: 'text',
+      text: JSON.stringify({
+        quotes: [
+          { ticker: 'ECOPETROL', market: 'bvc', currency: 'COP', last_price: 2000, as_of: quoteTimestamp },
+          { ticker: 'AAPL', market: 'NASDAQ', currency: 'USD', last_price: 250, as_of: quoteTimestamp },
+        ],
+      }),
+    }],
+  }
   const toolResults: Record<string, unknown> = {
     get_stock_positions: {
-      content: [{
-        type: 'text',
-        text: JSON.stringify({
-          local: [{ stock: 'ECOPETROL', quantity: 10, currency: 'COP', price: 1950 }],
-          us: [{ stock: 'AAPL', quantity: 2, currency: 'USD', market_value: 400 }],
-        }),
-      }],
+      content: [{ type: 'text', text: JSON.stringify(options.positions ?? defaultPositions) }],
     },
     get_fund_balances: {
       content: [{ type: 'text', text: JSON.stringify({ fund_balances: [{ asset_name: 'Fondo Vista', currency: 'COP', current_value: 500000 }] }) }],
     },
-    get_stock_quotes: {
-      content: [{
-        type: 'text',
-        text: JSON.stringify({
-          quotes: [
-            { ticker: 'ECOPETROL', market: 'bvc', currency: 'COP', last_price: 2000, as_of: quoteTimestamp },
-            { ticker: 'AAPL', market: 'NASDAQ', currency: 'USD', last_price: 250, as_of: quoteTimestamp },
-          ],
-        }),
-      }],
-    },
+    [quoteToolName]: options.quoteResult ?? defaultQuoteResult,
     list_movements: { content: [{ type: 'text', text: JSON.stringify({ movements: [] }) }] },
   }
 
@@ -92,7 +100,12 @@ function installMcpMock(options: { stale?: boolean } = {}) {
     let result: unknown = {}
     if (body.method === 'initialize') result = { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: { name: 'trii', version: 'test' } }
     else if (body.method === 'tools/list') result = { tools }
-    else if (body.method === 'tools/call') result = toolResults[body.params?.name ?? ''] ?? { content: [] }
+    else if (body.method === 'tools/call') {
+      const entry = toolResults[body.params?.name ?? ''] ?? { content: [] }
+      result = typeof entry === 'function'
+        ? (entry as (args: Record<string, unknown>) => unknown)(body.params?.arguments ?? {})
+        : entry
+    }
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result }), {
       status: 200,
       headers: { 'Content-Type': 'application/json', 'mcp-session-id': 'synthetic-session' },
@@ -115,8 +128,15 @@ test('applies stock quotes and keeps fund balances when the quote tool precedes 
   const apple = snapshot.positions.find(position => position.asset_name === 'AAPL')
   const fund = snapshot.positions.find(position => position.asset_name === 'Fondo Vista')
   assert.equal(eco?.current_value, 20000)
-  assert.equal(apple?.current_value, 500)
+  // A broker-reported total is authoritative; the quote does not overwrite it.
+  assert.equal(apple?.current_value, 400)
   assert.equal(fund?.current_value, 500000)
+  assert.equal(snapshot.diagnostics.quotable, 2)
+  assert.equal(snapshot.diagnostics.quoted, 2)
+  assert.equal(snapshot.diagnostics.marketTools, 1)
+  assert.equal(snapshot.diagnostics.tools[0]?.rows, 2)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 1)
+  assert.equal(snapshot.diagnostics.tools[0]?.rejections?.already_valued, 1)
 
   const toolCalls = calls.filter(call => call.method === 'tools/call').map(call => call.params?.name)
   assert.deepEqual(toolCalls, ['get_stock_positions', 'get_fund_balances', 'get_stock_quotes', 'list_movements'])
@@ -134,4 +154,152 @@ test('ignores stale stock quotes and keeps the broker-reported value', async () 
   const apple = snapshot.positions.find(position => position.asset_name === 'AAPL')
   assert.equal(eco?.current_value, 19500)
   assert.equal(apple?.current_value, 400)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 0)
+  assert.equal(snapshot.diagnostics.tools[0]?.rejections?.stale, 2)
+})
+
+test('calls a single-symbol quote tool once per position with a market enum', async () => {
+  const calls = installMcpMock({
+    quoteTool: {
+      name: 'get_stock_prices',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        required: ['symbol', 'market'],
+        properties: { symbol: { type: 'string' }, market: { type: 'string', enum: ['local', 'us'] } },
+      },
+    },
+    positions: {
+      local: [{ stock: 'ECOPETROL', quantity: 10, currency: 'COP' }],
+      us: [{ stock: 'AAPL', quantity: 2, currency: 'USD' }],
+    },
+    quoteResult: (args: Record<string, unknown>) => ({
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          quote: {
+            symbol: args.symbol,
+            market: args.market,
+            currency: args.symbol === 'AAPL' ? 'USD' : 'COP',
+            price: args.symbol === 'AAPL' ? 250 : 2000,
+            timestamp: new Date().toISOString(),
+          },
+        }),
+      }],
+    }),
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 20000)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'AAPL')?.current_value, 500)
+  const quoteCalls = calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_stock_prices')
+  assert.equal(quoteCalls.length, 2)
+  assert.deepEqual(quoteCalls.map(call => call.params?.arguments), [
+    { symbol: 'ECOPETROL', market: 'local' },
+    { symbol: 'AAPL', market: 'us' },
+  ])
+})
+
+test('reads quotes from maps keyed by symbol', async () => {
+  const fresh = new Date().toISOString()
+  installMcpMock({
+    positions: {
+      local: [
+        { stock: 'ECOPETROL', quantity: 10, currency: 'COP' },
+        { stock: 'NUCO', quantity: 3, currency: 'COP' },
+      ],
+      us: [{ stock: 'AAPL', quantity: 2, currency: 'USD', market_value: 400 }],
+    },
+    quoteResult: {
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          data: {
+            local: {
+              ECOPETROL: { last_price: 2000, currency: 'COP', as_of: fresh },
+              NUCO: { last_price: 100, currency: 'COP', as_of: fresh },
+            },
+            us: { AAPL: { last_price: 250, currency: 'USD', as_of: fresh } },
+          },
+        }),
+      }],
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 20000)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'NUCO')?.current_value, 300)
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'AAPL')?.current_value, 400)
+  assert.equal(snapshot.diagnostics.tools[0]?.applied, 2)
+  assert.equal(snapshot.diagnostics.tools[0]?.rejections?.already_valued, 1)
+})
+
+test('keeps the snapshot and reports an unsupported quote schema', async () => {
+  const calls = installMcpMock({
+    quoteTool: {
+      name: 'get_stock_quotes',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        required: ['filters'],
+        properties: { filters: { type: 'object', required: ['symbols'] } },
+      },
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 19500)
+  assert.equal(snapshot.diagnostics.quoted, 2)
+  assert.equal(snapshot.diagnostics.tools[0]?.skipped, 'unsupported_required_arguments')
+  assert.equal(calls.filter(call => call.method === 'tools/call' && call.params?.name === 'get_stock_quotes').length, 0)
+})
+
+test('recognizes a quote tool by its description when the name is generic', async () => {
+  const fresh = new Date().toISOString()
+  installMcpMock({
+    quoteTool: {
+      name: 'lookup_instruments',
+      description: 'Returns the last price and quotation date for each instrument.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        required: ['symbols'],
+        properties: { symbols: { type: 'array' } },
+      },
+    },
+    quoteResult: {
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          quotes: [
+            { symbol: 'ECOPETROL', currency: 'COP', price: 2000, timestamp: fresh },
+          ],
+        }),
+      }],
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 20000)
+  assert.equal(snapshot.diagnostics.marketTools, 1)
+  assert.equal(snapshot.diagnostics.tools[0]?.tool, 'lookup_instruments')
+})
+
+test('lists unclassified read-only tools when no quote tool is detected', async () => {
+  installMcpMock({
+    quoteTool: {
+      name: 'get_account_summary',
+      description: 'Returns the member profile summary.',
+      annotations: { readOnlyHint: true },
+      inputSchema: { required: ['context'], properties: { context: { type: 'string' } } },
+    },
+  })
+  const { fetchTriiPortfolio } = await clientPromise
+  const snapshot = await fetchTriiPortfolio(tokens, scopes)
+
+  assert.equal(snapshot.diagnostics.marketTools, 0)
+  assert.deepEqual(snapshot.diagnostics.tools, [])
+  assert.deepEqual(snapshot.diagnostics.catalog, ['get_account_summary'])
+  assert.equal(snapshot.positions.find(position => position.asset_name === 'ECOPETROL')?.current_value, 19500)
 })

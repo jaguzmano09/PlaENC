@@ -3,10 +3,39 @@ import 'server-only'
 const MCP_URL = 'https://mcp.trii.ws/mcp'
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
 const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read', 'market:read'])
+// Marks a value derived from a per-share price rather than reported by the broker.
+// The marker is non-enumerable so it never reaches the database or JSON output.
+const DERIVED_VALUE = Symbol('triiDerivedValue')
 
 export type TriiTokens = { access_token: string; refresh_token: string | null; expires_at: number | null }
 export type NormalizedPosition = { provider_asset_id: string; asset_name: string; asset_type: 'stock' | 'etf' | 'crypto' | 'fixed_income' | 'real_estate' | 'cash' | 'other'; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string }
 export type NormalizedMovement = { external_movement_id: string; movement_type: 'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal' | 'fee' | 'other'; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string }
+
+// Bounded, non-financial sync diagnostics. They explain why a quote phase did or
+// did not value positions without storing amounts, position names or tokens.
+export type TriiQuoteDiagnostic = {
+  tool: string
+  required: string[]
+  properties: string[]
+  calls: number
+  errors: number
+  rows: number
+  priced: number
+  applied: number
+  rejected: number
+  rejections?: Record<string, number>
+  skipped?: string
+  keys?: string[]
+}
+export type TriiSyncDiagnostics = {
+  version: 1
+  positions: number
+  quotable: number
+  quoted: number
+  marketTools: number
+  tools: TriiQuoteDiagnostic[]
+  catalog?: string[]
+}
 
 export async function refreshTriiTokens(tokens: TriiTokens, grantedScopes: string[]): Promise<TriiTokens> {
   if (!tokens.expires_at || tokens.expires_at > Date.now() + 60_000) return tokens
@@ -54,20 +83,40 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     cursor = next
   }
   if (scopes.includes('market:read')) {
-    const quoteTools = Array.from(tools.values()).filter(tool => readKind(tool.name) === 'market')
+    const quoteTools = Array.from(tools.values()).filter(tool => readKind(tool.name, tool.description) === 'market')
     const safeName = (name: string) => /^[a-z][a-z0-9_.-]{0,64}$/i.test(name) ? name : '?'
     console.info('Trii market tools', JSON.stringify(quoteTools.map(tool => ({
-      name: safeName(tool.name), required: (tool.inputSchema?.required ?? tool.required ?? []).slice(0, 8).map(safeName),
+      name: safeName(tool.name), required: requiredToolArguments(tool).slice(0, 8).map(safeName),
+      properties: Object.keys(tool.inputSchema?.properties ?? {}).slice(0, 10).map(safeName),
     }))))
   }
   const granted = new Set(scopes)
-  const readable: ReadableTool[] = Array.from(tools.values()).flatMap(tool => {
-    const kind = readKind(tool.name)
-    if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) return []
+  const readable: ReadableTool[] = []
+  for (const tool of Array.from(tools.values())) {
+    const kind = readKind(tool.name, tool.description)
+    if (!kind || !granted.has(kind + ':read') || tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint) continue
+    const requiredKeys = requiredToolArguments(tool)
+    const propertyKeys = Object.keys(tool.inputSchema?.properties ?? {})
+    if (kind === 'market') {
+      // Market tools keep a plan instead of a single argument object: some expose
+      // one symbol per call or require a market/country enum, so arguments are
+      // materialized per imported position. Unsupported schemas stay visible in
+      // diagnostics instead of disappearing from the catalog.
+      const planned = planMarketArguments(tool, requiredKeys)
+      readable.push({
+        name: tool.name, kind, args: planned?.literalArgs ?? {}, deferred: [],
+        marketPlans: planned?.plans ?? null, requiredKeys, propertyKeys,
+      })
+      continue
+    }
     const args: Record<string, unknown> = {}
     const deferred: DeferredArg[] = []
-    for (const key of [...(tool.required ?? []), ...(tool.inputSchema?.required ?? [])]) {
-      if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return []
+    let supported = true
+    for (const key of requiredKeys) {
+      if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) {
+        supported = false
+        break
+      }
       const field = tool.inputSchema?.properties?.[key]
       if (isTextPromptKey(key) && field && !field.enum && field.const === undefined && field.default === undefined) {
         if (field.type === 'string') {
@@ -75,24 +124,21 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
           deferred.push({ key, kind: 'text' })
         } else if (field.type === 'object' && !field.required?.length) args[key] = {}
         else {
-          console.warn('Trii context schema', { object: field.type === 'object', required: field.required?.filter(k => /^[a-z_]{1,40}$/i.test(k)).slice(0, 8) })
-          return []
+          console.warn('Trii context schema', { object: field.type === 'object', required: field.required?.filter((k: string) => /^[a-z_]{1,40}$/i.test(k)).slice(0, 8) })
+          supported = false
+          break
         }
         continue
       }
-      if (kind === 'market' && isSymbolListKey(key) && field && !field.enum && field.const === undefined && field.default === undefined) {
-        if (field.type === 'array' || field.type === 'string') {
-          args[key] = field.type === 'array' ? [] : ''
-          deferred.push({ key, kind: 'symbols', type: field.type })
-          continue
-        }
-      }
       const value = field?.const ?? field?.default ?? (field?.enum?.length === 1 ? field.enum[0] : undefined)
-      if (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number') return []
+      if (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number') {
+        supported = false
+        break
+      }
       args[key] = value
     }
-    return [{ name: tool.name, kind, args, deferred }]
-  })
+    if (supported) readable.push({ name: tool.name, kind, args, deferred, requiredKeys, propertyKeys })
+  }
   if (!readable.some(tool => tool.name === 'get_stock_positions') || (granted.has('balance:read') && tools.has('get_fund_balances') && !readable.some(tool => tool.name === 'get_fund_balances'))) {
     const identifier = (name: string) => /^[a-z][a-z_.-]{0,64}$/i.test(name) ? name : '?'
     console.warn('Trii MCP discovery', JSON.stringify(Array.from(tools.values()).slice(0, 40).map(tool => ({
@@ -132,27 +178,82 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
   }
   if (!portfolioRead || incomplete) throw new Error('trii_portfolio_format_unavailable')
 
-  if (granted.has('market:read') && positions.length) {
+  const diagnostics: TriiSyncDiagnostics = {
+    version: 1,
+    positions: positions.length,
+    quotable: positions.filter(isQuotable).length,
+    quoted: 0,
+    marketTools: 0,
+    tools: [],
+    // Read-only tools the classifier did not recognize. Their names are the
+    // fallback evidence when no quote tool is detected at all.
+    catalog: Array.from(new Set(Array.from(tools.values())
+      .filter(tool => !readKind(tool.name, tool.description)
+        && tool.annotations?.readOnlyHint !== false
+        && !tool.annotations?.destructiveHint)
+      .map(tool => safeToolName(tool.name))
+      .filter(name => name !== '?')))
+      .slice(0, 12),
+  }
+
+  // A value derived from a per-share price is only a fallback. Detach it while
+  // quotes run so a fresher quote can replace it, then restore it if no quote
+  // arrives. Broker-reported totals are never detached.
+  const derivedValues = new Map<NormalizedPosition, number>()
+  for (const position of positions) {
+    if (!isQuotable(position) || position.current_value === null) continue
+    if (!(position as NormalizedPosition & { [DERIVED_VALUE]?: true })[DERIVED_VALUE]) continue
+    derivedValues.set(position, position.current_value)
+    position.current_value = null
+  }
+
+  if (granted.has('market:read')) {
     // Funds are not stock quotes. Sending a fund name to a stock quote tool can
     // invalidate the whole response and overwrite a broker-reported balance.
+    const marketTools = readable.filter(tool => tool.kind === 'market')
     const quotable = positions.filter(isQuotable)
-    if (quotable.length) {
-      for (const tool of readable) {
-        if (tool.kind !== 'market') continue
+    diagnostics.marketTools = marketTools.length
+    const deadline = Date.now() + 20_000
+    for (const tool of marketTools) {
+      const diagnostic = marketDiagnostic(tool)
+      diagnostics.tools.push(diagnostic)
+      if (!quotable.length) { diagnostic.skipped = 'no_quotable_positions'; continue }
+      if (!tool.marketPlans) { diagnostic.skipped = 'unsupported_required_arguments'; continue }
+      const calls = buildMarketCalls(tool, quotable)
+      if (!calls.length) { diagnostic.skipped = 'no_call_variants'; continue }
+      for (const call of calls) {
+        if (Date.now() > deadline) { diagnostic.skipped = 'time_budget'; break }
+        if (quotable.every(position => position.current_value !== null)) break
+        diagnostic.calls++
         try {
-          const result = await mcpRequest('tools/call', { name: tool.name, arguments: materializeArgs(tool, quotable) }, sessionHeaders, callId++)
+          const result = await mcpRequest('tools/call', { name: tool.name, arguments: call.args }, sessionHeaders, callId++)
           if (result.result?.isError) {
-            console.warn('Trii quotes unavailable', { tool: safeToolName(tool.name), reason: 'provider_tool_error' })
+            diagnostic.errors++
             continue
           }
-          const quotes = applyTriiQuotes(parseStructuredPayload(result.result), quotable)
-          console.info('Trii quotes', JSON.stringify({ tool: safeToolName(tool.name), applied: quotes.applied }))
+          const stats = applyTriiQuotes(parseStructuredPayload(result.result), quotable)
+          diagnostic.rows += stats.rows
+          diagnostic.priced += stats.priced
+          diagnostic.applied += stats.applied
+          diagnostic.rejected += stats.rejected
+          if (stats.rejected) diagnostic.rejections = mergeCounts(diagnostic.rejections, stats.reasons)
+          if (!diagnostic.keys?.length && stats.keys.length) diagnostic.keys = stats.keys
         } catch {
-          console.warn('Trii quotes unavailable', { tool: safeToolName(tool.name), reason: 'call_failed' })
+          // A quote failure must not discard a valid holdings snapshot.
+          diagnostic.errors++
         }
       }
+      console.info('Trii quotes', JSON.stringify({ tool: safeToolName(tool.name), applied: diagnostic.applied, rows: diagnostic.rows }))
     }
+    // Keep the payload small enough for an HTTP cookie and a collapsed UI.
+    diagnostics.tools = diagnostics.tools.slice(0, 4)
+    diagnostics.quoted = quotable.filter(position => position.current_value !== null).length
   }
+
+  for (const [position, value] of Array.from(derivedValues.entries())) {
+    if (position.current_value === null) position.current_value = value
+  }
+  diagnostics.quoted = positions.filter(isQuotable).filter(position => position.current_value !== null).length
 
   if (granted.has('movements:read')) {
     for (const tool of readable) {
@@ -164,26 +265,57 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
     }
   }
 
-  return { positions, movements, capturedAt: new Date().toISOString() }
+  return { positions, movements, capturedAt: new Date().toISOString(), diagnostics }
+}
+
+type McpSchemaField = {
+  default?: unknown
+  type?: string
+  required?: string[]
+  const?: unknown
+  enum?: unknown[]
+  items?: { type?: string }
 }
 
 type McpTool = {
   name: string
+  description?: string
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
-  inputSchema?: { required?: string[]; properties?: Record<string, { default?: unknown; type?: string; required?: string[]; const?: unknown; enum?: unknown[] }> }
+  inputSchema?: { required?: string[]; properties?: Record<string, McpSchemaField> }
   required?: string[]
 }
 
 type ReadKind = 'portfolio' | 'balance' | 'movements' | 'market'
 type DeferredArg = { key: string; kind: 'text' | 'symbols'; type?: string }
-type ReadableTool = { name: string; kind: ReadKind; args: Record<string, unknown>; deferred: DeferredArg[] }
+type MarketArgPlan =
+  | { kind: 'text'; key: string }
+  | { kind: 'symbols'; key: string; multiple: boolean; container: 'string' | 'array' }
+  | { kind: 'market'; key: string; values?: string[] }
+  | { kind: 'currency'; key: string }
+type ReadableTool = {
+  name: string
+  kind: ReadKind
+  args: Record<string, unknown>
+  deferred: DeferredArg[]
+  marketPlans?: MarketArgPlan[] | null
+  requiredKeys: string[]
+  propertyKeys: string[]
+}
 
-function readKind(name: string): ReadKind | null {
+function requiredToolArguments(tool: McpTool) {
+  return Array.from(new Set([...(tool.required ?? []), ...(tool.inputSchema?.required ?? [])]))
+}
+
+function readKind(name: string, description?: string): ReadKind | null {
   if (name === 'get_stock_positions') return 'portfolio'
   if (name === 'get_fund_balances') return 'balance'
   if (name === 'list_movements') return 'movements'
-  if (/(quote|price|market_data|marketdata|stock_price|stock_quote|market_snapshot|cotizacion|cotizaciones|precio|precios)/i.test(name)
-    && !/(order|trade|buy|sell|create|cancel|simulate|history|status|session)/i.test(name)) return 'market'
+  if (/(order|trade|buy|sell|create|cancel|simulate|history|status|session)/i.test(name)) return null
+  if (/(quote|price|market_data|marketdata|stock_price|stock_quote|market_snapshot|cotizacion|cotizaciones|precio|precios)/i.test(name)) return 'market'
+  // Some catalogues use a generic name such as `lookup_instruments` and only
+  // explain in the description that the tool returns current prices.
+  if (description && /(stock|market|instrument|price|quote|cotizacion|precio)/i.test(name)
+    && /(cotizaci[oó]n|cotizaciones|precio actual|precios actuales|quote|quotation|last price|market price)/i.test(description)) return 'market'
   return null
 }
 
@@ -191,8 +323,111 @@ function isTextPromptKey(key: string) {
   return /^(context|query|prompt|question|instruction)$/i.test(key)
 }
 
-function isSymbolListKey(key: string) {
-  return /^(symbols|tickers|instruments|stock_symbols)$/i.test(key)
+function isSymbolKey(key: string) {
+  return /^(symbol|symbols|ticker|tickers|stock|stocks|stock_symbol|stock_symbols|instrument|instruments|security|securities)$/i.test(key)
+}
+
+function isMarketKey(key: string) {
+  return /^(market|markets|country|countries|exchange|exchanges|venue|board|region|market_id|marketId|exchange_code|mic)$/i.test(key)
+}
+
+function isCurrencyKey(key: string) {
+  return /^(currency|currencies|currency_code|currencyCode|moneda|quote_currency|quoteCurrency)$/i.test(key)
+}
+
+function isIntervalKey(key: string) {
+  return /^(interval|period|timeframe|time_frame|granularity|frequency|range)$/i.test(key)
+}
+
+function isLimitKey(key: string) {
+  return /^(limit|page_size|pageSize|size|count|max|max_results|top)$/i.test(key)
+}
+
+function isDateKey(key: string) {
+  return /^(date|day|as_of|asOf|from|to|start|end|start_date|end_date)$/i.test(key)
+}
+
+function literalFromField(field: McpSchemaField | undefined) {
+  const value = field?.const ?? field?.default ?? (field?.enum?.length === 1 ? field.enum[0] : undefined)
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined
+}
+
+function pickInterval(field: McpSchemaField | undefined) {
+  const literal = literalFromField(field)
+  if (literal !== undefined) return literal
+  const values = field?.enum?.filter((value): value is string => typeof value === 'string') ?? []
+  return values.find(value => /^(1d|d|day|daily|1day|diario)$/i.test(value)) ?? values[0] ?? '1d'
+}
+
+function planMarketArguments(tool: McpTool, requiredKeys: string[]) {
+  const properties = tool.inputSchema?.properties ?? {}
+  const plans: MarketArgPlan[] = []
+  const literalArgs: Record<string, unknown> = {}
+  for (const key of requiredKeys) {
+    if (!/^[a-z][a-z0-9_]{0,48}$/i.test(key) || /token|password|secret|cursor|account|user/i.test(key)) return null
+    const field = properties[key]
+    if (isTextPromptKey(key)) {
+      if (field?.type && field.type !== 'string') {
+        if (field.type === 'object' && !field.required?.length) {
+          literalArgs[key] = {}
+          continue
+        }
+        return null
+      }
+      plans.push({ kind: 'text', key })
+      continue
+    }
+    if (isSymbolKey(key)) {
+      if (field?.type === 'object') return null
+      plans.push({
+        kind: 'symbols', key,
+        multiple: field?.type === 'array' || (/s$/i.test(key) && !/^stock$/i.test(key)),
+        container: field?.type === 'array' ? 'array' : 'string',
+      })
+      continue
+    }
+    if (isMarketKey(key)) {
+      const literal = literalFromField(field)
+      if (literal !== undefined) {
+        literalArgs[key] = literal
+        continue
+      }
+      const values = field?.enum?.filter((value): value is string => typeof value === 'string')
+      plans.push({ kind: 'market', key, values: values?.length ? values : undefined })
+      continue
+    }
+    if (isCurrencyKey(key)) {
+      plans.push({ kind: 'currency', key })
+      continue
+    }
+    if (isIntervalKey(key)) {
+      literalArgs[key] = pickInterval(field)
+      continue
+    }
+    if (isLimitKey(key)) {
+      literalArgs[key] = literalFromField(field) ?? 25
+      continue
+    }
+    if (isDateKey(key)) {
+      literalArgs[key] = literalFromField(field) ?? new Date().toISOString().slice(0, 10)
+      continue
+    }
+    const literal = literalFromField(field)
+    if (literal !== undefined) {
+      literalArgs[key] = literal
+      continue
+    }
+    if (field?.type === 'number' || field?.type === 'integer') {
+      literalArgs[key] = 1
+      continue
+    }
+    if (field?.type === 'boolean') {
+      literalArgs[key] = true
+      continue
+    }
+    return null
+  }
+  return { plans, literalArgs }
 }
 
 function isQuotable(position: NormalizedPosition) {
@@ -200,8 +435,32 @@ function isQuotable(position: NormalizedPosition) {
     && (position.asset_type === 'stock' || position.asset_type === 'etf')
 }
 
+function markDerivedValue(position: NormalizedPosition) {
+  Object.defineProperty(position, DERIVED_VALUE, { value: true, enumerable: false, configurable: true })
+}
+
 function safeToolName(name: string) {
   return /^[a-z][a-z0-9_.-]{0,64}$/i.test(name) ? name : '?'
+}
+
+function marketDiagnostic(tool: ReadableTool): TriiQuoteDiagnostic {
+  return {
+    tool: safeToolName(tool.name),
+    required: tool.requiredKeys.slice(0, 8).map(safeToolName),
+    properties: tool.propertyKeys.slice(0, 10).map(safeToolName),
+    calls: 0,
+    errors: 0,
+    rows: 0,
+    priced: 0,
+    applied: 0,
+    rejected: 0,
+  }
+}
+
+function mergeCounts(current: Record<string, number> | undefined, next: Record<string, number>) {
+  const merged = { ...(current ?? {}) }
+  for (const [reason, count] of Object.entries(next)) merged[reason] = (merged[reason] ?? 0) + count
+  return merged
 }
 
 function discoveryContext(kind: ReadKind) {
@@ -211,79 +470,241 @@ function discoveryContext(kind: ReadKind) {
   return 'Consulta mis movimientos e inversiones en Trii para actualizar mi portafolio.'
 }
 
-function materializeArgs(tool: ReadableTool, positions: NormalizedPosition[]) {
-  if (tool.kind !== 'market' || !tool.deferred.length) return tool.args
-  const args = { ...tool.args }
-  for (const deferred of tool.deferred) {
-    if (deferred.kind === 'text') {
-      args[deferred.key] = 'Consulta en Trii las cotizaciones actuales de estas acciones. Devuelve símbolo exacto, mercado, moneda, último precio y fecha/hora. No inventes datos: '
-        + positions.map(position => `${position.ticker ?? position.asset_name} (${position.currency_code}; ${position.provider_asset_id.includes(':us:') ? 'US' : 'local'})`).join('; ')
-      continue
-    }
-    const symbols = Array.from(new Set(positions.flatMap(position => [position.ticker, position.asset_name]).filter((value): value is string => Boolean(value))))
-    args[deferred.key] = deferred.type === 'string' ? symbols.join(',') : symbols
+function marketValueFor(plan: Extract<MarketArgPlan, { kind: 'market' }>, position: NormalizedPosition) {
+  const isUs = position.provider_asset_id.includes(':us:')
+  if (plan.values?.length) {
+    const match = plan.values.find(value => marketMatchesPosition(position, value.toLowerCase()))
+    return match ?? plan.values[0]
+  }
+  const key = plan.key.toLowerCase()
+  if (key.includes('country')) return isUs ? 'US' : 'CO'
+  if (key.includes('exchange') || key.includes('venue') || key.includes('board') || key === 'mic') return isUs ? 'NASDAQ' : 'BVC'
+  return isUs ? 'us' : 'local'
+}
+
+function groupMarketPositions(
+  positions: NormalizedPosition[],
+  marketPlans: Array<Extract<MarketArgPlan, { kind: 'market' }>>,
+  currencyPlans: Array<Extract<MarketArgPlan, { kind: 'currency' }>>,
+) {
+  const groups = new Map<string, { positions: NormalizedPosition[]; sample: NormalizedPosition }>()
+  for (const position of positions) {
+    const key = JSON.stringify([
+      ...marketPlans.map(plan => marketValueFor(plan, position)),
+      ...currencyPlans.map(() => position.currency_code),
+    ])
+    const group = groups.get(key) ?? { positions: [], sample: position }
+    group.positions.push(position)
+    groups.set(key, group)
+  }
+  return Array.from(groups.values())
+}
+
+function resolveMarketArgs(plans: MarketArgPlan[], position: NormalizedPosition) {
+  const args: Record<string, unknown> = {}
+  for (const plan of plans) {
+    if (plan.kind === 'market') args[plan.key] = marketValueFor(plan, position)
+    else if (plan.kind === 'currency') args[plan.key] = position.currency_code
   }
   return args
 }
 
+function quoteContext(positions: NormalizedPosition[]) {
+  const list = positions.slice(0, 12).map(position => {
+    const symbol = position.ticker ?? position.asset_name
+    const market = position.provider_asset_id.includes(':us:') ? 'EE. UU.' : 'mercado local'
+    return `${symbol} (${market}, ${position.currency_code})`
+  }).join('; ')
+  const remainder = positions.length > 12 ? ` y ${positions.length - 12} más` : ''
+  return `Consulta la cotización actual de estas acciones: ${list}${remainder}. Devuelve símbolo, mercado, moneda, último precio por acción y fecha/hora de cotización. Es una consulta de solo lectura; no inventes ni estimes precios.`
+}
+
+function buildMarketCalls(tool: ReadableTool, positions: NormalizedPosition[]) {
+  const plans = tool.marketPlans ?? []
+  const symbolPlans = plans.filter((plan): plan is Extract<MarketArgPlan, { kind: 'symbols' }> => plan.kind === 'symbols')
+  const marketPlans = plans.filter((plan): plan is Extract<MarketArgPlan, { kind: 'market' }> => plan.kind === 'market')
+  const currencyPlans = plans.filter((plan): plan is Extract<MarketArgPlan, { kind: 'currency' }> => plan.kind === 'currency')
+  const textPlans = plans.filter((plan): plan is Extract<MarketArgPlan, { kind: 'text' }> => plan.kind === 'text')
+  const calls: Array<{ args: Record<string, unknown>; positions: NormalizedPosition[] }> = []
+  const base = (sample: NormalizedPosition, group: NormalizedPosition[]) => {
+    const args: Record<string, unknown> = { ...tool.args, ...resolveMarketArgs(plans, sample) }
+    for (const plan of textPlans) args[plan.key] = quoteContext(group)
+    return args
+  }
+
+  if (!symbolPlans.length) {
+    for (const group of groupMarketPositions(positions, marketPlans, currencyPlans).slice(0, 6)) {
+      calls.push({ positions: group.positions, args: base(group.sample, group.positions) })
+    }
+    return calls
+  }
+
+  if (symbolPlans.some(plan => !plan.multiple)) {
+    // A single-symbol tool needs one call per position; the quote is still only
+    // applied when the response names exactly one compatible holding.
+    for (const position of positions.slice(0, 10)) {
+      const args = base(position, [position])
+      for (const plan of symbolPlans) args[plan.key] = position.ticker ?? position.asset_name
+      calls.push({ positions: [position], args })
+    }
+    return calls
+  }
+
+  for (const group of groupMarketPositions(positions, marketPlans, currencyPlans).slice(0, 6)) {
+    const args = base(group.sample, group.positions)
+    for (const plan of symbolPlans) {
+      const symbols = Array.from(new Set(group.positions.flatMap(position => [position.ticker, position.asset_name]).filter((value): value is string => Boolean(value))))
+      args[plan.key] = plan.container === 'array' ? symbols : symbols.join(',')
+    }
+    calls.push({ positions: group.positions, args })
+  }
+  return calls
+}
+
+const CONTAINER_HINT_KEYS = new Set([
+  'data', 'result', 'results', 'quote', 'quotes', 'price', 'prices', 'market', 'markets',
+  'local', 'us', 'items', 'stocks', 'assets', 'instruments', 'marketdata', 'market_data',
+  'payload', 'response', 'body', 'content', 'summary', 'meta', 'metadata', 'currency',
+  'currencies', 'exchange', 'country', 'updatedat', 'updated_at', 'timestamp', 'asof',
+  'as_of', 'date', 'datetime',
+])
+
+function firstQuotePrice(row: Record<string, unknown>) {
+  const direct = firstNumber(row, [
+    'lastPrice', 'last_price', 'marketPrice', 'market_price', 'currentPrice', 'current_price',
+    'unitPrice', 'unit_price', 'pricePerShare', 'price_per_share', 'pricePerUnit', 'price_per_unit',
+    'lastTradedPrice', 'last_traded_price', 'closePrice', 'close_price', 'closingPrice',
+    'closing_price', 'price', 'last', 'close',
+  ])
+  if (direct !== null) return direct
+  const nested = row.price ?? row.last ?? row.close ?? row.quote
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    return firstNumber(nested as Record<string, unknown>, ['amount', 'price', 'last', 'close'])
+  }
+  return null
+}
+
+function isSymbolHint(value: string) {
+  const trimmed = value.trim()
+  if (!/^[A-Za-z0-9][A-Za-z0-9.:_-]{0,23}$/.test(trimmed)) return false
+  return !CONTAINER_HINT_KEYS.has(trimmed.toLowerCase())
+}
+
 function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[]) {
-  let applied = 0
-  const visit = (value: unknown, depth: number) => {
-    if (depth > 6 || !value || typeof value !== 'object') return
+  const stats = {
+    applied: 0,
+    rows: 0,
+    priced: 0,
+    rejected: 0,
+    reasons: {} as Record<string, number>,
+    keys: [] as string[],
+  }
+  const reject = (reason: string) => {
+    stats.rejected++
+    stats.reasons[reason] = (stats.reasons[reason] ?? 0) + 1
+  }
+  const visit = (value: unknown, depth: number, hint: string | null) => {
+    if (depth > 8 || value === null || typeof value !== 'object') return
     if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1)
+      for (const item of value) visit(item, depth + 1, null)
       return
     }
     const row = value as Record<string, unknown>
-    const symbol = firstString(row, ['ticker', 'symbol', 'stock', 'asset', 'instrument', 'name', 'symbolCode', 'symbol_code', 'stockSymbol', 'stock_symbol', 'code'])
-    const currency = firstString(row, ['currency', 'currency_code', 'currencyCode', 'moneda'])?.toUpperCase()
-    const market = firstString(row, ['market', 'exchange', 'country', 'marketId', 'market_id', 'countryCode', 'country_code'])?.toLowerCase()
-    const price = firstNumber(row, ['lastPrice', 'last_price', 'marketPrice', 'market_price', 'currentPrice', 'current_price', 'unitPrice', 'unit_price', 'pricePerShare', 'price_per_share', 'price', 'last', 'close', 'closePrice', 'close_price', 'quote'])
-    const observedAt = firstTimestamp(row, ['timestamp', 'asOf', 'as_of', 'quotedAt', 'quoted_at', 'updatedAt', 'updated_at', 'date', 'dateTime', 'datetime'])
-    if (symbol && price !== null && price > 0 && isFreshQuote(observedAt)) {
-      const keys = symbolKeys(symbol)
-      const candidates = positions.filter(position => {
-        const names = [position.ticker, position.asset_name].filter(Boolean).flatMap(value => Array.from(symbolKeys(value!)))
-        if (!names.some(name => keys.has(name))) return false
-        if (currency && position.currency_code !== currency) return false
-        if (market && !marketMatchesPosition(position, market)) return false
-        return true
-      })
-      if (candidates.length === 1) {
-        candidates[0].current_value = price * candidates[0].quantity
-        applied++
+    const price = firstQuotePrice(row)
+    const symbol = firstString(row, [
+      'ticker', 'symbol', 'stock', 'asset', 'instrument', 'name', 'symbolCode', 'symbol_code',
+      'stockSymbol', 'stock_symbol', 'security', 'securityCode', 'security_code',
+      'displaySymbol', 'display_symbol',
+    ]) ?? (hint && isSymbolHint(hint) ? hint : null)
+
+    if (price !== null || symbol) {
+      if (!stats.keys.length) {
+        stats.keys = Object.keys(row).filter(key => /^[a-z][a-z0-9_]{0,30}$/i.test(key)).slice(0, 10)
+      }
+      if (price !== null) {
+        stats.rows++
+        if (price > 0) stats.priced++
+      }
+      if (symbol && price !== null && price > 0) {
+        const currency = firstString(row, [
+          'currency', 'currency_code', 'currencyCode', 'moneda', 'quoteCurrency',
+          'quote_currency', 'settlementCurrency', 'settlement_currency',
+        ])?.toUpperCase()
+        const market = firstString(row, [
+          'market', 'exchange', 'country', 'marketId', 'market_id', 'countryCode', 'country_code',
+          'venue', 'board', 'mic', 'exchangeCode', 'exchange_code',
+        ])?.toLowerCase()
+        const observedAt = firstTimestamp(row, [
+          'timestamp', 'asOf', 'as_of', 'quotedAt', 'quoted_at', 'updatedAt', 'updated_at',
+          'lastUpdated', 'last_updated', 'lastTradeDate', 'last_trade_date', 'tradeDate',
+          'trade_date', 'date', 'dateTime', 'datetime',
+        ])
+        if (!isFreshQuote(observedAt)) {
+          reject('stale')
+        } else {
+          const keys = symbolKeys(symbol)
+          const candidates = positions.filter(position => {
+            const names = [position.ticker, position.asset_name]
+              .filter(Boolean)
+              .flatMap(value => Array.from(symbolKeys(value!)))
+            return names.some(name => keys.has(name))
+          })
+          if (candidates.length !== 1) reject(candidates.length ? 'ambiguous' : 'no_match')
+          else if (currency && candidates[0].currency_code !== currency) reject('currency')
+          else if (market && !marketMatchesPosition(candidates[0], market)) reject('market')
+          else if (candidates[0].current_value !== null) reject('already_valued')
+          else {
+            // Only fill an absent value. A broker-reported total stays authoritative.
+            candidates[0].current_value = price * candidates[0].quantity
+            stats.applied++
+          }
+        }
+      } else if (price !== null) {
+        reject('no_symbol')
       }
     }
+
+    // Quote payloads arrive as arrays, named containers or maps keyed by symbol.
+    // Walking every child (with the key as a symbol hint) covers all three while
+    // still requiring a positive per-share price before applying anything.
     for (const [key, child] of Object.entries(row)) {
-      if (['quotes', 'prices', 'data', 'results', 'items', 'stocks', 'local', 'us', 'assets', 'instruments', 'marketData', 'market_data'].includes(key.toLowerCase())) visit(child, depth + 1)
+      if (child && typeof child === 'object') visit(child, depth + 1, key)
     }
   }
-  visit(payload, 0)
-  return { applied }
+  visit(payload, 0, null)
+  return stats
 }
 
 function symbolKeys(value: string) {
   const keys = new Set<string>()
   const add = (candidate: string) => {
-    const normalized = candidate.toLowerCase().replace(/[^a-z0-9]/g, '')
+    const normalized = candidate.toUpperCase().replace(/[^A-Z0-9]/g, '')
     if (normalized) keys.add(normalized)
   }
-  add(value)
-  add(value.replace(/\.[a-z]{1,4}$/i, ''))
+  const base = value.trim()
+  add(base)
+  const withoutExchange = base.replace(/^(.+?)[.:\-/]([A-Za-z]{1,4})$/, '$1')
+  if (withoutExchange !== base) add(withoutExchange)
+  const withoutLegalSuffix = base.replace(/\s+(S\.?A\.?S?|INC\.?|CORP\.?|LTDA\.?|PLC\.?)$/i, '')
+  if (withoutLegalSuffix !== base) add(withoutLegalSuffix)
   return keys
 }
 
 function marketMatchesPosition(position: NormalizedPosition, market: string) {
   const isUs = position.provider_asset_id.includes(':us:')
-  if (/(^|[^a-z])(us|usa|eeuu|united states|estados unidos|nyse|nasdaq|amex|arca|otc|bats)([^a-z]|$)/.test(market)) return isUs
-  if (/(^|[^a-z])(local|colombia|colombian|bvc|bogota|bolsa de valores de colombia|co)([^a-z]|$)/.test(market)) return !isUs
+  if (/(^|[^a-z])(us|usa|eeuu|united states|estados unidos|nyse|nasdaq|amex|arca|otc|bats|xnas|xase|arcx|xnys|otcm)([^a-z]|$)/.test(market)) return isUs
+  if (/(^|[^a-z])(local|colombia|colombian|bvc|bogota|bolsa de valores de colombia|co|xbog)([^a-z]|$)/.test(market)) return !isUs
   return true
 }
 
 function firstTimestamp(row: Record<string, unknown>, keys: string[]): string | number | null {
   for (const key of keys) {
     const value = row[key]
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value === 'string' && value.trim()) {
+      const trimmed = value.trim()
+      if (/^\d{10,13}$/.test(trimmed)) return Number(trimmed)
+      return trimmed
+    }
     if (typeof value === 'number' && Number.isFinite(value)) return value
   }
   return null
@@ -296,7 +717,8 @@ function isFreshQuote(observedAt: string | number | null) {
     : Date.parse(observedAt)
   if (!Number.isFinite(parsed)) return false
   const age = Date.now() - parsed
-  return age >= 0 && age <= 7 * 86_400_000
+  // Tolerate a small clock skew while rejecting stale or clearly future quotes.
+  return age >= -5 * 60_000 && age <= 7 * 86_400_000
 }
 
 function extractHoldings(payload: unknown, fund: boolean, depth = 0): NormalizedPosition[] | null {
@@ -318,21 +740,26 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
       const entries = row[market]
       if (!Array.isArray(entries)) return null
       for (const entry of entries) {
-        if (!entry || typeof entry.stock !== 'string' || !entry.stock.trim() || entry.stock.length > 140
-          || typeof entry.quantity !== 'number' || !Number.isFinite(entry.quantity) || entry.quantity < 0
-          || typeof entry.currency !== 'string' || !/^[A-Za-z]{3,8}$/.test(entry.currency)) return null
-        const stock = entry.stock.trim()
-        const currency = entry.currency.toUpperCase()
-        const reportedValue = firstNumber(entry, ['market_value', 'current_value', 'marketValue', 'total_market_value', 'position_value'])
-        const unitPrice = firstNumber(entry, ['unit_price', 'unitPrice', 'price_per_share', 'pricePerShare', 'market_price', 'marketPrice', 'last_price', 'lastPrice', 'current_price', 'currentPrice', 'price'])
-        positions.push({
+        if (!entry || typeof entry !== 'object') return null
+        const record = entry as Record<string, unknown>
+        const stock = (typeof record.stock === 'string' ? record.stock : firstString(record, ['symbol', 'ticker', 'stock_symbol', 'asset', 'instrument']))?.trim()
+        const quantity = firstNumber(record, ['quantity', 'shares', 'units'])
+        const currency = (typeof record.currency === 'string' ? record.currency : firstString(record, ['currency_code', 'currencyCode', 'moneda']))?.toUpperCase()
+        if (!stock || stock.length > 140 || quantity === null || !Number.isFinite(quantity) || quantity < 0
+          || !currency || !/^[A-Za-z]{3,8}$/.test(currency)) return null
+        const reportedValue = firstNumber(record, ['market_value', 'current_value', 'marketValue', 'total_market_value', 'position_value', 'valor_mercado'])
+        const unitPrice = firstNumber(record, ['unit_price', 'unitPrice', 'price_per_share', 'pricePerShare', 'market_price', 'marketPrice', 'last_price', 'lastPrice', 'current_price', 'currentPrice', 'precio_actual', 'price', 'precio'])
+        const derivedValue = reportedValue === null && unitPrice !== null && unitPrice > 0 ? unitPrice * quantity : null
+        const position: NormalizedPosition = {
           provider_asset_id: ['trii', market, stock, currency].join(':'),
           asset_name: stock, ticker: stock.length <= 24 ? stock : null, asset_type: 'stock',
-          quantity: entry.quantity, currency_code: currency, cost_basis: null,
+          quantity, currency_code: currency, cost_basis: null,
           // Prefer a broker-reported position total. Only derive it from an explicit
           // per-share price and the reported quantity; never guess a missing price.
-          current_value: reportedValue ?? (unitPrice !== null && unitPrice > 0 ? unitPrice * entry.quantity : null),
-        })
+          current_value: reportedValue ?? derivedValue,
+        }
+        if (reportedValue === null && derivedValue !== null) markDerivedValue(position)
+        positions.push(position)
       }
     }
     return positions
@@ -344,16 +771,18 @@ function extractHoldings(payload: unknown, fund: boolean, depth = 0): Normalized
   const units = firstNumber(row, ['quantity','units','shares','total_shares','participations','stock_quantity','cantidad'])
   const unitPrice = firstNumber(row, ['unit_price','unitPrice','price_per_share','pricePerShare','market_price','marketPrice','last_price','lastPrice','current_price','currentPrice','price'])
   const derivedStockValue = !fund && units !== null && unitPrice !== null && unitPrice > 0 ? unitPrice * units : undefined
+  const reportedStockValue = firstNumber(row, ['current_value','currentValue','total_market_value','position_value','market_value','total_value','totalValue','marketValue'])
   const position = normalizePosition({
     ...row,
     asset_name: row.asset_name ?? row.stock_name ?? row.fund_name ?? row.company_name ?? row.fundName ?? row.nombre,
     currency: row.currency ?? row.moneda,
     quantity: units ?? (fund && amount !== null ? 1 : undefined),
-    current_value: row.current_value ?? row.total_market_value ?? row.position_value ?? (fund ? amount : derivedStockValue),
+    current_value: reportedStockValue ?? (fund ? amount : derivedStockValue),
     asset_type: row.asset_type ?? row.assetType ?? (fund ? 'fund' : 'stock'),
     id: row.id ?? row.stock_id ?? row.fund_id,
   })
   if (!position || position.quantity <= 0) return null
+  if (!fund && reportedStockValue === null && derivedStockValue !== undefined) markDerivedValue(position)
   if (fund && units === null) {
     position.quantity = 0
     position.cost_basis = null
@@ -445,7 +874,11 @@ function parseStructuredPayload(payload: unknown): unknown {
   }
   if (!payload || typeof payload !== 'object') return payload
   const record = payload as Record<string, unknown>
-  if (record.structuredContent) return parseStructuredPayload(record.structuredContent)
+  if (record.structuredContent) {
+    const structured = parseStructuredPayload(record.structuredContent)
+    // Some servers send an empty structured object and put the JSON in content.
+    if (structured !== null && (!(typeof structured === 'object') || Array.isArray(structured) || Object.keys(structured as Record<string, unknown>).length > 0)) return structured
+  }
   if (Array.isArray(record.content)) {
     if (!record.content.length) return null
     return record.content.map((block) => typeof block === 'object' && block !== null && 'text' in block ? parseStructuredPayload((block as { text: unknown }).text) : block)
