@@ -1,0 +1,61 @@
+'use client'
+
+import { useState } from 'react'
+import { lookupFundUnit } from '@/lib/actions/portfolio'
+
+export function FundUnitCalculator() {
+  const [code, setCode] = useState('')
+  const [kind, setKind] = useState('')
+  const [units, setUnits] = useState('')
+  const [price, setPrice] = useState('')
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof lookupFundUnit>>>()
+  const [busy, setBusy] = useState(false)
+  const total = Number(units) * Number(price)
+  const decimal = /^\d+(?:\.\d+)?$/
+  const valid = decimal.test(units) && decimal.test(price) && Number(units) > 0 && Number(price) > 0 && total >= 0.000001 && total <= 1e14
+  function clearQuote() {
+    setQuote(undefined)
+    setPrice('')
+  }
+  return <details onKeyDown={event => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
+  }} className="min-w-0 text-sm sm:col-span-2">
+    <summary className="cursor-pointer font-medium">Calcular valor con las participaciones de mi extracto</summary>
+    <p className="my-2">Usa las unidades que tienes hoy y el precio de la misma clase y moneda. Puedes consultar un fondo colombiano o escribir el precio de cualquier fondo.</p>
+    <fieldset disabled={busy} className="grid min-w-0 gap-2 sm:grid-cols-2">
+      <legend className="mb-2">Consulta opcional · Superfinanciera de Colombia</legend>
+      <label>Código de negocio<input className="input w-full" inputMode="numeric" maxLength={12} value={code} onChange={e => { clearQuote(); setCode(e.target.value) }} /></label>
+      <label>Tipo de participación<input className="input w-full" inputMode="numeric" maxLength={12} value={kind} onChange={e => { clearQuote(); setKind(e.target.value) }} /></label>
+      <p className="sm:col-span-2">Solo se envían estos dos códigos públicos a datos.gov.co.</p>
+      <button type="button" className="btn btn-secondary" disabled={!/^\d+$/.test(code) || !/^\d+$/.test(kind)} onClick={async () => {
+        setBusy(true)
+        clearQuote()
+        try {
+          const result = await lookupFundUnit(code, kind)
+          setQuote(result)
+          if (result) setPrice(String(result.price))
+        } catch { setQuote(null) } finally { setBusy(false) }
+      }}>{busy ? 'Consultando…' : 'Consultar valor unitario'}</button>
+    </fieldset>
+    <div role="status" className="my-2 [overflow-wrap:anywhere]">
+      {quote === null && 'No se pudo obtener un valor único. Revisa los códigos o usa el precio de tu extracto.'}
+      {quote && <><strong>{quote.name}</strong> · {quote.manager} · Compartimento {quote.compartment}
+        <p>Valor unitario de operaciones al {quote.day} · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})}</p>
+        <p>La fuente no indica moneda. Confirma el fondo, la clase, la fecha y la moneda con tu extracto.</p></>}
+    </div>
+    <a className="underline" href="https://www.datos.gov.co/d/qhpu-8ixx" target="_blank" rel="noreferrer">SFC · Fondos de inversión colectiva</a> · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+    <div className="my-3 grid gap-2 sm:grid-cols-2">
+      <label>Participaciones actuales (sin miles)<input className="input w-full" inputMode="decimal" value={units} onChange={e => setUnits(e.target.value.replace(',', '.'))} /></label>
+      <label>Precio por unidad (sin miles)<input disabled={busy} className="input w-full" inputMode="decimal" value={price} onChange={e => { setQuote(undefined); setPrice(e.target.value.replace(',', '.')) }} /></label>
+    </div>
+    {valid && <p role="status">Valor calculado · <strong>{total.toLocaleString('es-CO',{maximumFractionDigits:6})}</strong></p>}
+    <p className="my-2">Al confirmar se reemplaza el valor total del formulario. Solo se guarda ese monto como valoración manual.</p>
+    <button type="button" className="btn btn-secondary" disabled={!valid || busy} onClick={event => {
+      const input = event.currentTarget.form?.elements.namedItem('current_value')
+      if (input instanceof HTMLInputElement) {
+        input.value = total.toFixed(6)
+        input.focus()
+      }
+    }}>Confirmo clase y moneda · Usar valor</button>
+  </details>
+}

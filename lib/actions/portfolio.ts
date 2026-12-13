@@ -167,3 +167,31 @@ export async function deletePortfolioPosition(formData: FormData) {
   revalidatePath(PORTFOLIO_PATH)
   redirect(PORTFOLIO_PATH)
 }
+
+export async function lookupFundUnit(code: string, participation: string) {
+  if (![code, participation].every(value => typeof value === 'string' && /^\d{1,12}$/.test(value))) return null
+  const db = await createClient()
+  if (!(await db.auth.getUser()).data.user) return null
+  const url = new URL('https://www.datos.gov.co/resource/qhpu-8ixx.json')
+  url.search = new URLSearchParams({
+    codigo_negocio: code, tipo_participacion: participation,
+    '$select': 'nombre_patrimonio,nombre_entidad,fecha_corte,valor_unidad_operaciones,principal_compartimento',
+    '$order': 'fecha_corte DESC', '$limit': '2',
+  }).toString()
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000), next: { revalidate: 3600 } })
+    if (!response.ok) return null
+    const rows = await response.json()
+    if (!Array.isArray(rows) || !rows.length) return null
+    const [row, previous] = rows
+    const day = row.fecha_corte?.slice(0, 10)
+    const price = Number(row.valor_unidad_operaciones)
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > todayInBogota()
+      || previous?.fecha_corte === row.fecha_corte || !Number.isFinite(price) || price <= 0
+      || typeof row.nombre_patrimonio !== 'string' || typeof row.nombre_entidad !== 'string') return null
+    return { day, price, name: row.nombre_patrimonio as string, manager: row.nombre_entidad as string,
+      compartment: String(row.principal_compartimento ?? 'Sin dato') }
+  } catch {
+    return null
+  }
+}

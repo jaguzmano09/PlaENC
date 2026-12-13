@@ -1,5 +1,6 @@
 'use client'
 
+import { FundUnitCalculator } from './FundUnitCalculator'
 import { useState, useRef } from 'react'
 import { savePortfolioPosition, searchInstruments } from '@/lib/actions/portfolio'
 
@@ -63,7 +64,7 @@ export function PortfolioPositionForm({ position, currency = 'USD', compact = fa
     {isFund ? <>
       <label className="text-sm">Aporte registrado<input className="input mt-1 w-full" name="contribution_amount" type="number" required min="0.000001" step="any" defaultValue={position?.asset_type === 'fund' ? position.cost_basis : undefined} /><span className="mt-1 block text-xs text-ledger-muted">Monto aportado, en la moneda del fondo.</span></label>
       <label className="text-sm">Fecha del aporte<input className="input mt-1 w-full" name="contribution_date" type="date" required defaultValue={position?.contribution_date ?? undefined} /></label>
-      <p className="text-xs leading-5 text-ledger-muted sm:col-span-2">Este registro no calcula participaciones ni rentabilidad. Confirma el nombre y la clase del fondo con tu entidad antes de usar una valoración externa.</p>
+      <FundUnitCalculator />
     </> : <>
       <label className="text-sm">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" defaultValue={position?.quantity} /></label>
       <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={position?.cost_basis} /></label>

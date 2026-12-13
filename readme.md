@@ -86,6 +86,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Investment portfolio
 
+Manual funds can use statement units and a unit price in any supported currency. The optional [SFC lookup](https://www.datos.gov.co/d/qhpu-8ixx) sends only public business and participation codes. Members confirm the share class, date and currency because the source omits currency. Only the confirmed total is saved as a manual valuation. No background refresh is implied.
+
 Manual sales accept an optional total acquisition cost for the units sold. Gross realized results exclude sales without cost. Dividends and fees are separate entries. Currency summaries cover all manual entries regardless of the selected broker date. The journal lists 50 entries per page. Broker holdings, budgets and trades are independent.
 
 The Trii connection is promoted before linking and compact after linking. Manual entry and CSV import have a separate panel. Current allocations show a selected percentage in the ring, possible manual/import overlaps remain counted with a warning, and the alert filter defaults to 3% on each visit. Broker history offers 7, 14 or 30 daily cuts and excludes current manual positions. Select a quoted stock or ETF to compare unit prices within one connection, provider asset ID and currency. Missing endpoint quotes suppress the percentage. This is price movement only, excluding trades, fees and distributions. A scheduled time is an estimate.
