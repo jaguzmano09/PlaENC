@@ -1,7 +1,7 @@
 import 'server-only'
 
 const MCP_URL = 'https://mcp.trii.ws/mcp'
-const PROTOCOL_VERSION = '2025-03-26'
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
 const DISALLOWED_TOOL = /(order|cancel|trade|buy|sell|place|create|execute|transfer)/i
 const READ_TOOL = /(portfolio|balance|holding|position|profit|movement|transaction|account)/i
 const READ_SCOPES = new Set(['balance:read', 'portfolio:read', 'movements:read'])
@@ -35,11 +35,13 @@ export async function revokeTriiGrant(token: string) {
 }
 
 export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
-  const headers = { Authorization: `Bearer ${tokens.access_token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json', 'MCP-Protocol-Version': PROTOCOL_VERSION }
-  const initialized = await mcpRequest('initialize', { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'PlaENC', version: '1.0.0' } }, headers, 1)
+  const headers = { Authorization: `Bearer ${tokens.access_token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
+  const initialized = await mcpRequest('initialize', { protocolVersion: PROTOCOL_VERSIONS[0], capabilities: {}, clientInfo: { name: 'PlaENC', version: '1.0.0' } }, headers, 1)
+  const version = initialized.result?.protocolVersion
+  if (typeof version !== 'string' || !PROTOCOL_VERSIONS.includes(version)) throw new Error('trii_initialize_failed')
   const sessionId = initialized.sessionId
-  const sessionHeaders = { ...headers, ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) }
-  if (sessionId) await mcpNotification('notifications/initialized', sessionHeaders)
+  const sessionHeaders = { ...headers, 'MCP-Protocol-Version': version, ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) }
+  await mcpNotification('notifications/initialized', sessionHeaders)
   const listed = await mcpRequest('tools/list', {}, sessionHeaders, 2)
   const tools = Array.isArray(listed.result?.tools)
     ? listed.result.tools.filter((tool): tool is McpTool => !!tool && typeof tool === 'object' && 'name' in tool && typeof tool.name === 'string')
@@ -61,8 +63,9 @@ export async function fetchTriiPortfolio(tokens: TriiTokens, scopes: string[]) {
         const result = await mcpRequest('tools/call', { name: tool.name, arguments: {} }, sessionHeaders, callId++)
         const recognized = collectRows(result.result, positions, movements)
         portfolioRead = portfolioRead || recognized
-      } catch {
-        if (/portfolio|holding|position/i.test(tool.name)) throw new Error('trii_portfolio_format_unavailable')
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('trii_')) throw error
+        throw new Error('trii_portfolio_format_unavailable')
       }
     } else if (/movement|transaction/i.test(tool.name)) {
       if (!granted.has('movements:read')) continue
@@ -88,12 +91,18 @@ async function mcpRequest(method: string, params: Record<string, unknown>, heade
     throw new Error('trii_provider_unavailable')
   }
   if (!response.ok) {
+    if (method === 'initialize' && response.status === 400) {
+      const body = await response.text().catch(() => '')
+      const reason = ['version', 'session', 'origin', 'params', 'scope', 'token', 'header'].find(key => body.toLowerCase().includes(key)) ?? 'unknown'
+      console.warn('Trii MCP request failed', { phase: method, status: 400, reason })
+      throw new Error('trii_initialize_failed')
+    }
     console.warn('Trii MCP request failed', { phase: method, status: response.status })
     throw new Error(response.status === 401 ? 'trii_reconnect_required' : 'trii_provider_unavailable')
   }
   const body = await response.text()
   let payload: Record<string, unknown>
-  try { payload = parseMcpBody(body) } catch {
+  try { payload = parseMcpBody(body, id) } catch {
     console.warn('Trii MCP request failed', { phase: method, reason: 'invalid_protocol_response' })
     throw new Error('trii_provider_unavailable')
   }
@@ -118,14 +127,14 @@ async function mcpNotification(method: string, headers: Record<string, string>) 
   }
 }
 
-function parseMcpBody(body: string): Record<string, unknown> {
-  const jsonCandidates = body.startsWith('event:') || body.startsWith('data:')
-    ? body.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim())
+function parseMcpBody(body: string, id: number): Record<string, unknown> {
+  const jsonCandidates = /^data:/m.test(body)
+    ? body.split(/\r?\n\r?\n/).map(event => event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n'))
     : [body]
   for (const candidate of jsonCandidates) {
     try {
       const parsed: unknown = JSON.parse(candidate)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && 'id' in parsed && parsed.id === id && 'jsonrpc' in parsed && parsed.jsonrpc === '2.0') return parsed as Record<string, unknown>
     } catch { /* Try the next SSE data record. */ }
   }
   throw new Error('trii_provider_unavailable')

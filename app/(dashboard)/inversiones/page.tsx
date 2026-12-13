@@ -215,6 +215,7 @@ function triiMessage(status: string) {
     sync_error: 'No se pudo actualizar el portafolio. Conservamos el último corte disponible.',
     trii_reconnect_required: 'Trii requiere que vuelvas a autorizar el acceso de lectura.',
     trii_read_tools_unavailable: 'Trii no publicó una herramienta de lectura compatible para esta cuenta.',
+    trii_initialize_failed: 'No se pudo iniciar la sesión de consulta con Trii. Tus posiciones guardadas se conservan. Puedes seguir usando el registro manual.',
     trii_provider_unavailable: 'Trii no respondió correctamente a la consulta. Intenta actualizar más tarde.',
     trii_vault_unavailable: 'No pudimos acceder de forma segura a la conexión. Contacta soporte privado.',
     trii_portfolio_format_unavailable: 'Trii respondió, pero el formato de posiciones todavía no es compatible con PlaENC.',

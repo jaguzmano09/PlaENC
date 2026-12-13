@@ -12,6 +12,8 @@ Trii refresh follow-up (2026-12-12): The owner reported `trii_reconnect_required
 
 Trii MCP diagnosis (2026-12-12): After reauthorization, the owner still received `trii_provider_unavailable`. The prior client collapsed HTTP failures, timeouts, malformed protocol responses, and MCP errors into that same status, so the exact stage was not observable. Server logs now record only MCP method and HTTP status or a bounded failure category. They do not log OAuth tokens, response bodies, position names, amounts, or user identifiers. Use the next owner-triggered sync to identify the failing stage before changing the provider contract.
 
+Production logs subsequently confirmed HTTP 400 during initialization before tool discovery. The client now proposes MCP 2025-11-25, sends the negotiated version on subsequent requests, acknowledges initialization even without a session ID and matches responses by request ID. Synthetic stateful and stateless exchanges passed. A production import is still required to establish whether this resolves the rejection and whether holdings match.
+
 ## Product outcome
 
 Members should be able to see the investments they hold across brokers in one place, inspect each position and broker separately, understand the currency and source of every valuation, and tell when each figure was last refreshed. The portfolio is informational. It must not place trades, move funds, or affect PlaENC account balances, budgets, available amounts, or transaction history.

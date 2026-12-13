@@ -85,7 +85,7 @@ async function syncConnection(service: ReturnType<typeof createServiceRoleClient
 
     return { ok: true as const }
   } catch (error) {
-    const code = error instanceof Error && ['trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'
+    const code = error instanceof Error && ['trii_initialize_failed', 'trii_reconnect_required', 'trii_read_tools_unavailable', 'trii_portfolio_format_unavailable', 'trii_provider_unavailable', 'trii_vault_unavailable'].includes(error.message) ? error.message : 'sync_error'
     return { ok: false as const, code }
   }
 }
