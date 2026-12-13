@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const service = createServiceRoleClient()
   const { data, error } = await service.from('portfolio_provider_connections').select('id, user_id, provider, broker_name, token_ciphertext, granted_scopes, updated_at').eq('user_id', user.id).eq('provider', 'trii').eq('broker_name', 'Trii').maybeSingle()
   if (error || !data) return NextResponse.redirect(new URL('/inversiones?trii=not_connected', origin), 303)
-  const result = await syncConnection(service, data as Connection)
+  const result = await syncConnection(service, data as Connection, true)
   return NextResponse.redirect(new URL(`/inversiones?trii=${result.ok ? 'synced' : result.code}`, origin), 303)
 }
 
@@ -35,17 +35,17 @@ export async function GET(request: NextRequest) {
   let succeeded = 0
   let failed = 0
   for (const connection of (data ?? []) as Connection[]) {
-    const result = await syncConnection(service, connection)
+    const result = await syncConnection(service, connection, false)
     if (result.ok) succeeded++
     else failed++
   }
   return NextResponse.json({ ok: failed === 0, processed: succeeded + failed, succeeded, failed })
 }
 
-async function syncConnection(service: ReturnType<typeof createServiceRoleClient>, connection: Connection) {
+async function syncConnection(service: ReturnType<typeof createServiceRoleClient>, connection: Connection, force = false) {
   try {
     const { data: latest } = await service.from('portfolio_snapshots').select('captured_at').eq('user_id', connection.user_id).eq('connection_id', connection.id).order('captured_at', { ascending: false }).limit(1).maybeSingle()
-    if (latest?.captured_at && Date.now() - Date.parse(latest.captured_at) < 30 * 60_000) return { ok: true as const }
+    if (!force && latest?.captured_at && Date.now() - Date.parse(latest.captured_at) < 30 * 60_000) return { ok: true as const }
     const original = decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
     const adapter = portfolioProviderAdapters[connection.provider]
     if (!adapter) return { ok: false as const, code: 'provider_not_available' }

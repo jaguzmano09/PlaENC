@@ -20,6 +20,8 @@ Production discovery identified get_stock_positions, get_fund_balances and list_
 
 Trii market quote investigation: The owner's connection now records `market:read`, while the latest available production tool catalog is stale and predates that authorization. The client currently recognizes only stock positions, fund balances, and movements, so a newly exposed read-only quote tool would be silently ignored. `lib/trii/client.ts` now recognizes names containing quote, price, market_data, stock_price, stock_quote, cotizacion, or precio as a market-read candidate, while excluding trading/write names. Follow-up work must validate the new live catalog and its required argument schema, call a quote tool only with values declared by its schema or derived from imported position ticker/market/currency, parse a timestamped quote response, and match exact instrument plus currency before setting `current_value`. Never pass arbitrary user text as a quote symbol, match solely on display name, or write a stale/mismatched quote into a snapshot. No current production quote tool or quote payload has been observed yet.
 
+Manual Trii refreshes now bypass the 30-minute snapshot throttle so members can verify newly granted scopes and quote-tool availability immediately. Scheduled refreshes retain the throttle.
+
 ## Product outcome
 
 The first production snapshot with stocks was confirmed. The allocation defaults to instrument name and class, so matching labels may combine distinct listings. Unpriced stocks appear by market with quantities. Manual activity is a separate owner-only journal with export and deletion. Reconciliation, automated prices and realized returns remain pending.
