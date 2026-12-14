@@ -80,4 +80,4 @@ The interaction follows the web transaction form's order and review step, adapte
 3. Configure Meta credentials and webhook outside source control, verify the test number and production callback, and confirm delivery/count semantics. No secret is supplied through chat or committed.
 4. Exercise the end-to-end flow with a synthetic member and synthetic account data before accepting real user messages. Document provider terms, privacy notice/consent, operational quota, and recovery behavior before public enablement.
 
-The first parser slice is implemented in `lib/whatsapp/expense-message.ts`; parser test coverage is still pending. No webhook, database migration, number linking, provider connection, or production configuration exists yet.
+The parser and a pure conversation-state helper are implemented in `lib/whatsapp/expense-message.ts` and `lib/whatsapp/expense-conversation.ts`. The helper only returns a confirmation request; it does not write transactions. Parser/state-machine test coverage is still pending. No webhook, database migration, number linking, provider connection, or production configuration exists yet.
