@@ -4,7 +4,7 @@ Last reviewed: 2026-12-13. This file is a navigation aid and durable working mem
 
 ## Current repository state
 
-- Main is the shared delivery branch. The latest portfolio search and quote-preview change is commit `a0ba1fb`; its synthetic browser checks and build are recorded in that commit work, while live account behavior remains unverified.
+- Main is the shared delivery branch; use `git log` for its current tip and the roadmap for dated implementation evidence. The manual portfolio search and quote-preview flow is implemented, while live account behavior remains unverified. WhatsApp expense capture is now connected in source but remains feature-gated and not verified with Meta delivery; see the current P6.11 entry below and the assistant proposal.
 - The portfolio manual-entry flow uses explicit catalog selection, then an optional read-only Trii price preview. For SFC fund lookup, verify manager, participation class, fund identity, currency, and user-provided units. Never equate the Colombian FIC Acciones USA VOO with the US ETF VOO. See [portfolio specification](product/PORTFOLIO_IMPLEMENTATION_SPEC.md).
 - The original discovery and validation report below is dated 2026-11-11. Treat it as historical baseline evidence. Newer dated notes in this file and the linked implementation records supersede it where they conflict.
 - Do not run duplicate portfolio research or repeat prior implementation merely from this summary. Inspect current code and the latest roadmap gates first.
