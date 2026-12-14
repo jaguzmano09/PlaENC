@@ -54,7 +54,7 @@ function FeatureGuide() {
         ['/correo', 'Correo', 'Administra la conexión de correo y revisa los movimientos importados.'],
         ['/transacciones/ocr', 'Registrar por foto', 'Envía un comprobante y revisa los datos extraídos antes de confirmar el movimiento.'],
         ['/inversiones', 'Portafolio', 'Consulta posiciones manuales y cortes disponibles de brokers por moneda.'],
-        ['/configuracion', 'Configuración', 'Consulta las preferencias y opciones de tu espacio personal.'],
+        ['/configuracion', 'Configuración', 'Descarga tus datos, administra la cuenta y revisa el estado de las integraciones opcionales.'],
       ].map(([href, title, hint]) => <li key={href}><Link href={href} className="block rounded-xl border border-ledger-line bg-ledger-paper/80 p-3 hover:border-ledger-green">
         <strong className="block text-ledger-green">{title} →</strong>{hint}
       </Link></li>)}

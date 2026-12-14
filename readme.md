@@ -54,7 +54,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
 * A private investment portfolio with a read-only Trii connection and manual entries across currencies
-* A planned WhatsApp expense-capture channel, pending implementation and provider setup
+* WhatsApp number-linking groundwork for a planned expense-capture channel; message processing remains unavailable pending provider setup and validation
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -86,6 +86,10 @@ The dashboard offers a first-use checklist based on existing accounts and confir
 ### Recurring payments
 
 Track weekly, monthly, quarterly, annual, or custom day-interval obligations at `/pagos-recurrentes`. An expected amount can be fixed, estimated, or unknown. Registering a payment opens the standard expense form for review; a recurring payment is shown as paid only after the expense is confirmed. Pausing, editing, and archiving are supported. PlaENC does not debit accounts or send external reminders.
+
+### WhatsApp expense capture (not yet enabled)
+
+The private linking interface and Meta webhook groundwork are implemented, including signed webhook verification and one-time number linking. The feature remains disabled until the business number, Meta settings, server secrets, privacy notice, and end-to-end checks are ready. WhatsApp messages cannot yet create or confirm transactions.
 
 ### Investment portfolio
 

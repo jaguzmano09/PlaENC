@@ -1,7 +1,23 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { WhatsAppLinking } from '@/components/settings/WhatsAppLinking'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { getWhatsAppLinkConfiguration } from '@/lib/whatsapp/security'
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const session = await createClient()
+  const { data: { user } } = await session.auth.getUser()
+  if (!user) redirect('/login')
+
+  const service = createServiceRoleClient()
+  const { data: whatsappConnection, error: whatsappConnectionError } = await service
+    .from('whatsapp_connections')
+    .select('linked_at')
+    .eq('user_id', user.id)
+    .maybeSingle()
+  const whatsappConfiguration = getWhatsAppLinkConfiguration()
+
   return (
     <div className="max-w-4xl">
       <WorkspacePageHeader title="Configuración" description="Administra las preferencias generales de tu espacio financiero." context="Preferencias" />
@@ -15,6 +31,12 @@ export default function SettingsPage() {
           <Link className="mt-3 inline-flex text-sm font-medium text-red-700 underline" href="/eliminar-cuenta">Revisar eliminación de cuenta</Link>
         </div>
       </section>
+      <WhatsAppLinking
+        linkedAt={whatsappConnection?.linked_at ?? null}
+        statusAvailable={!whatsappConnectionError}
+        setupReady={Boolean(whatsappConfiguration)}
+        businessNumber={whatsappConfiguration?.businessNumber ?? null}
+      />
     </div>
   )
 }

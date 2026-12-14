@@ -1257,6 +1257,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_whatsapp_link_challenge: { Args: { p_code_hash: string; p_expires_at: string; p_user_id: string }; Returns: boolean }
+      record_whatsapp_link_attempt: { Args: { p_sender_hash: string }; Returns: { allowed: boolean; attempts: number }[] }
+      consume_whatsapp_link_challenge: { Args: { p_code_hash: string; p_provider_message_id: string; p_sender_hash: string }; Returns: string }
+      unlink_whatsapp_number: { Args: { p_user_id: string }; Returns: boolean }
       portfolio_journal_totals: {
         Args: Record<PropertyKey, never>
         Returns: { currency_code: string; sales: number; priced_sales: number; gross: number | null; dividends: number; fees: number }[]
