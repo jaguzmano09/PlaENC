@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      whatsapp_connections: {
+        Row: { user_id: string; sender_hash: string; linked_at: string }
+        Insert: { user_id: string; sender_hash: string; linked_at?: string }
+        Update: { user_id?: string; sender_hash?: string; linked_at?: string }
+        Relationships: []
+      }
+      whatsapp_link_challenges: {
+        Row: { user_id: string; code_hash: string; created_at: string; expires_at: string; attempts: number }
+        Insert: { user_id: string; code_hash: string; created_at?: string; expires_at: string; attempts?: number }
+        Update: { user_id?: string; code_hash?: string; created_at?: string; expires_at?: string; attempts?: number }
+        Relationships: []
+      }
+      whatsapp_link_attempts: {
+        Row: { sender_hash: string; window_started_at: string; attempts: number; expires_at: string }
+        Insert: { sender_hash: string; window_started_at?: string; attempts?: number; expires_at: string }
+        Update: { sender_hash?: string; window_started_at?: string; attempts?: number; expires_at?: string }
+        Relationships: []
+      }
+      whatsapp_conversations: {
+        Row: { user_id: string; state: Json; updated_at: string; expires_at: string }
+        Insert: { user_id: string; state: Json; updated_at?: string; expires_at: string }
+        Update: { user_id?: string; state?: Json; updated_at?: string; expires_at?: string }
+        Relationships: []
+      }
+      whatsapp_webhook_events: {
+        Row: { provider_message_id: string; user_id: string | null; processed_at: string | null; created_at: string; expires_at: string }
+        Insert: { provider_message_id: string; user_id?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Update: { provider_message_id?: string; user_id?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Relationships: []
+      }
+      whatsapp_monthly_usage: {
+        Row: { phone_number_id: string; month_start: string; messages_sent: number; warning_sent: boolean; updated_at: string }
+        Insert: { phone_number_id: string; month_start: string; messages_sent?: number; warning_sent?: boolean; updated_at?: string }
+        Update: { phone_number_id?: string; month_start?: string; messages_sent?: number; warning_sent?: boolean; updated_at?: string }
+        Relationships: []
+      }
       account_deletion_jobs: {
         Row: { started_at: string; status: string; user_id: string }
         Insert: { started_at?: string; status: string; user_id: string }
@@ -1308,6 +1344,7 @@ export type Database = {
       try_claim_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_force?: boolean; p_min_interval_seconds?: number; p_lease_seconds?: number }; Returns: boolean }
       finish_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_succeeded: boolean; p_error_code?: string | null }; Returns: boolean }
       admin_portfolio_sync_health: { Args: never; Returns: { privacy_threshold_met: boolean; connections: number | null; connected_people: number | null; successful_24h: number | null; failing: number | null; stale_48h: number | null }[] }
+      reserve_whatsapp_outbound_message: { Args: { p_phone_number_id: string; p_month_start: string }; Returns: { allowed: boolean; messages_sent: number; warning_due: boolean }[] }
     }
     Enums: {
       rule_match_type: "contains" | "exact" | "regex"

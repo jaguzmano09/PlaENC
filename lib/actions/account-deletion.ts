@@ -75,6 +75,23 @@ export async function deleteMyAccount(input: {
   ])
   if (vaultError || movementError || snapshotsError) return { ok: false, error: 'Los brokers quedaron revocados, pero no pudimos retirar todos sus datos importados. Inténtalo más tarde desde soporte.' }
 
+  const { data: whatsappConnection, error: whatsappLookupError } = await service
+    .from('whatsapp_connections')
+    .select('sender_hash')
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (whatsappLookupError) return { ok: false, error: 'No pudimos preparar la eliminación de la conexión de WhatsApp. Tu cuenta sigue activa; inténtalo más tarde.' }
+  const whatsappCleanup = await Promise.all([
+    service.from('whatsapp_connections').delete().eq('user_id', user.id),
+    service.from('whatsapp_link_challenges').delete().eq('user_id', user.id),
+    service.from('whatsapp_conversations').delete().eq('user_id', user.id),
+    service.from('whatsapp_webhook_events').delete().eq('user_id', user.id),
+    whatsappConnection
+      ? service.from('whatsapp_link_attempts').delete().eq('sender_hash', whatsappConnection.sender_hash)
+      : Promise.resolve({ error: null }),
+  ])
+  if (whatsappCleanup.some(({ error }) => error)) return { ok: false, error: 'No pudimos retirar todos los datos de WhatsApp. Tu cuenta sigue activa; inténtalo más tarde.' }
+
   const { error: preparationError } = await service.rpc('prepare_account_deletion', { p_user_id: user.id })
   if (preparationError) {
     if (googleToken) await service.from('gmail_connections').delete().eq('user_id', user.id)

@@ -18,6 +18,12 @@ export async function GET() {
       .select('provider, broker_name, connected_at, granted_scopes')
       .eq('user_id', owner)
     if (providerConnectionError) throw new Error('export_unavailable')
+    const { data: whatsappConnection, error: whatsappConnectionError } = await service
+      .from('whatsapp_connections')
+      .select('linked_at')
+      .eq('user_id', owner)
+      .maybeSingle()
+    if (whatsappConnectionError) throw new Error('export_unavailable')
     const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, preferences, rules, guides, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, portfolioManualActivity, snapshots, snapshotPositions, providerMovements] = await Promise.all([
       readAll<Tables<'accounts'>>((from, to) => supabase.from('accounts').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'wallets'>>((from, to) => supabase.from('wallets').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -60,6 +66,7 @@ export async function GET() {
       documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents, recurringObligations,
       portfolioPositions, portfolioManualActivity, portfolioSnapshots: snapshots, portfolioSnapshotPositions: snapshotPositions,
       portfolioProviderMovements: providerMovements, portfolioProviderConnections: providerConnections,
+      whatsappConnection: whatsappConnection ? { linked: true, linkedAt: whatsappConnection.linked_at } : { linked: false, linkedAt: null },
     }
     return new Response(JSON.stringify(data, null, 2), {
       status: 200,
