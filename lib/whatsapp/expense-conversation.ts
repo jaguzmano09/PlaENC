@@ -1,4 +1,4 @@
-import { parseExpenseMessage } from './expense-message'
+import { parseExpenseMessage } from './expense-message.ts'
 
 export type ExpenseCaptureAccount = { id: string; name: string; has_wallets: boolean }
 export type ExpenseCaptureDestination = {
@@ -62,7 +62,8 @@ function promptForAccounts(state: Extract<ExpenseCaptureState, { stage: 'awaitin
 
 function review(state: ParsedExpense, destination: ExpenseCaptureDestination, account: ExpenseCaptureAccount): ExpenseCaptureReply {
   const target: ExpenseCaptureState = {
-    stage: 'awaiting_confirmation', ...state,
+    amount: state.amount, description: state.description, occurred_at: state.occurred_at,
+    stage: 'awaiting_confirmation',
     account_id: destination.account_id,
     wallet_id: destination.wallet_id,
     category_id: destination.category_id!,
@@ -203,4 +204,42 @@ export function advanceExpenseCapture(
   }
 
   return { state, text: 'Este borrador no se puede continuar. Inicia un nuevo mensaje para preparar otro gasto.' }
+}
+
+export function directAction(state: ExpenseCaptureState, text: string, optionIds: string[]): ExpenseCaptureAction {
+  const normalized = text.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (normalized === 'cancelar' || normalized === 'cancel' || normalized === 'salir') return { type: 'cancel' }
+  const number = /^(\d{1,2})$/.exec(normalized)
+  if (number) {
+    const option = optionIds[Number(number[1]) - 1]
+    if (option === 'confirm') return { type: 'confirm' }
+    if (option === 'cancel') return { type: 'cancel' }
+    if (option === 'change_destination') return { type: 'change_destination' }
+    if (option === 'use_suggestion') return { type: 'use_suggestion' }
+    if (option?.startsWith('account:')) return { type: 'select_account', account_id: option.slice('account:'.length) }
+    if (option?.startsWith('wallet:')) return { type: 'select_wallet', wallet_id: option.slice('wallet:'.length) }
+  }
+  if (state.stage === 'suggested_destination') {
+    if (['si', 'usar', 'usar destino'].includes(normalized)) return { type: 'use_suggestion' }
+    if (['no', 'cambiar', 'elegir otra cuenta'].includes(normalized)) return { type: 'change_destination' }
+  }
+  if (state.stage === 'awaiting_confirmation') {
+    if (['si', 'confirmar', 'confirmo', 'registrar'].includes(normalized)) return { type: 'confirm' }
+    if (['cambiar', 'cambiar destino'].includes(normalized)) return { type: 'change_destination' }
+    if (normalized === 'no') return { type: 'cancel' }
+  }
+  return { type: 'text', text }
+}
+
+export function startsExpense(text: string) {
+  return /^(?:gast[eé]|pagu[eé]|compr[eé]|consum[ií])(?:\s|$)/i.test(text.trim())
+}
+
+export function hasExpenseIntent(text: string) {
+  return startsExpense(text) || /^\$?\s*\d/.test(text.trim())
+}
+
+export function replyOptionIds(reply: ExpenseCaptureReply, previous: { state: ExpenseCaptureState; option_ids: string[] } | null, limit: number) {
+  if (previous && reply.state === previous.state && !reply.options) return previous.option_ids
+  return (reply.options ?? []).slice(0, limit).map(option => option.id)
 }

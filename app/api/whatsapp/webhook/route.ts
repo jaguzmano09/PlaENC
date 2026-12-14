@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { loadSuggestionsForOwner } from '@/lib/categorization/load'
 import { suggestDestination } from '@/lib/categorization/destination-suggestions'
-import { advanceExpenseCapture, startExpenseCapture, type ExpenseCaptureAction, type ExpenseCaptureState } from '@/lib/whatsapp/expense-conversation'
+import { advanceExpenseCapture, startExpenseCapture, replyOptionIds, directAction, hasExpenseIntent, startsExpense, type ExpenseCaptureState } from '@/lib/whatsapp/expense-conversation'
 import { loadWhatsAppExpenseContext, bogotaToday } from '@/lib/whatsapp/expense-context'
 import { reserveWhatsAppReply, sendWhatsAppReply, type WhatsAppReplyReservation } from '@/lib/whatsapp/outbound'
 import { getWhatsAppExpenseConfiguration, getWhatsAppLinkConfiguration, isValidMetaSignature, keyedDigest, constantTimeTextEqual, type WhatsAppExpenseConfiguration } from '@/lib/whatsapp/security'
@@ -74,31 +74,6 @@ function formatReply(text: string, options: { id: string; label: string }[]) {
   return `${text}${lines.length ? `\n\n${lines.join('\n')}${more}` : ''}`.slice(0, 3900)
 }
 
-function directAction(state: ExpenseCaptureState, text: string, optionIds: string[]): ExpenseCaptureAction {
-  const normalized = text.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  if (normalized === 'cancelar' || normalized === 'cancel' || normalized === 'salir') return { type: 'cancel' }
-  const number = /^(\d{1,2})$/.exec(normalized)
-  if (number) {
-    const option = optionIds[Number(number[1]) - 1]
-    if (option === 'confirm') return { type: 'confirm' }
-    if (option === 'cancel') return { type: 'cancel' }
-    if (option === 'change_destination') return { type: 'change_destination' }
-    if (option === 'use_suggestion') return { type: 'use_suggestion' }
-    if (option?.startsWith('account:')) return { type: 'select_account', account_id: option.slice('account:'.length) }
-    if (option?.startsWith('wallet:')) return { type: 'select_wallet', wallet_id: option.slice('wallet:'.length) }
-  }
-  if (state.stage === 'suggested_destination') {
-    if (['si', 'usar', 'usar destino'].includes(normalized)) return { type: 'use_suggestion' }
-    if (['no', 'cambiar', 'elegir otra cuenta'].includes(normalized)) return { type: 'change_destination' }
-  }
-  if (state.stage === 'awaiting_confirmation') {
-    if (['si', 'confirmar', 'confirmo', 'registrar'].includes(normalized)) return { type: 'confirm' }
-    if (['cambiar', 'cambiar destino'].includes(normalized)) return { type: 'change_destination' }
-    if (normalized === 'no') return { type: 'cancel' }
-  }
-  return { type: 'text', text }
-}
-
 async function findSuggestion(service: ReturnType<typeof createServiceRoleClient>, userId: string, description: string) {
   const loaded = await loadSuggestionsForOwner(service, userId)
   if (loaded.unavailable) return undefined
@@ -113,10 +88,6 @@ async function deliverReply(
   reservation: WhatsAppReplyReservation,
 ) {
   await sendWhatsAppReply(config, recipient, message, reservation)
-}
-
-function hasExpenseIntent(text: string) {
-  return /^(?:gast[eé]|pagu[eé]|compr[eé]|consum[ií])\b/i.test(text.trim()) || /^\$?\s*\d/.test(text.trim())
 }
 
 async function processExpenseMessage(
@@ -145,7 +116,7 @@ async function processExpenseMessage(
   const stored = storedRow ? decodeConversation(storedRow.state) : null
   if (storedRow && !stored) await service.from('whatsapp_conversations').delete().eq('user_id', userId)
 
-  const replaceDraft = Boolean(stored && hasExpenseIntent(body) && /^(?:gast[eé]|pagu[eé]|compr[eé]|consum[ií])\b/i.test(body.trim()))
+  const replaceDraft = Boolean(stored && startsExpense(body))
   const suggestionDescription = replaceDraft
       ? undefined
       : stored?.state.stage === 'awaiting_amount'
@@ -207,7 +178,7 @@ async function processExpenseMessage(
   }
 
   const visibleOptions = (reply.options ?? []).slice(0, MAX_OPTION_LINES)
-  const optionIds = visibleOptions.map((option) => option.id)
+  const optionIds = replyOptionIds(reply, stored, MAX_OPTION_LINES)
   if (reply.state) {
     const next: StoredConversation = { version: 1, state: reply.state, option_ids: optionIds, submission_id: submissionId }
     const { error } = await service.from('whatsapp_conversations').upsert({
