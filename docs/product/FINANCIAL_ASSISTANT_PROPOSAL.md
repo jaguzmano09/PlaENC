@@ -1,6 +1,6 @@
 # Conversational financial assistant — proposal
 
-Status: Discovery proposal only. No assistant is implemented or approved for release.
+Status: The read-only financial assistant remains discovery-only. The separate WhatsApp expense-capture flow is approved for scoped implementation; provider setup and production use are not yet complete.
 Owner input: explore a useful assistant that answers questions such as “Where did I spend the most this month?”
 Constraints: Colombian personal-finance context, Spanish UI, COP, privacy-first, and free resources only.
 
@@ -49,3 +49,35 @@ Sources (official/provider pages; reviewed 2026-11-13):
 4. Measure answer correctness, abstention on ambiguity, provenance comprehension, and time-to-answer. Do not launch if answers cannot be traced to the filtered records.
 5. Complete privacy/threat review, abuse/rate controls, retention policy, and accessibility review before any real user data is processed.
 6. Ask the owner to approve implementation scope and provider/data-processing policy separately. No approval is implied by this proposal.
+
+## WhatsApp expense capture — approved MVP behavior (2026-12-13)
+
+This is a transaction-entry channel, not the read-only assistant above. It must reuse PlaENC's financial rules and must not use an LLM or send message content to an AI provider in the MVP.
+
+### Short conversation
+
+1. A member sends a natural message such as `Gasté 1800 en almuerzo`.
+2. First extract a positive amount and description. If either is unclear, ask only for the missing detail. Do not guess a date, currency, or movement type. The initial MVP is COP expenses dated today in `America/Bogota`.
+3. Use the existing deterministic destination suggestion logic only when it returns an unambiguous repeated destination. Show it as optional; never select or save it silently. Otherwise ask the member to choose an account, then its pocket when applicable.
+4. Inherit the selected destination's assigned category. Do not offer category prediction or a category picker in WhatsApp. A gasto is eligible only when the selected account/pocket has an assigned category and a budget for the current period; otherwise explain the issue and link to the web flow that can resolve it.
+5. Show one compact review with description, amount/currency, date, account/pocket, and inherited category. Offer `Confirmar`, `Cambiar destino`, and `Cancelar`. Changing destination repeats account → pocket selection and refreshes the inherited category.
+6. Only an explicit confirmation creates a confirmed expense. Use an idempotency key from the provider message/interaction so retries cannot duplicate it. Reply with a concise receipt summary and a link to the transaction in PlaENC.
+
+The interaction follows the web transaction form's order and review step, adapted to short WhatsApp messages rather than duplicating every advanced field. Unsupported or ambiguous inputs remain uncommitted and link to PlaENC. Income and other movement types are outside this first slice.
+
+### Identity, storage, and quota boundaries
+
+- Require explicit authenticated linking of a verified WhatsApp number to one PlaENC account before accepting financial commands. Never identify an account from message text or an unverified sender number alone.
+- Verify Meta webhook authenticity, deduplicate provider event IDs, use owner-scoped authorization for every read/write, and make confirmation atomic and idempotent. Never log message text, amounts, account/pocket/category names, phone numbers, access tokens, or full webhook bodies.
+- Persist only the minimum pending draft needed to continue the short conversation; expire abandoned drafts. Provide a way to unlink the number and purge its mapping and pending chat state.
+- Enforce a hard ceiling of 950 outbound business messages per configured WhatsApp sender per calendar month, counting the warning itself. Send one in-chat warning when usage reaches 900; once 950 is reached, pause outbound processing and provide the PlaENC web link on the last permitted response. Never rely on a provider-side free allowance as the enforcement mechanism.
+- MVP assumes direct Meta Cloud API and existing free-tier infrastructure, with no third-party BSP and no paid inference. This is a zero-incremental-cost target, not a guarantee: Meta eligibility/pricing and existing Vercel/Supabase quotas must be rechecked before production enablement. Fail closed if the monthly counter cannot be checked.
+
+### Implementation and release gates
+
+1. Build and test the parser/conversation state machine with synthetic inputs, including ambiguous or incomplete messages, account-with-pockets selection, missing category/budget, cancellation, duplicate webhook delivery, stale draft, and quota exhaustion.
+2. Add owner-isolated number linking, expiring conversation state, atomic expense confirmation, idempotency, and atomic monthly outbound quota enforcement. Review RLS, webhook signature validation, abuse limits, deletion/export, retention, and sanitized logging.
+3. Configure Meta credentials and webhook outside source control, verify the test number and production callback, and confirm delivery/count semantics. No secret is supplied through chat or committed.
+4. Exercise the end-to-end flow with a synthetic member and synthetic account data before accepting real user messages. Document provider terms, privacy notice/consent, operational quota, and recovery behavior before public enablement.
+
+The first parser slice is implemented in `lib/whatsapp/expense-message.ts`; parser test coverage is still pending. No webhook, database migration, number linking, provider connection, or production configuration exists yet.

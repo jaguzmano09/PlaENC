@@ -54,6 +54,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
 * A private investment portfolio with a read-only Trii connection and manual entries across currencies
+* A planned WhatsApp expense-capture channel, pending implementation and provider setup
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
