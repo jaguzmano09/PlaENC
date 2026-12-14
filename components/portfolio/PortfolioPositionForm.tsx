@@ -102,6 +102,10 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     finally { if (generation.current === id) setBusy('') }
   }
   async function choose(item:Result) {
+    // Choosing another instrument starts a fresh valuation; keeping the previous
+    // units and cost would silently attribute them to the new asset.
+    const changedInstrument = !selected || selected.ticker !== item.ticker
+      || selected.exchange !== item.exchange || selected.currency !== item.currency
     reset()
     const id = generation.current
     setSelected(item)
@@ -109,6 +113,10 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     setSymbol(item.ticker || item.figi)
     setAssetType(item.type)
     setCode(item.currency)
+    if (!position && changedInstrument) {
+      setUnits('')
+      setCost('')
+    }
     setPreviewPrice(item.quoteVerified && item.verifiedPrice ? item.verifiedPrice : undefined)
     // Selecting an instrument the member already holds completes units and cost
     // from that position instead of forcing a retype. An edited position keeps
