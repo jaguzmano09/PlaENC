@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { todayInBogota } from '@/lib/date-utils'
 import type { createServiceRoleClient } from '@/lib/supabase/server'
 import type { NormalizedPosition } from '@/lib/trii/client'
+import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
 
 type Service = ReturnType<typeof createServiceRoleClient>
 
@@ -46,7 +47,7 @@ export async function refreshFunds(db: Service) {
     const value = Number(row.fund_units) * Number(quote?.price)
     const date = quote && quote.day + 'T12:00:00-05:00'
     const valid = quote && quote.key === row.pricing_key && value > 0 && value < 1e14
-    const newer = valid && date && (!row.valued_at || Date.parse(date) > Date.parse(row.valued_at))
+    const newer = valid && date && !keepsNewerValuation(row.valued_at, date)
     const result = await db.from('portfolio_positions').update({
       price_checked_at: now, ...(newer ? {current_value:value,valued_at:date,updated_at:now} : {})
     }).eq('id',row.id).eq('user_id',row.user_id).eq('updated_at',row.updated_at)

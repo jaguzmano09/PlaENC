@@ -10,6 +10,7 @@ import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
 import { mergeInstrumentCandidates, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
+import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
 
 export async function recordActivity(form: FormData) {
   const db = await createClient()
@@ -67,7 +68,7 @@ export async function searchInstruments(query: string, market: string) {
       const tokens=decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
       triiCandidates=await searchTriiInstruments(tokens,query,market) as InstrumentCandidate[]
       const quoteCandidates=triiCandidates.filter(item=>{
-        const region=item.exchange==='CB'&&item.currency==='COP'?'local':item.exchange==='US'&&item.currency==='USD'?'us':null
+        const region=item.exchange==='CB'?'local':item.exchange==='US'?'us':null
         return Boolean(region&&item.ticker)
       }).slice(0,8)
       const quotes=await previewTriiQuotes(tokens,connection.granted_scopes,quoteCandidates.map(item=>`trii:watch:${item.exchange==='CB'?'local':'us'}:${item.ticker}`))
@@ -93,6 +94,26 @@ export async function searchInstruments(query: string, market: string) {
           lastPrice:row.unit_price??(row.quantity>0&&row.current_value!==null?row.current_value/row.quantity:null),lastPriceDate:row.quoted_at??snapshot.captured_at})) as InstrumentCandidate[]
       triiCandidates=[...triiCandidates,...saved]
     }
+    // A linked manual position owns the last price this member actually saw.
+    // Trii search or the newest snapshot may no longer return the instrument,
+    // so the search result must still offer that dated value instead of
+    // claiming there is no price at all.
+    const {data:linked}=await db.from('portfolio_positions')
+      .select('asset_name,asset_type,ticker,quantity,current_value,currency_code,pricing_key,valued_at')
+      .like('pricing_key','trii:watch:%')
+    const linkedCandidates=(linked??[]).flatMap(row=>{
+      const key=row.pricing_key??''
+      const region=key.includes(':us:')?'US':key.includes(':local:')?'CB':null
+      if(!region||!['stock','etf'].includes(row.asset_type))return []
+      if(market==='US'&&region!=='US')return []
+      if(market==='CB'&&region!=='CB')return []
+      const unitPrice=row.quantity>0&&row.current_value!==null?Number(row.current_value)/Number(row.quantity):null
+      return [{name:row.asset_name,ticker:row.ticker??key.split(':').at(-1)??'',figi:key,exchange:region,
+        type:row.asset_type,currency:row.currency_code,securityType:row.asset_type==='etf'?'ETF':'Common Stock',participation:'',
+        description:'Posición vinculada en PlaENC',triiCompatible:true,quoteVerified:false,verifiedPrice:null,
+        lastPrice:unitPrice!==null&&Number.isFinite(unitPrice)&&unitPrice>0?unitPrice:null,lastPriceDate:row.valued_at}] as InstrumentCandidate[]
+    })
+    triiCandidates=[...triiCandidates,...linkedCandidates]
   }
   const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
   async function searchManager() {
@@ -224,6 +245,7 @@ export async function savePortfolioPosition(formData: FormData) {
   let pricingKey: string | null = null
   let units: number | null = null
   let sourceDate: string | null = null
+  let fundQuoteValue: number | null = null
   if (formData.has('follow_price')) {
     const symbol = String(formData.get('market_symbol') ?? '').trim().toUpperCase()
     if (!['stock','etf'].includes(assetType) || !['USD','COP'].includes(currencyCode)
@@ -238,7 +260,7 @@ export async function savePortfolioPosition(formData: FormData) {
     if ((/^\d+$/.test(ticker) && ticker !== code) || !quote || quote.key !== key || !/^\d+(?:\.\d{1,10})?$/.test(raw) || !(units > 0 && units < 1e14)
       || units * quote.price >= 1e14) redirect('/inversiones?error=pricing')
     pricingKey = key
-    currentValue = units * quote.price
+    fundQuoteValue = units * quote.price
     sourceDate = quote.day + 'T12:00:00-05:00'
   }
   const existingPosition = id
@@ -249,14 +271,32 @@ export async function savePortfolioPosition(formData: FormData) {
   if (existingPosition?.error || (id && !existingPosition?.data)) redirect(`${PORTFOLIO_PATH}?error=save`)
 
   const previous = existingPosition?.data
+  // Re-selecting the same instrument often rewrites the display name (Trii and
+  // OpenFIGI use different labels), so the identity check relies on the symbol
+  // when both rows have one. Otherwise the previous valuation would be dropped
+  // and the position would disappear from totals until the next sync.
   const same = previous && previous.currency_code === currencyCode && previous.asset_type === assetType
-    && (previous.ticker ?? '') === ticker && previous.asset_name === assetName
+    && ((previous.ticker ?? '') === ticker
+      || (!previous.ticker && !ticker && previous.asset_name === assetName))
   if (same && !pricingKey && previous.pricing_key?.startsWith('sfc:') && currentValue === null) {
     pricingKey = previous.pricing_key
     units = previous.fund_units
   }
+  let keptOlderFundCut = false
+  if (fundQuoteValue !== null && sourceDate) {
+    if (keepsNewerValuation(previous?.valued_at, sourceDate) && previous?.current_value !== null && previous?.current_value !== undefined) {
+      // The SFC publishes a cut that can lag the balance the member already has.
+      // Link the fund for future cuts but keep the newer stored value.
+      currentValue = previous.current_value
+      keptOlderFundCut = true
+    } else {
+      currentValue = fundQuoteValue
+    }
+  }
   if (same && currentValue === null) currentValue = previous.current_value
-  const valuedAt = same && currentValue === previous.current_value ? previous.valued_at : currentValue === null ? null : new Date().toISOString()
+  const valuedAt = keptOlderFundCut ? previous?.valued_at ?? null
+    : same && currentValue === previous.current_value ? previous.valued_at
+    : currentValue === null ? null : new Date().toISOString()
   const currentValuation = {
     asset_name: assetName,
     asset_type: assetType,
@@ -280,7 +320,7 @@ export async function savePortfolioPosition(formData: FormData) {
     contribution_date: contributionDate,
     current_value: currentValue,
     currency_code: currencyCode,
-    valued_at: sourceDate ?? valuedAt,
+    valued_at: sourceDate && !keptOlderFundCut ? sourceDate : valuedAt,
     pricing_key: pricingKey, fund_units: units, price_checked_at: sourceDate ? new Date().toISOString() : same && pricingKey === previous.pricing_key ? previous.price_checked_at : null,
     change_pct: priceChange.change_pct,
     change_compared_at: priceChange.change_compared_at,
@@ -292,7 +332,7 @@ export async function savePortfolioPosition(formData: FormData) {
     : await supabase.from('portfolio_positions').insert({ ...values, user_id: user.id })
   if (result.error) redirect(`${PORTFOLIO_PATH}?error=save`)
   revalidatePath(PORTFOLIO_PATH)
-  redirect(`${PORTFOLIO_PATH}?saved=1`)
+  redirect(`${PORTFOLIO_PATH}?saved=${keptOlderFundCut ? 'fund_kept' : '1'}`)
 }
 
 export async function deletePortfolioPosition(formData: FormData) {
@@ -323,12 +363,20 @@ export async function linkPrice(form: FormData) {
   const {data:row} = await db.from('portfolio_positions').select('*').eq('user_id',user.id).eq('id',get('id')).maybeSingle()
   if (!row || row.updated_at !== get('version')) redirect(fail)
   let price: { pricing_key:string; fund_units:number|null; current_value:number; valued_at:string } | null = null
+  let keptOlderFundCut = false
   if (get('mode') === 'fund' && row.asset_type === 'fund') {
     const [,code,kind] = get('key').split(':')
     const unit = await readFundUnit(code,kind)
     const units = Number(get('units'))
     if (!unit || unit.key !== get('key') || !(units > 0 && units < 1e14) || !/^\d+(?:\.\d{1,10})?$/.test(get('units'))) redirect(fail)
-    price = {pricing_key:unit.key,fund_units:units,current_value:units * unit.price,valued_at:unit.day+'T12:00:00-05:00'}
+    const sourceDate = unit.day+'T12:00:00-05:00'
+    // Linking the fund must not roll the balance back to an older SFC cut. Keep
+    // the stored value and let the scheduled refresh replace it when a newer
+    // cut is published.
+    keptOlderFundCut = keepsNewerValuation(row.valued_at, sourceDate) && row.current_value !== null && Number(row.current_value) > 0
+    price = {pricing_key:unit.key,fund_units:units,
+      current_value:keptOlderFundCut ? Number(row.current_value) : units * unit.price,
+      valued_at:keptOlderFundCut && row.valued_at ? row.valued_at : sourceDate}
   } else if (get('mode') === 'share' && ['stock','etf'].includes(row.asset_type)) {
     const {data:q} = await db.from('portfolio_snapshot_positions').select('*')
       .eq('id',get('quote')).eq('user_id',user.id).eq('currency_code',row.currency_code)
@@ -344,5 +392,5 @@ export async function linkPrice(form: FormData) {
   }).eq('user_id',user.id).eq('id',row.id).eq('updated_at',row.updated_at).select('id').single()
   if (result.error) redirect(fail)
   revalidatePath('/inversiones')
-  redirect('/inversiones?saved=pricing#manual-activity')
+  redirect(`/inversiones?saved=${keptOlderFundCut ? 'fund_kept' : 'pricing'}#manual-activity`)
 }

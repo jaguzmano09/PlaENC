@@ -21,6 +21,7 @@ type PositionDraft = {
   currency_code: string
   contribution_date: string | null
   notes: string | null
+  valued_at?: string | null
 }
 
 
@@ -51,6 +52,15 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const equity = ['stock','etf'].includes(assetType)
   const same = position && position.asset_name === name && position.currency_code === code && position.asset_type === assetType && (position.ticker ?? '') === symbol
   const watch = same && position.pricing_key?.startsWith('trii:watch:') ? position.pricing_key.split(':').at(-1) : undefined
+  // When a live preview fails, show the member's own last stored unit price for
+  // the same symbol instead of claiming no price exists. It is historical
+  // evidence, not a new quote.
+  const storedUnitPrice = position && selected?.ticker && position.ticker
+    && selected.ticker.toUpperCase() === position.ticker.toUpperCase()
+    && position.currency_code === selected.currency && position.quantity > 0 && position.current_value !== null
+    ? position.current_value / position.quantity : null
+  const priorPrice = selected?.lastPrice ?? storedUnitPrice
+  const priorDate = selected?.lastPriceDate ?? (storedUnitPrice !== null ? position?.valued_at ?? null : null)
   const total = quote && Number(units)>0 ? Number((quote.price * Number(units)).toFixed(6)) : ''
   const duplicate = imported.some(row => row.broker.trim().toUpperCase() === broker.trim().toUpperCase() && row.currency === code
     && ((symbol && row.symbol?.toUpperCase() === symbol) || (name && row.name.toUpperCase() === name.trim().toUpperCase())))
@@ -121,7 +131,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
         </button>
       </li>)}</ul>
       <div role="status">{selected && <p className="mt-2 font-semibold">{selected.name} · {venue(selected)} · {selected.figi}</p>}
-      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Cotización verificada · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad · Trii {quote.delayed?'· Con retraso':''} {quote.open===false?'· Mercado cerrado':''}</p>:selected.lastPrice!==undefined&&selected.lastPrice!==null?<p>Compatible con Trii · Último precio disponible {selected.lastPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{selected.lastPriceDate?' · '+new Date(selected.lastPriceDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Sin cotización confirmada':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
+      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Cotización verificada · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad · Trii {quote.delayed?'· Con retraso':''} {quote.open===false?'· Mercado cerrado':''}</p>:priorPrice!==null?<p>Compatible con Trii · Último precio disponible {priorPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{priorDate?' · '+new Date(priorDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Sin cotización confirmada':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
       {equity && (quote || watch) && <>
         <input type="hidden" name="market_symbol" value={quote?symbol:watch} />
         <label className="mt-3 flex items-start gap-2"><input type="checkbox" name="follow_price" key={symbol+code+assetType} defaultChecked={Boolean(watch)} />

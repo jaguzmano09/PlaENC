@@ -47,3 +47,27 @@ test('matches a named catalog result to an imported ANT identity and keeps the o
  assert.equal(result.lastPrice,29.4)
  assert.equal(result.lastPriceDate,'2026-12-13T12:00:00Z')
 })
+
+test('keeps verified and historical price evidence when a duplicate lacks it',()=>{
+ const live=candidate({quoteVerified:true,verifiedPrice:41.2,lastPrice:null,lastPriceDate:null})
+ const duplicate=candidate({name:'Ecopetrol S.A.',figi:'OTHER'})
+ const [result]=mergeInstrumentCandidates([live],[duplicate])
+ assert.equal(result.quoteVerified,true)
+ assert.equal(result.verifiedPrice,41.2)
+})
+
+test('keeps a stored prior price when a Trii candidate arrives without one',()=>{
+ const stored=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'trii:us:ANT:USD',exchange:'US',currency:'USD',
+  triiCompatible:true,quoteVerified:false,lastPrice:29.4,lastPriceDate:'2026-12-13T12:00:00Z'})
+ const discovered=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'trii:us:ANT',exchange:'US',currency:'USD',triiCompatible:true,quoteVerified:false})
+ const [result]=mergeInstrumentCandidates([stored],[discovered])
+ assert.equal(result.lastPrice,29.4)
+ assert.equal(result.lastPriceDate,'2026-12-13T12:00:00Z')
+})
+
+test('ranks a candidate with a stored price above an identical listing without one',()=>{
+ const linked=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'trii:watch:us:ANT',exchange:'US',currency:'USD',
+  triiCompatible:true,quoteVerified:false,lastPrice:29.4,lastPriceDate:'2026-12-13T12:00:00Z'})
+ const bare=candidate({name:'Anthropic',ticker:'ANT',figi:'TRII',exchange:'US',currency:'',triiCompatible:true,quoteVerified:false})
+ assert.equal(mergeInstrumentCandidates([bare,linked],[],[],'ANT')[0].lastPrice,29.4)
+})

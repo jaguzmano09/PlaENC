@@ -52,6 +52,7 @@ export function FundUnitCalculator({ linkCurrency, initialCode = '', initialKind
     {linkCurrency ? <>
       <input type="hidden" name="key" value={quote?.key ?? ''} />
       <input type="hidden" name="units" value={units} />
+      <p className="my-2 text-xs text-ledger-muted">Si el corte más reciente de la SFC es anterior a tu saldo actual, conservamos tu valor y la actualización empezará cuando haya un corte más nuevo. La SFC no informa la moneda: confírmala con tu extracto.</p>
       <button type="submit" className="btn btn-primary" disabled={busy || !valid || !quote}>Confirmo clase, participaciones y moneda {linkCurrency} · Activar actualización</button>
     </> : <>
     {valid && quote && currency && <>

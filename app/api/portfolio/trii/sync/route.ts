@@ -30,9 +30,7 @@ export async function POST(request: NextRequest) {
 
   const result = await syncConnection(service, data as Connection, true)
   const status = result.ok ? result.skipped ?? 'synced' : result.code
-  const response = NextResponse.redirect(new URL(`/inversiones?trii=${encodeURIComponent(status)}`, origin), 303)
-  response.cookies.set('trii_diag', '', { httpOnly: true, maxAge: 0, path: '/inversiones', sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
-  return response
+  return NextResponse.redirect(new URL(`/inversiones?trii=${encodeURIComponent(status)}`, origin), 303)
 }
 
 export async function GET(request: NextRequest) {
