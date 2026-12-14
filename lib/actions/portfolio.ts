@@ -166,6 +166,9 @@ export async function searchInstruments(query: string, market: string) {
         : securityType !== 'ETP' && securityType2 === 'Mutual Fund' ? 'fund' : ''
       if (!type) return []
       return [{name,figi,ticker,exchange:exchCode,type,currency,securityType:String(securityType),participation:'',
+        // Trii quotes the Colombian and US venues used by this adapter. Other
+        // listings stay visible but are not presented as Trii-compatible.
+        triiCompatible: exchCode==='US'||exchCode==='CB',
         description: figi === 'BBG0136WM1M4' ? 'Nu Holdings · Nubank, acción clase A' : name}]
     })
   }

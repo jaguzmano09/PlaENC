@@ -584,3 +584,21 @@ test('previews several candidates with one tool discovery and maps the ticker ra
  assert.deepEqual(quoteCall?.params?.arguments?.symbols,['ANT','AAPL'])
  assert.equal(calls.filter(c=>c.method==='tools/list').length,1)
 })
+
+test('accepts a watch-key quote when the payload omits the currency',async()=>{
+ installMcpMock({quoteResult:{content:[{type:'text',text:JSON.stringify({quotes:[
+  {symbol:'ECOPETROL',market:'bvc',last_price:1950,as_of:new Date().toISOString()},
+ ]})}]}})
+ const {previewTriiQuote}=await clientPromise
+ const quote=await previewTriiQuote(tokens,scopes,'trii:watch:local:ECOPETROL')
+ assert.equal(quote?.unit_price,1950)
+ assert.equal(quote?.currency_code,'COP')
+})
+
+test('rejects a watch-key quote that states another currency',async()=>{
+ installMcpMock({quoteResult:{content:[{type:'text',text:JSON.stringify({quotes:[
+  {symbol:'ECOPETROL',market:'bvc',currency:'USD',last_price:1950,as_of:new Date().toISOString()},
+ ]})}]}})
+ const {previewTriiQuote}=await clientPromise
+ assert.equal(await previewTriiQuote(tokens,scopes,'trii:watch:local:ECOPETROL'),null)
+})

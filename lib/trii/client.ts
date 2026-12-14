@@ -863,8 +863,13 @@ function applyTriiQuotes(payload: unknown, positions: NormalizedPosition[], fetc
             return names.some(name => keys.has(name))
           })
           if (candidates.length !== 1) reject(candidates.length ? 'ambiguous' : 'no_match')
-          else if (candidates[0].provider_asset_id.startsWith('trii:watch:') && (!currency || symbol.toUpperCase() !== candidates[0].ticker)) reject('no_match')
-          else if (currency && candidates[0].currency_code !== currency) reject('currency')
+          // A watch key already fixes the market and its currency, and Trii's
+          // quote payload often omits the currency. Only a contradicting
+          // currency invalidates the match; the symbol must still be exact.
+          else if (candidates[0].provider_asset_id.startsWith('trii:watch:')
+            && (symbol.toUpperCase() !== candidates[0].ticker
+              || (currency !== undefined && candidates[0].currency_code !== currency))) reject('no_match')
+          else if (!candidates[0].provider_asset_id.startsWith('trii:watch:') && currency && candidates[0].currency_code !== currency) reject('currency')
           else if (market && !marketMatchesPosition(candidates[0], market)) reject('market')
           else {
             // A compatible quote is the best available current market value.
