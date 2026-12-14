@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mergeInstrumentCandidates, matchesInstrumentQuery, type InstrumentCandidate } from './instrument-candidates.ts'
+import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from './instrument-candidates.ts'
 
 const candidate=(overrides:Partial<InstrumentCandidate>):InstrumentCandidate=>({name:'Ecopetrol',ticker:'ECOPETROL',figi:'FIGI1',exchange:'CB',currency:'COP',type:'stock',securityType:'Common Stock',participation:'',description:'Ecopetrol',...overrides})
 
@@ -94,4 +94,28 @@ test('compares names without accents or case',()=>{
 test('never returns stored candidates for an empty search',()=>{
  const ant=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT'})
  assert.equal(matchesInstrumentQuery(ant,'   '),false)
+})
+
+test('builds the same watch key the sync uses for local and US symbols',()=>{
+ assert.equal(candidateQuoteKey({exchange:'CB',ticker:'ECOPETROL',type:'stock'}),'trii:watch:local:ECOPETROL')
+ assert.equal(candidateQuoteKey({exchange:'US',ticker:'ANT',type:'etf'}),'trii:watch:us:ANT')
+})
+
+test('does not quote funds or listings without a Trii market',()=>{
+ assert.equal(candidateQuoteKey({exchange:'CB',ticker:'123532',type:'fund'}),null)
+ assert.equal(candidateQuoteKey({exchange:'SFC',ticker:'',type:'fund'}),null)
+ assert.equal(candidateQuoteKey({exchange:'LSE',ticker:'VOD',type:'stock'}),null)
+ assert.equal(candidateQuoteKey({exchange:'US',ticker:'',type:'stock'}),null)
+})
+
+test('deduplicates and bounds quote requests like the sync',()=>{
+ const keys=quoteWatchKeys([
+  {exchange:'US',ticker:'ANT',type:'stock'},
+  {exchange:'US',ticker:'ANT',type:'stock'},
+  {exchange:'CB',ticker:'ECOPETROL',type:'stock'},
+  {exchange:'CB',ticker:'ECOPETROL',type:'etf'},
+  ...Array.from({length:10},(_,index)=>({exchange:'US',ticker:'S'+index,type:'stock'})),
+ ])
+ assert.equal(keys.length,8)
+ assert.deepEqual(keys.slice(0,2),['trii:watch:us:ANT','trii:watch:local:ECOPETROL'])
 })

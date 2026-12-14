@@ -17,6 +17,30 @@ export function matchesInstrumentQuery(item:{ticker?:string|null;name?:string|nu
   return words.every(word=>haystack.includes(word))
 }
 
+// Trii quotes are requested with the same watch key the sync uses, so a
+// candidate coming from a stored position is quoted exactly like a search hit.
+export function candidateQuoteKey(item:{exchange?:string|null;ticker?:string|null;type?:string|null}) {
+  if(item.type!=='stock'&&item.type!=='etf') return null
+  const region=item.exchange==='CB'?'local':item.exchange==='US'?'us':null
+  if(!region||!item.ticker) return null
+  return `trii:watch:${region}:${item.ticker}`
+}
+
+// Deduplicated, bounded request list. Providers charge one call per key and the
+// sync caps the same way, so duplicates must not consume the limit.
+export function quoteWatchKeys(items:Array<{exchange?:string|null;ticker?:string|null;type?:string|null}>,limit=8) {
+  const keys:string[]=[]
+  const seen=new Set<string>()
+  for(const item of items) {
+    const key=candidateQuoteKey(item)
+    if(!key||seen.has(key)) continue
+    seen.add(key)
+    keys.push(key)
+    if(keys.length>=limit) break
+  }
+  return keys
+}
+
 export function mergeInstrumentCandidates(trii:InstrumentCandidate[],catalog:InstrumentCandidate[],extra:InstrumentCandidate[]=[],query=''):InstrumentCandidate[] {
   const unique=new Map<string,InstrumentCandidate>()
   for(const item of [...trii,...catalog,...extra]) {

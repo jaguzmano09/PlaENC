@@ -9,7 +9,7 @@ import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
-import { mergeInstrumentCandidates, matchesInstrumentQuery, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
+import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
 import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
 
 export async function recordActivity(form: FormData) {
@@ -61,21 +61,14 @@ export async function searchInstruments(query: string, market: string) {
   if (!(await db.auth.getUser()).data.user) return null
   const term = query.trim().toUpperCase()
   let triiCandidates: InstrumentCandidate[] = []
+  let triiQuoteSession: { tokens: TriiTokens; scopes: string[] } | null = null
   try {
     const {data:connection}=await createServiceRoleClient().from('portfolio_provider_connections')
       .select('token_ciphertext,granted_scopes').eq('user_id',(await db.auth.getUser()).data.user!.id).eq('provider','trii').maybeSingle()
     if(connection?.granted_scopes.includes('market:read')) {
       const tokens=decryptTriiTokens<TriiTokens>(connection.token_ciphertext)
+      triiQuoteSession={tokens,scopes:connection.granted_scopes}
       triiCandidates=await searchTriiInstruments(tokens,query,market) as InstrumentCandidate[]
-      const quoteCandidates=triiCandidates.filter(item=>{
-        const region=item.exchange==='CB'?'local':item.exchange==='US'?'us':null
-        return Boolean(region&&item.ticker)
-      }).slice(0,8)
-      const quotes=await previewTriiQuotes(tokens,connection.granted_scopes,quoteCandidates.map(item=>`trii:watch:${item.exchange==='CB'?'local':'us'}:${item.ticker}`))
-      triiCandidates=triiCandidates.map(item=>{
-        const index=quoteCandidates.indexOf(item),quote=index>=0?quotes[index]:null
-        return {...item,quoteVerified:Boolean(quote),verifiedPrice:quote?.unit_price??null}
-      })
     }
   } catch { triiCandidates=[] }
   if(['auto','US','CB','world'].includes(market)) {
@@ -112,6 +105,23 @@ export async function searchInstruments(query: string, market: string) {
         lastPrice:unitPrice!==null&&Number.isFinite(unitPrice)&&unitPrice>0?unitPrice:null,lastPriceDate:row.valued_at}] as InstrumentCandidate[]
     }).filter(item=>matchesInstrumentQuery(item,query))
     triiCandidates=[...triiCandidates,...linkedCandidates]
+  }
+  // Quote every candidate through Trii, not only the provider search hits. A
+  // stored position is often the only way an instrument (ANT held outside Trii)
+  // reaches the list, and the member must see Trii's price next to the Trii
+  // compatibility, not a value derived from a manual balance.
+  if(triiQuoteSession) {
+    const keys=quoteWatchKeys(triiCandidates)
+    if(keys.length) {
+      try {
+        const quotes=await previewTriiQuotes(triiQuoteSession.tokens,triiQuoteSession.scopes,keys)
+        const byKey=new Map(keys.map((key,index)=>[key,quotes[index]??null]))
+        triiCandidates=triiCandidates.map(item=>{
+          const quote=byKey.get(candidateQuoteKey(item)??'')??null
+          return {...item,quoteVerified:Boolean(quote),verifiedPrice:quote?.unit_price??null}
+        })
+      } catch { /* Keep the stored date and value as historical evidence only. */ }
+    }
   }
   const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
   async function searchManager() {
