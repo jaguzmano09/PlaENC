@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mergeInstrumentCandidates, type InstrumentCandidate } from './instrument-candidates.ts'
+import { mergeInstrumentCandidates, matchesInstrumentQuery, type InstrumentCandidate } from './instrument-candidates.ts'
 
 const candidate=(overrides:Partial<InstrumentCandidate>):InstrumentCandidate=>({name:'Ecopetrol',ticker:'ECOPETROL',figi:'FIGI1',exchange:'CB',currency:'COP',type:'stock',securityType:'Common Stock',participation:'',description:'Ecopetrol',...overrides})
 
@@ -70,4 +70,28 @@ test('ranks a candidate with a stored price above an identical listing without o
   triiCompatible:true,quoteVerified:false,lastPrice:29.4,lastPriceDate:'2026-12-13T12:00:00Z'})
  const bare=candidate({name:'Anthropic',ticker:'ANT',figi:'TRII',exchange:'US',currency:'',triiCompatible:true,quoteVerified:false})
  assert.equal(mergeInstrumentCandidates([bare,linked],[],[],'ANT')[0].lastPrice,29.4)
+})
+
+test('excludes linked positions that do not answer the search term',()=>{
+ const ant=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT',figi:'trii:watch:us:ANT'})
+ const tsm=candidate({name:'Taiwan Semiconductor Manufacturing (ADR, NYSE)',ticker:'TSM',figi:'trii:watch:us:TSM'})
+ assert.equal(matchesInstrumentQuery(ant,'vxus'),false)
+ assert.equal(matchesInstrumentQuery(tsm,'vxus'),false)
+})
+
+test('keeps a linked position when the search names or symbol matches',()=>{
+ const ant=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT'})
+ assert.equal(matchesInstrumentQuery(ant,'ANT'),true)
+ assert.equal(matchesInstrumentQuery(ant,'anthropic'),true)
+ assert.equal(matchesInstrumentQuery(ant,'anthropic ant'),true)
+})
+
+test('compares names without accents or case',()=>{
+ const fund=candidate({name:'Acciones y Valores FIC',ticker:''})
+ assert.equal(matchesInstrumentQuery(fund,'ACCIONES'),true)
+})
+
+test('never returns stored candidates for an empty search',()=>{
+ const ant=candidate({name:'ANTHROPIC PBC-CL A',ticker:'ANT'})
+ assert.equal(matchesInstrumentQuery(ant,'   '),false)
 })

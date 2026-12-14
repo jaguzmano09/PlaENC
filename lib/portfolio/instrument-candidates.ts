@@ -4,6 +4,19 @@ export type InstrumentCandidate = {
   triiCompatible?:boolean; quoteVerified?:boolean; verifiedPrice?:number|null; lastPrice?:number|null; lastPriceDate?:string|null
 }
 
+const normalizeQueryText=(value:string|null|undefined)=>String(value??'')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+
+// Stored positions and snapshot rows are only useful when they answer the
+// current search. Returning them unconditionally pushed unrelated symbols
+// (ANT, TSM) to the top of every list and hid the instrument being searched.
+export function matchesInstrumentQuery(item:{ticker?:string|null;name?:string|null},query:string) {
+  const words=normalizeQueryText(query).split(/\s+/).filter(Boolean)
+  if(!words.length) return false
+  const haystack=normalizeQueryText(`${item.ticker??''} ${item.name??''}`)
+  return words.every(word=>haystack.includes(word))
+}
+
 export function mergeInstrumentCandidates(trii:InstrumentCandidate[],catalog:InstrumentCandidate[],extra:InstrumentCandidate[]=[],query=''):InstrumentCandidate[] {
   const unique=new Map<string,InstrumentCandidate>()
   for(const item of [...trii,...catalog,...extra]) {

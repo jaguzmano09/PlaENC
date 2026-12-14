@@ -9,7 +9,7 @@ import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
-import { mergeInstrumentCandidates, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
+import { mergeInstrumentCandidates, matchesInstrumentQuery, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
 import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
 
 export async function recordActivity(form: FormData) {
@@ -84,10 +84,8 @@ export async function searchInstruments(query: string, market: string) {
     if(snapshot) {
       const {data:rows}=await db.from('portfolio_snapshot_positions').select('provider_asset_id,asset_name,asset_type,ticker,quantity,current_value,currency_code,unit_price,quoted_at')
         .eq('snapshot_id',snapshot.id)
-      const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
-      const words=normalize(query).split(/\s+/).filter(Boolean)
       const saved=(rows??[]).filter(row=>['stock','etf'].includes(row.asset_type)
-        && words.every(word=>normalize(`${row.ticker??''} ${row.asset_name}`).includes(word)))
+        && matchesInstrumentQuery({ticker:row.ticker,name:row.asset_name},query))
         .filter(row=>{const isUs=row.provider_asset_id.includes(':us:');return market==='auto'||market==='world'||(market==='US'&&isUs)||(market==='CB'&&!isUs)})
         .map(row=>({name:row.asset_name,ticker:row.ticker??'',figi:row.provider_asset_id,exchange:row.provider_asset_id.includes(':us:')?'US':'CB',type:row.asset_type,currency:row.currency_code,
           securityType:row.asset_type==='etf'?'ETF':'Common Stock',participation:'',description:row.asset_name,triiCompatible:true,quoteVerified:false,verifiedPrice:null,
@@ -112,7 +110,7 @@ export async function searchInstruments(query: string, market: string) {
         type:row.asset_type,currency:row.currency_code,securityType:row.asset_type==='etf'?'ETF':'Common Stock',participation:'',
         description:'Posición vinculada en PlaENC',triiCompatible:true,quoteVerified:false,verifiedPrice:null,
         lastPrice:unitPrice!==null&&Number.isFinite(unitPrice)&&unitPrice>0?unitPrice:null,lastPriceDate:row.valued_at}] as InstrumentCandidate[]
-    })
+    }).filter(item=>matchesInstrumentQuery(item,query))
     triiCandidates=[...triiCandidates,...linkedCandidates]
   }
   const fundQuery = /\b(FIC|MPF|FONDO|ACCIONES USA)\b/.test(term)
