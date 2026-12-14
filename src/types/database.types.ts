@@ -39,9 +39,9 @@ export type Database = {
         Relationships: []
       }
       whatsapp_webhook_events: {
-        Row: { provider_message_id: string; user_id: string | null; processed_at: string | null; created_at: string; expires_at: string }
-        Insert: { provider_message_id: string; user_id?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
-        Update: { provider_message_id?: string; user_id?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Row: { provider_message_id: string; user_id: string | null; processed_at: string | null; claimed_at: string | null; created_at: string; expires_at: string }
+        Insert: { provider_message_id: string; user_id?: string | null; processed_at?: string | null; claimed_at?: string | null; created_at?: string; expires_at?: string }
+        Update: { provider_message_id?: string; user_id?: string | null; processed_at?: string | null; claimed_at?: string | null; created_at?: string; expires_at?: string }
         Relationships: []
       }
       whatsapp_monthly_usage: {
@@ -1345,6 +1345,12 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number }
         Returns: { event_name: string; occurred_at: string }[]
       }
+      get_effective_location_category: { Args: { p_user_id: string; p_account_id: string; p_wallet_id: string | null; p_period_month: string }; Returns: string | null }
+      claim_whatsapp_webhook_event: { Args: { p_provider_message_id: string }; Returns: boolean }
+      confirm_whatsapp_expense: {
+        Args: { p_user_id: string; p_sender_hash: string; p_provider_message_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string }
+        Returns: { already_confirmed: boolean; transaction_id: string }[]
+      }
       try_claim_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_force?: boolean; p_min_interval_seconds?: number; p_lease_seconds?: number }; Returns: boolean }
       finish_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_succeeded: boolean; p_error_code?: string | null }; Returns: boolean }
       admin_portfolio_sync_health: { Args: never; Returns: { privacy_threshold_met: boolean; connections: number | null; connected_people: number | null; successful_24h: number | null; failing: number | null; stale_48h: number | null }[] }
@@ -1352,7 +1358,7 @@ export type Database = {
     }
     Enums: {
       rule_match_type: "contains" | "exact" | "regex"
-      transaction_source: "manual" | "ocr" | "email_webhook" | "migration"
+      transaction_source: "manual" | "ocr" | "email_webhook" | "migration" | "whatsapp"
       transaction_status:
         | "pendiente_revision"
         | "confirmada"
@@ -1492,7 +1498,7 @@ export const Constants = {
   public: {
     Enums: {
       rule_match_type: ["contains", "exact", "regex"],
-      transaction_source: ["manual", "ocr", "email_webhook", "migration"],
+      transaction_source: ["manual", "ocr", "email_webhook", "migration", "whatsapp"],
       transaction_status: [
         "pendiente_revision",
         "confirmada",

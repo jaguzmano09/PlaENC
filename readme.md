@@ -89,7 +89,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### WhatsApp expense capture (not yet enabled)
 
-The private linking interface and Meta webhook groundwork are implemented, including signed webhook verification and one-time number linking. The feature remains disabled until the business number, Meta settings, server secrets, privacy notice, and end-to-end checks are ready. WhatsApp messages cannot yet create or confirm transactions.
+The private linking interface and signed Meta webhook are implemented. The expense-capture flow is now present in code: it reads a COP amount and description, offers eligible accounts/pockets, inherits their current category, and saves only after explicit confirmation. Transactions use a distinct `whatsapp` source, the existing database budget guards, idempotency protection, and a 950-message monthly outbound cap. It remains unavailable until a deployment includes this work and the Meta business number, credentials, privacy notice/consent, and synthetic end-to-end checks are ready. Do not treat the channel as live or send financial messages yet.
 
 ### Investment portfolio
 

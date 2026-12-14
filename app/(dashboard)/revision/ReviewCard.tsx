@@ -32,7 +32,8 @@ function ConfidenceBadge({ confidence }: { confidence: number | null }) {
 
 function sourceLabel(source: string) {
   if (source === 'ocr') return 'Foto del comprobante · OCR'
-  if (source === 'email') return 'Correo'
+  if (source === 'email_webhook') return 'Correo bancario'
+  if (source === 'whatsapp') return 'WhatsApp'
   if (source === 'migration') return 'Importado'
   return 'Registro manual'
 }

@@ -27,7 +27,8 @@ export function parseExpenseMessage(message: string): ExpenseMessageResult {
   const amount = Number(rawAmount.replaceAll('.', ''))
   if (!Number.isSafeInteger(amount) || amount <= 0) return { ok: false, reason: 'unsupported_format' }
 
-  const description = (amountMatch[2] ?? '').replace(/^en\s+/i, '').trim().replace(/^[,.;\s]+|[,.;\s]+$/g, '')
+  const description = (amountMatch[2] ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ')
+    .replace(/^en\s+/i, '').trim().replace(/^[,.;\s]+|[,.;\s]+$/g, '')
   if (!description) return { ok: false, reason: 'missing_description', amount }
 
   return { ok: true, amount, description }

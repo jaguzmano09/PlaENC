@@ -10,6 +10,11 @@ export type WhatsAppLinkConfiguration = {
   businessNumber: string
 }
 
+export type WhatsAppExpenseConfiguration = WhatsAppLinkConfiguration & {
+  accessToken: string
+  graphApiVersion: string
+}
+
 function secret(value: string | undefined, minimumLength = 32): value is string {
   return typeof value === 'string' && value.length >= minimumLength
 }
@@ -28,6 +33,15 @@ export function getWhatsAppLinkConfiguration(): WhatsAppLinkConfiguration | null
     || !/^\d{8,15}$/.test(businessNumber ?? '')) return null
 
   return { linkSecret, senderHashSecret, appSecret, verifyToken, phoneNumberId, businessNumber }
+}
+
+export function getWhatsAppExpenseConfiguration(): WhatsAppExpenseConfiguration | null {
+  if (process.env.WHATSAPP_EXPENSE_CAPTURE_ENABLED !== 'true') return null
+  const linking = getWhatsAppLinkConfiguration()
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN
+  const graphApiVersion = process.env.WHATSAPP_GRAPH_API_VERSION?.trim() ?? ''
+  if (!linking || !secret(accessToken, 40) || !/^v\d{1,3}\.\d{1,2}$/.test(graphApiVersion)) return null
+  return { ...linking, accessToken, graphApiVersion }
 }
 
 export function keyedDigest(secretValue: string, value: string) {
