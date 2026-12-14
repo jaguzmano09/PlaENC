@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { WhatsAppLinking } from '@/components/settings/WhatsAppLinking'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { getWhatsAppLinkConfiguration } from '@/lib/whatsapp/security'
+import { getWhatsAppExpenseConfiguration, getWhatsAppLinkConfiguration } from '@/lib/whatsapp/security'
 
 export default async function SettingsPage() {
   const session = await createClient()
@@ -13,10 +13,11 @@ export default async function SettingsPage() {
   const service = createServiceRoleClient()
   const { data: whatsappConnection, error: whatsappConnectionError } = await service
     .from('whatsapp_connections')
-    .select('linked_at')
+    .select('linked_at, consented_at, consent_version')
     .eq('user_id', user.id)
     .maybeSingle()
   const whatsappConfiguration = getWhatsAppLinkConfiguration()
+  const whatsappExpenseConfiguration = getWhatsAppExpenseConfiguration()
 
   return (
     <div className="max-w-4xl">
@@ -35,7 +36,10 @@ export default async function SettingsPage() {
         linkedAt={whatsappConnection?.linked_at ?? null}
         statusAvailable={!whatsappConnectionError}
         setupReady={Boolean(whatsappConfiguration)}
+        captureReady={Boolean(whatsappExpenseConfiguration)}
         businessNumber={whatsappConfiguration?.businessNumber ?? null}
+        consentedAt={whatsappConnection?.consented_at ?? null}
+        consentVersion={whatsappConnection?.consent_version ?? null}
       />
     </div>
   )

@@ -6,6 +6,7 @@ import { advanceExpenseCapture, startExpenseCapture, type ExpenseCaptureAction, 
 import { loadWhatsAppExpenseContext, bogotaToday } from '@/lib/whatsapp/expense-context'
 import { reserveWhatsAppReply, sendWhatsAppReply, type WhatsAppReplyReservation } from '@/lib/whatsapp/outbound'
 import { getWhatsAppExpenseConfiguration, getWhatsAppLinkConfiguration, isValidMetaSignature, keyedDigest, constantTimeTextEqual, type WhatsAppExpenseConfiguration } from '@/lib/whatsapp/security'
+import { WHATSAPP_CONSENT_VERSION } from '@/lib/whatsapp/constants'
 import type { Json } from '@/lib/types/database.types'
 
 export const runtime = 'nodejs'
@@ -322,7 +323,7 @@ export async function POST(request: Request) {
 
         const senderHash = keyedDigest(configuration.senderHashSecret, waId)
         const { data: connection, error: connectionError } = await service.from('whatsapp_connections')
-          .select('user_id').eq('sender_hash', senderHash).maybeSingle()
+          .select('user_id, consent_version, consented_at').eq('sender_hash', senderHash).maybeSingle()
         if (connectionError) { await releaseMessage(messageId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
         if (!connection?.user_id) {
           const { error } = await finishMessage(messageId)
@@ -332,6 +333,12 @@ export async function POST(request: Request) {
         if (!await markMessageOwner(messageId, connection.user_id)) {
           await releaseMessage(messageId)
           return Response.json({ error: 'event_unavailable' }, { status: 503 })
+        }
+
+        if (connection.consent_version !== WHATSAPP_CONSENT_VERSION || !connection.consented_at) {
+          const { error } = await finishMessage(messageId, connection.user_id)
+          if (error) return Response.json({ error: 'event_unavailable' }, { status: 503 })
+          continue
         }
 
         try {

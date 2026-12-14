@@ -4,15 +4,17 @@ import { randomInt } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { getWhatsAppLinkConfiguration, keyedDigest } from '@/lib/whatsapp/security'
+import { WHATSAPP_CONSENT_VERSION } from '@/lib/whatsapp/constants'
 
 export type WhatsAppLinkActionResult =
   | { ok: true; code: string; expiresAt: string; waLink: string }
   | { ok: false; message: string }
 
-export async function startWhatsAppLink(): Promise<WhatsAppLinkActionResult> {
+export async function startWhatsAppLink(consentVersion: string): Promise<WhatsAppLinkActionResult> {
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) return { ok: false, message: 'Inicia sesión para vincular WhatsApp.' }
+  if (consentVersion !== WHATSAPP_CONSENT_VERSION) return { ok: false, message: 'Revisa y acepta el aviso vigente antes de vincular.' }
 
   const configuration = getWhatsAppLinkConfiguration()
   if (!configuration) {
@@ -35,6 +37,7 @@ export async function startWhatsAppLink(): Promise<WhatsAppLinkActionResult> {
       p_user_id: user.id,
       p_code_hash: keyedDigest(configuration.linkSecret, code),
       p_expires_at: expiresAt,
+      p_consent_version: consentVersion,
     })
 
     if (error?.code === '23505') continue
@@ -51,6 +54,23 @@ export async function startWhatsAppLink(): Promise<WhatsAppLinkActionResult> {
   }
 
   return { ok: false, message: 'No pudimos crear un código único. Inténtalo de nuevo.' }
+}
+
+export async function acceptWhatsAppCaptureConsent(consentVersion: string): Promise<{ ok: boolean; message: string }> {
+  const session = await createClient()
+  const { data: { user } } = await session.auth.getUser()
+  if (!user) return { ok: false, message: 'Inicia sesión para administrar esta conexión.' }
+  if (consentVersion !== WHATSAPP_CONSENT_VERSION) return { ok: false, message: 'El aviso cambió. Actualiza la página y revísalo de nuevo.' }
+
+  const { data, error } = await createServiceRoleClient()
+    .from('whatsapp_connections')
+    .update({ consent_version: consentVersion, consented_at: new Date().toISOString() })
+    .eq('user_id', user.id)
+    .select('user_id')
+    .maybeSingle()
+  if (error || !data) return { ok: false, message: 'No pudimos guardar tu autorización. Inténtalo de nuevo.' }
+  revalidatePath('/configuracion')
+  return { ok: true, message: 'Autorización guardada.' }
 }
 
 export async function unlinkWhatsApp(): Promise<{ ok: boolean; message: string }> {

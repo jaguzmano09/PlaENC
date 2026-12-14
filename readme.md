@@ -89,7 +89,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### WhatsApp expense capture (not yet enabled)
 
-The private linking interface and signed Meta webhook are implemented. The expense-capture flow is now present in code: it reads a COP amount and description, offers eligible accounts/pockets, inherits their current category, and saves only after explicit confirmation. Transactions use a distinct `whatsapp` source, the existing database budget guards, idempotency protection, and a 950-message monthly outbound cap. It remains unavailable until a deployment includes this work and the Meta business number, credentials, privacy notice/consent, and synthetic end-to-end checks are ready. Do not treat the channel as live or send financial messages yet.
+The private linking interface and signed Meta webhook are implemented. The expense-capture flow reads a COP amount and description, offers eligible accounts/pockets, inherits their current category, and saves only after explicit confirmation. Linking requires a separately recorded, versioned privacy authorization; expense processing also checks that authorization. Transactions use a distinct `whatsapp` source, existing database budget guards, idempotency protection, and a 950-message monthly outbound cap. The channel remains unavailable until the consent migration and deployment are complete, synthetic end-to-end checks pass, and Meta confirms the product use is eligible. The current WhatsApp Business Platform terms describe the service as business/commercial use; suitability for PlaENC's personal-finance workflow and zero-cost operation remain unverified. Do not treat the channel as live or send financial messages yet.
 
 ### Investment portfolio
 

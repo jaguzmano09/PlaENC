@@ -20,7 +20,7 @@ export async function GET() {
     if (providerConnectionError) throw new Error('export_unavailable')
     const { data: whatsappConnection, error: whatsappConnectionError } = await service
       .from('whatsapp_connections')
-      .select('linked_at')
+      .select('linked_at, consented_at, consent_version')
       .eq('user_id', owner)
       .maybeSingle()
     if (whatsappConnectionError) throw new Error('export_unavailable')
@@ -66,7 +66,12 @@ export async function GET() {
       documentAcceptances: acceptances, gmailConnections, supportRequests, productEvents, recurringObligations,
       portfolioPositions, portfolioManualActivity, portfolioSnapshots: snapshots, portfolioSnapshotPositions: snapshotPositions,
       portfolioProviderMovements: providerMovements, portfolioProviderConnections: providerConnections,
-      whatsappConnection: whatsappConnection ? { linked: true, linkedAt: whatsappConnection.linked_at } : { linked: false, linkedAt: null },
+      whatsappConnection: whatsappConnection ? {
+        linked: true,
+        linkedAt: whatsappConnection.linked_at,
+        consentedAt: whatsappConnection.consented_at,
+        consentVersion: whatsappConnection.consent_version,
+      } : { linked: false, linkedAt: null },
     }
     return new Response(JSON.stringify(data, null, 2), {
       status: 200,

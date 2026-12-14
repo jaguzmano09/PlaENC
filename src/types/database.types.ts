@@ -15,15 +15,15 @@ export type Database = {
   public: {
     Tables: {
       whatsapp_connections: {
-        Row: { user_id: string; sender_hash: string; linked_at: string }
-        Insert: { user_id: string; sender_hash: string; linked_at?: string }
-        Update: { user_id?: string; sender_hash?: string; linked_at?: string }
+        Row: { user_id: string; sender_hash: string; linked_at: string; consented_at: string | null; consent_version: string | null }
+        Insert: { user_id: string; sender_hash: string; linked_at?: string; consented_at?: string | null; consent_version?: string | null }
+        Update: { user_id?: string; sender_hash?: string; linked_at?: string; consented_at?: string | null; consent_version?: string | null }
         Relationships: []
       }
       whatsapp_link_challenges: {
-        Row: { user_id: string; code_hash: string; created_at: string; expires_at: string; attempts: number }
-        Insert: { user_id: string; code_hash: string; created_at?: string; expires_at: string; attempts?: number }
-        Update: { user_id?: string; code_hash?: string; created_at?: string; expires_at?: string; attempts?: number }
+        Row: { user_id: string; code_hash: string; created_at: string; expires_at: string; attempts: number; consent_version: string | null }
+        Insert: { user_id: string; code_hash: string; created_at?: string; expires_at: string; attempts?: number; consent_version?: string | null }
+        Update: { user_id?: string; code_hash?: string; created_at?: string; expires_at?: string; attempts?: number; consent_version?: string | null }
         Relationships: []
       }
       whatsapp_link_attempts: {
@@ -1257,7 +1257,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_whatsapp_link_challenge: { Args: { p_code_hash: string; p_expires_at: string; p_user_id: string }; Returns: boolean }
+      create_whatsapp_link_challenge: { Args: { p_code_hash: string; p_consent_version: string; p_expires_at: string; p_user_id: string }; Returns: boolean }
       record_whatsapp_link_attempt: { Args: { p_sender_hash: string }; Returns: { allowed: boolean; attempts: number }[] }
       consume_whatsapp_link_challenge: { Args: { p_code_hash: string; p_provider_message_id: string; p_sender_hash: string }; Returns: string }
       unlink_whatsapp_number: { Args: { p_user_id: string }; Returns: boolean }
