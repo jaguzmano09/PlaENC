@@ -27,13 +27,17 @@ type PositionDraft = {
 
 type Result = {name:string; ticker:string; figi:string; exchange:string; type:string; currency:string; securityType:string; participation:string; description:string; triiCompatible?:boolean; quoteVerified?:boolean; verifiedPrice?:number|null; lastPrice?:number|null; lastPriceDate?:string|null}
 export type ImportedIdentity = {broker:string; name:string; symbol:string|null; currency:string}
+// A position the member already holds, used to complete units and cost when the
+// same instrument is selected again. No value is invented: absent cost stays
+// empty so the member enters what the statement says.
+export type HeldIdentity = {name:string; symbol:string|null; currency:string; quantity:number; costBasis?:number|null}
 function venue(item:Result) {
   if (item.figi === 'BBG000BD8ZK0') return 'NYSE · EE. UU.'
   return item.exchange === 'US' ? 'EE. UU.' : item.exchange === 'CB' ? 'Colombia' : item.exchange
 }
 
-export function PortfolioPositionForm({ position, currency = '', compact = false, marketAccess = false, triiConnected = false, imported = [] }: {
-  marketAccess?: boolean; triiConnected?:boolean; imported?:ImportedIdentity[]; position?: PositionDraft; currency?: string; compact?: boolean
+export function PortfolioPositionForm({ position, currency = '', compact = false, marketAccess = false, triiConnected = false, imported = [], held = [] }: {
+  marketAccess?: boolean; triiConnected?:boolean; imported?:ImportedIdentity[]; held?:HeldIdentity[]; position?: PositionDraft; currency?: string; compact?: boolean
 }) {
   const [assetType,setAssetType] = useState(position?.asset_type ?? 'stock')
   const [name,setName] = useState(position?.asset_name ?? '')
@@ -41,11 +45,16 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const [code,setCode] = useState(currency)
   const [symbol,setSymbol] = useState(position?.ticker ?? '')
   const [units,setUnits] = useState(String(position?.quantity ?? ''))
+  const [cost,setCost] = useState(position && position.asset_type !== 'fund' ? String(position.cost_basis) : '')
   const [query,setQuery] = useState('')
   const [market,setMarket] = useState('auto')
   const [results,setResults] = useState<Result[]|null>()
   const [selected,setSelected] = useState<Result>()
   const [quote,setQuote] = useState<Awaited<ReturnType<typeof verifyPrice>>>()
+  // Price already returned by the search preview for this candidate. It is a
+  // Trii price, so the form can show it immediately and keep it if the extra
+  // verification call fails.
+  const [previewPrice,setPreviewPrice] = useState<number>()
   const [busy,setBusy] = useState('')
   const generation = useRef(0)
   const isFund = assetType === 'fund'
@@ -61,7 +70,9 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     ? position.current_value / position.quantity : null
   const priorPrice = selected?.lastPrice ?? storedUnitPrice
   const priorDate = selected?.lastPriceDate ?? (storedUnitPrice !== null ? position?.valued_at ?? null : null)
-  const total = quote && Number(units)>0 ? Number((quote.price * Number(units)).toFixed(6)) : ''
+  const unitPrice = quote?.price ?? previewPrice
+  const total = unitPrice && Number(units)>0 ? Number((unitPrice * Number(units)).toFixed(6)) : ''
+  const followSymbol = quote || previewPrice !== undefined ? symbol : watch
   const duplicate = imported.some(row => row.broker.trim().toUpperCase() === broker.trim().toUpperCase() && row.currency === code
     && ((symbol && row.symbol?.toUpperCase() === symbol) || (name && row.name.toUpperCase() === name.trim().toUpperCase())))
 
@@ -69,6 +80,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     generation.current++
     setSelected(undefined)
     setQuote(undefined)
+    setPreviewPrice(undefined)
     setResults(undefined)
     setBusy('')
   }
@@ -97,6 +109,18 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     setSymbol(item.ticker || item.figi)
     setAssetType(item.type)
     setCode(item.currency)
+    setPreviewPrice(item.quoteVerified && item.verifiedPrice ? item.verifiedPrice : undefined)
+    // Selecting an instrument the member already holds completes units and cost
+    // from that position instead of forcing a retype. An edited position keeps
+    // its own units and cost.
+    const heldMatch = !position && held.find(row => row.currency === item.currency
+      && (row.symbol && item.ticker
+        ? row.symbol.toUpperCase() === item.ticker.toUpperCase()
+        : row.name.trim().toUpperCase() === item.name.trim().toUpperCase()))
+    if (heldMatch && !isFund) {
+      setUnits(String(heldMatch.quantity))
+      if (heldMatch.costBasis !== null && heldMatch.costBasis !== undefined) setCost(String(heldMatch.costBasis))
+    }
     if (!marketAccess || item.type === 'fund' || !item.currency || !['US','CB'].includes(item.exchange)) return
     setBusy('price')
     try {
@@ -131,11 +155,11 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
         </button>
       </li>)}</ul>
       <div role="status">{selected && <p className="mt-2 font-semibold">{selected.name} · {venue(selected)} · {selected.figi}</p>}
-      {selected && equity && (busy==='price'?'Verificando precio…':quote?<p>Precio Trii · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad{quote.delayed?' · Con retraso':''}{quote.open===false?' · Mercado cerrado':''}</p>:priorPrice!==null?<p>Sin precio de Trii en este momento · tu último valor guardado es {priorPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{priorDate?' · '+new Date(priorDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Trii no devolvió precio para este símbolo':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
-      {equity && (quote || watch) && <>
-        <input type="hidden" name="market_symbol" value={quote?symbol:watch} />
+      {selected && equity && (busy==='price'?'Verificando precio de Trii…':quote?<p>Precio Trii · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad{quote.delayed?' · Con retraso':''}{quote.open===false?' · Mercado cerrado':''}</p>:previewPrice!==undefined?<p>Precio Trii · {previewPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad.</p>:priorPrice!==null?<p>Sin precio de Trii en este momento · tu último valor guardado es {priorPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{priorDate?' · '+new Date(priorDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Trii no devolvió precio para este símbolo':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
+      {equity && (quote || previewPrice !== undefined || watch) && <>
+        <input type="hidden" name="market_symbol" value={followSymbol ?? ''} />
         <label className="mt-3 flex items-start gap-2"><input type="checkbox" name="follow_price" key={symbol+code+assetType} defaultChecked={Boolean(watch)} />
-          Actualizar el precio de {quote?symbol:watch} en cada sincronización de Trii. Si falla, se mantiene el último valor.</label>
+          Actualizar el precio de {followSymbol} en cada sincronización de Trii. Si falla, se mantiene el último valor.</label>
       </>}
     </section>
     <label>Nombre del activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} value={name} onChange={e=>{reset();setName(e.target.value)}} /></label>
@@ -150,11 +174,11 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
       <FundUnitCalculator key={symbol+name} currency={code} initialCode={selected?.participation ? symbol : undefined} initialKind={selected?.participation} />
     </> : <>
       <label className="text-sm">Unidades<input className="input mt-1 w-full" name="quantity" type="number" required min="0.0000000001" step="any" value={units} onChange={e=>setUnits(e.target.value)} /></label>
-      <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" defaultValue={position?.cost_basis} /></label>
+      <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)} /></label>
     </>}
 
-    <label className="sm:col-span-2">{quote?'Valor calculado · '+code:'Valor total actual (opcional)'}
-      {quote?<input className="input mt-1 w-full" name="current_value" value={total} readOnly placeholder="Ingresa las unidades" />:
+    <label className="sm:col-span-2">{unitPrice?'Valor calculado · '+code:'Valor total actual (opcional)'}
+      {unitPrice?<input className="input mt-1 w-full" name="current_value" value={total} readOnly placeholder="Ingresa las unidades" />:
       <input key={symbol+code+assetType} className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" placeholder={same && position.current_value !== null ? 'Conservar ' + position.current_value.toLocaleString('es-CO',{maximumFractionDigits:6}) + ' ' + code : ''} />}
     </label>
     <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={position?.notes ?? ''} rows={2} /></label>
