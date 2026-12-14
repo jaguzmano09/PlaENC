@@ -23,7 +23,7 @@ Use this index to find the smallest relevant source of truth. Keep implementatio
 | [Financial model proposal](product/FINANCIAL_MODEL_PROPOSAL.md) | Proposed financial semantics; proposals do not alter approved rules |
 | [Privacy data map](product/PRIVACY_DATA_MAP.md) | Data flows, minimization, access, and retention boundaries |
 | [Portfolio specification](product/PORTFOLIO_IMPLEMENTATION_SPEC.md) | Portfolio behavior, integration evidence, and remaining limitations |
-| [Financial assistant proposal](product/FINANCIAL_ASSISTANT_PROPOSAL.md) | Read-only assistant discovery and approved WhatsApp expense-capture behavior/release gates |
+| [Financial assistant proposal](product/FINANCIAL_ASSISTANT_PROPOSAL.md) | Read-only assistant discovery and planned Telegram expense-capture pilot/release gates |
 | [Brand discovery](product/BRAND_DISCOVERY.md) | Brand decisions and remaining clearance |
 
 ## Security, operations, and historical evidence

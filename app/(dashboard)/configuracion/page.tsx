@@ -1,23 +1,12 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { WhatsAppLinking } from '@/components/settings/WhatsAppLinking'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
-import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { getWhatsAppExpenseConfiguration, getWhatsAppLinkConfiguration } from '@/lib/whatsapp/security'
+import { createClient } from '@/lib/supabase/server'
 
 export default async function SettingsPage() {
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) redirect('/login')
-
-  const service = createServiceRoleClient()
-  const { data: whatsappConnection, error: whatsappConnectionError } = await service
-    .from('whatsapp_connections')
-    .select('linked_at, consented_at, consent_version')
-    .eq('user_id', user.id)
-    .maybeSingle()
-  const whatsappConfiguration = getWhatsAppLinkConfiguration()
-  const whatsappExpenseConfiguration = getWhatsAppExpenseConfiguration()
 
   return (
     <div className="max-w-4xl">
@@ -32,15 +21,10 @@ export default async function SettingsPage() {
           <Link className="mt-3 inline-flex text-sm font-medium text-red-700 underline" href="/eliminar-cuenta">Revisar eliminación de cuenta</Link>
         </div>
       </section>
-      <WhatsAppLinking
-        linkedAt={whatsappConnection?.linked_at ?? null}
-        statusAvailable={!whatsappConnectionError}
-        setupReady={Boolean(whatsappConfiguration)}
-        captureReady={Boolean(whatsappExpenseConfiguration)}
-        businessNumber={whatsappConfiguration?.businessNumber ?? null}
-        consentedAt={whatsappConnection?.consented_at ?? null}
-        consentVersion={whatsappConnection?.consent_version ?? null}
-      />
+      <section className="panel mt-4 p-5 sm:p-6">
+        <h2 className="font-serif text-xl text-ledger-text">Registro de gastos por Telegram</h2>
+        <p className="mt-2 text-sm leading-6 text-ledger-muted">Esta integración está en preparación y todavía no está disponible. No envíes información financiera a un bot de PlaENC hasta que anunciemos su activación y publiquemos el aviso de privacidad correspondiente.</p>
+      </section>
     </div>
   )
 }

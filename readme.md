@@ -54,7 +54,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
 * A private investment portfolio with a read-only Trii connection and manual entries across currencies
-* WhatsApp number-linking groundwork for a planned expense-capture channel; message processing remains unavailable pending provider setup and validation
+* Messaging-based expense capture is planned for Telegram; the integration is not yet configured or available to members
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -87,11 +87,9 @@ The dashboard offers a first-use checklist based on existing accounts and confir
 
 Track weekly, monthly, quarterly, annual, or custom day-interval obligations at `/pagos-recurrentes`. An expected amount can be fixed, estimated, or unknown. Registering a payment opens the standard expense form for review; a recurring payment is shown as paid only after the expense is confirmed. Pausing, editing, and archiving are supported. PlaENC does not debit accounts or send external reminders.
 
-### WhatsApp expense capture (not yet enabled)
+### Telegram expense capture (planned; not available yet)
 
-Run `node --experimental-strip-types --test lib/whatsapp/expense-conversation.test.ts` to simulate the conversation offline.
-
-The private linking interface and signed Meta webhook are implemented. The expense-capture flow reads a COP amount and description, offers eligible accounts/pockets, inherits their current category, and saves only after explicit confirmation. Linking requires a separately recorded, versioned privacy authorization; expense processing also checks that authorization. Transactions use a distinct `whatsapp` source, existing database budget guards, idempotency protection, and a 950-message monthly outbound cap shared by the configured business phone number. Meta's published pricing provides 1,000 free delivered service messages per business phone number each month; inbound user messages are free. The 950 cap can keep PlaENC replies within that Meta free tier when every reply is a non-template service message in the open 24-hour customer-service window and the number's allowance is not shared with other integrations. This supports a zero-Meta-fee design, not a guarantee of zero infrastructure cost. Production use remains gated on eligible Meta business onboarding, synthetic end-to-end checks, operational recovery, and confirming the actual message classification. The Business Platform is for a company's business/commercial use; verify the account setup PlaENC can use as an individual founder. Do not treat the channel as live or send financial messages yet.
+PlaENC is planning a short, deterministic Telegram flow for entering a COP expense. Telegram bot setup, the Supabase migration, production webhook, and synthetic isolation/retry checks remain outstanding. WhatsApp has been deferred and its production linking flag is disabled. Do not send financial information to a PlaENC messaging bot until the feature is announced as active in Settings.
 
 ### Investment portfolio
 

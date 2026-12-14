@@ -1,1 +1,0 @@
-export const WHATSAPP_CONSENT_VERSION = '2026-12-13.3'
