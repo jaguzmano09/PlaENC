@@ -1,4 +1,4 @@
-import { createServiceRoleClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 import { getTelegramConfiguration } from '@/lib/telegram/security'
 
 export const runtime = 'nodejs'
@@ -13,17 +13,22 @@ export async function POST() {
     )
   }
 
-  const service = createServiceRoleClient()
-  const { data: { user }, error: authError } = await service.auth.getUser()
-  if (authError || !user) {
+  const session = await createClient()
+  const { data: { user } } = await session.auth.getUser()
+  if (!user) {
     return Response.json(
       { error: 'unauthenticated' },
       { status: 401, headers: { 'cache-control': 'no-store' } },
     )
   }
+  const { data: profile } = await session.from('user_profiles').select('role').eq('user_id', user.id).maybeSingle()
+  if (profile?.role !== 'admin') {
+    return Response.json(
+      { error: 'forbidden' },
+      { status: 403, headers: { 'cache-control': 'no-store' } },
+    )
+  }
 
-  // Nota: en producción este endpoint debería protegerse con un rol de administrador
-  // o un token de admin para evitar que cualquier usuario configuré el webhook.
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
   if (!siteUrl) {
     return Response.json(
