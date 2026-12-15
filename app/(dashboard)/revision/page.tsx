@@ -399,9 +399,9 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
       <details open={!telegramStatus.linkedAt} className="panel overflow-hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Captura por chat</p>
-            <h2 className="mt-1 font-serif text-xl text-ledger-text">Telegram</h2>
-            <p className="mt-1 text-sm text-ledger-muted">La captura por Telegram está deshabilitada mientras se completan las verificaciones de privacidad y confiabilidad.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Registro desde el chat</p>
+            <h2 className="mt-1 font-serif text-xl text-ledger-text">Conecta Telegram</h2>
+            <p className="mt-1 text-sm text-ledger-muted">Vincula tu chat privado para preparar gastos y confirmarlos desde aquí.</p>
           </div>
           <span className={telegramStatus.linkedAt
             ? 'rounded-full bg-ledger-green/10 px-3 py-1 text-sm font-medium text-ledger-green'
