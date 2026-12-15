@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { getTelegramConfiguration } from '@/lib/telegram/security'
 
 export type TelegramStatus = {
@@ -26,7 +26,9 @@ export async function getTelegramStatus(): Promise<TelegramStatus> {
   const configured = Boolean(config)
   const captureEnabled = Boolean(config?.expenseCaptureEnabled)
 
-  const { data: connection } = await session
+  // telegram_connections has RLS with no policies and is granted to service_role only.
+  // Read through the service client but always constrain by the authenticated user id.
+  const { data: connection } = await createServiceRoleClient()
     .from('telegram_connections')
     .select('linked_at, consent_version')
     .eq('user_id', user.id)
