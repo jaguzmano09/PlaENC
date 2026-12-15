@@ -2,15 +2,11 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createClient } from '@/lib/supabase/server'
-import { TelegramLinking } from '@/components/settings/TelegramLinking'
-import { getTelegramStatus } from '@/lib/actions/telegram-status'
 
 export default async function SettingsPage() {
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) redirect('/login')
-
-  const { configured, captureEnabled, linkedAt, consentVersion } = await getTelegramStatus()
 
   return (
     <div className="max-w-4xl">
@@ -24,14 +20,6 @@ export default async function SettingsPage() {
           <p className="mt-1 text-sm leading-6 text-ledger-muted">Puedes solicitar la eliminación permanente de tu cuenta y de los datos asociados. La acción requiere volver a verificar tu contraseña y no se puede deshacer.</p>
           <Link className="mt-3 inline-flex text-sm font-medium text-red-700 underline" href="/eliminar-cuenta">Revisar eliminación de cuenta</Link>
         </div>
-      </section>
-      <section className="panel mt-4 p-5 sm:p-6">
-        <TelegramLinking
-          linkedAt={linkedAt}
-          configured={configured}
-          captureEnabled={captureEnabled}
-          consentVersion={consentVersion}
-        />
       </section>
     </div>
   )
