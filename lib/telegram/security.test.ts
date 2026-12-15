@@ -47,11 +47,32 @@ describe('getTelegramConfiguration', () => {
       TELEGRAM_LINK_SECRET: 'b'.repeat(32),
       TELEGRAM_CHAT_HASH_SECRET: 'c'.repeat(32),
       TELEGRAM_EXPENSE_CAPTURE_ENABLED: 'true',
+      TELEGRAM_LINKING_ENABLED: 'true',
     })
     const config = getTelegramConfiguration()
     assert.equal(config?.botToken, 'a'.repeat(40))
     assert.equal(config?.botUsername, 'my_bot')
     assert.equal(config?.expenseCaptureEnabled, true)
+    assert.equal(config?.linkingEnabled, true)
+  })
+
+  test('keeps linking and capture disabled unless their explicit gates are enabled', () => {
+    setEnv({
+      TELEGRAM_BOT_TOKEN: 'a'.repeat(40), TELEGRAM_BOT_USERNAME: 'my_bot',
+      TELEGRAM_WEBHOOK_SECRET: 'a'.repeat(32), TELEGRAM_LINK_SECRET: 'b'.repeat(32), TELEGRAM_CHAT_HASH_SECRET: 'c'.repeat(32),
+      TELEGRAM_EXPENSE_CAPTURE_ENABLED: 'true', TELEGRAM_LINKING_ENABLED: 'false',
+    })
+    const config = getTelegramConfiguration()
+    assert.equal(config?.linkingEnabled, false)
+    assert.equal(config?.expenseCaptureEnabled, false)
+  })
+
+  test('rejects webhook secrets outside the Bot API character set', () => {
+    setEnv({
+      TELEGRAM_BOT_TOKEN: 'a'.repeat(40), TELEGRAM_BOT_USERNAME: 'my_bot',
+      TELEGRAM_WEBHOOK_SECRET: `${'a'.repeat(31)}!`, TELEGRAM_LINK_SECRET: 'b'.repeat(32), TELEGRAM_CHAT_HASH_SECRET: 'c'.repeat(32),
+    })
+    assert.equal(getTelegramConfiguration(), null)
   })
 
   test('strips leading @ from username', () => {

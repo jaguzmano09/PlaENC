@@ -5,6 +5,7 @@ import { getTelegramConfiguration } from '@/lib/telegram/security'
 
 export type TelegramStatus = {
   configured: boolean
+  linkingEnabled: boolean
   captureEnabled: boolean
   linkedAt: string | null
   consentVersion: string | null
@@ -16,6 +17,7 @@ export async function getTelegramStatus(): Promise<TelegramStatus> {
   if (!user) {
     return {
       configured: Boolean(getTelegramConfiguration()),
+      linkingEnabled: false,
       captureEnabled: false,
       linkedAt: null,
       consentVersion: null,
@@ -24,6 +26,7 @@ export async function getTelegramStatus(): Promise<TelegramStatus> {
 
   const config = getTelegramConfiguration()
   const configured = Boolean(config)
+  const linkingEnabled = Boolean(config?.linkingEnabled)
   const captureEnabled = Boolean(config?.expenseCaptureEnabled)
 
   // telegram_connections has RLS with no policies and is granted to service_role only.
@@ -36,6 +39,7 @@ export async function getTelegramStatus(): Promise<TelegramStatus> {
 
   return {
     configured,
+    linkingEnabled,
     captureEnabled,
     linkedAt: connection?.linked_at ?? null,
     consentVersion: connection?.consent_version ?? null,

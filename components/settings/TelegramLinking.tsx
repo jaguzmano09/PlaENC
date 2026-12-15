@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { startTelegramLink, unlinkTelegram } from '@/lib/actions/telegram-linking'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 
-export function TelegramLinking({ linkedAt, configured, captureEnabled, consentVersion }: {
+export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureEnabled, consentVersion }: {
   linkedAt: string | null
   configured: boolean
+  linkingEnabled: boolean
   captureEnabled: boolean
   consentVersion: string | null
 }) {
@@ -39,9 +40,9 @@ export function TelegramLinking({ linkedAt, configured, captureEnabled, consentV
         ? 'El registro está disponible para este chat.'
         : 'La conexión está guardada. El registro todavía no está habilitado.'
       : 'Tu autorización de privacidad necesita renovarse. Desvincula y vuelve a vincular para continuar.'
-    : configured
+    : configured && linkingEnabled
       ? 'Vincula tu cuenta para preparar gastos desde el chat.'
-      : 'Falta configurar el bot en el servidor.'
+      : 'Telegram todavía no está habilitado para vincular cuentas.'
 
   return <div className="rounded-2xl border border-black/10 bg-white">
     <div className="flex items-start justify-between gap-3 border-b border-black/5 px-4 py-3">
@@ -64,7 +65,7 @@ export function TelegramLinking({ linkedAt, configured, captureEnabled, consentV
         <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" onClick={disconnect} disabled={busy}>
           {busy ? 'Desvinculando…' : 'Desvincular Telegram'}
         </button>
-      </> : configured ? <>
+      </> : configured && linkingEnabled ? <>
         <p className="rounded-lg border border-ledger-line bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
           Telegram no cifra de extremo a extremo los mensajes enviados a bots. PlaENC solo guarda el gasto cuando confirmas el resumen y no procesa mensajes de chats sin vincular.
         </p>
@@ -81,7 +82,7 @@ export function TelegramLinking({ linkedAt, configured, captureEnabled, consentV
           <p className="mt-2 break-all text-xs text-ledger-muted">Código temporal: <span className="font-mono tabular-nums text-ledger-text">{link.code}</span></p>
         </div>}
       </> : <p className="rounded-lg border border-dashed border-black/10 bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
-        La vinculación estará disponible cuando el bot de Telegram quede configurado en PlaENC.
+        La vinculación estará disponible cuando PlaENC complete la revisión de privacidad y habilite Telegram.
       </p>}
       {message && <p role="status" className="rounded-lg border border-ledger-line bg-white px-4 py-3 text-sm leading-6 text-ledger-text">{message}</p>}
     </div>

@@ -75,9 +75,9 @@ export type Database = {
         Relationships: []
       }
       telegram_webhook_events: {
-        Row: { update_id: string; user_id: string | null; claimed_at: string | null; processed_at: string | null; created_at: string; expires_at: string }
-        Insert: { update_id: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
-        Update: { update_id?: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Row: { update_id: string; user_id: string | null; claimed_at: string | null; processed_at: string | null; created_at: string; expires_at: string; reply_envelope: string | null }
+        Insert: { update_id: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string; reply_envelope?: string | null }
+        Update: { update_id?: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string; reply_envelope?: string | null }
         Relationships: []
       }
       account_deletion_jobs: {
@@ -1389,8 +1389,10 @@ export type Database = {
       record_telegram_link_attempt: { Args: { p_chat_hash: string }; Returns: { allowed: boolean; attempts: number }[] }
       consume_telegram_link_challenge: { Args: { p_code_hash: string; p_chat_hash: string; p_update_id: string }; Returns: string }
       claim_telegram_webhook_event: { Args: { p_update_id: string }; Returns: boolean }
-      confirm_telegram_expense: { Args: { p_user_id: string; p_chat_hash: string; p_update_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string }; Returns: { transaction_id: string; already_confirmed: boolean }[] }
+      save_telegram_webhook_reply: { Args: { p_update_id: string; p_user_id: string | null; p_conversation_state: Json | null; p_conversation_expires_at: string | null; p_reply_envelope: string }; Returns: boolean }
+      confirm_telegram_expense: { Args: { p_user_id: string; p_chat_hash: string; p_update_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string; p_reply_envelope: string }; Returns: { transaction_id: string; already_confirmed: boolean }[] }
       unlink_telegram_chat: { Args: { p_user_id: string }; Returns: boolean }
+      cleanup_expired_telegram_data: { Args: never; Returns: undefined }
     }
     Enums: {
       rule_match_type: "contains" | "exact" | "regex"

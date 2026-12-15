@@ -7,6 +7,7 @@ export type TelegramConfiguration = {
   webhookSecret: string
   linkSecret: string
   chatHashSecret: string
+  linkingEnabled: boolean
   expenseCaptureEnabled: boolean
 }
 
@@ -19,9 +20,18 @@ export function getTelegramConfiguration(): TelegramConfiguration | null {
   const linkSecret = process.env.TELEGRAM_LINK_SECRET
   const chatHashSecret = process.env.TELEGRAM_CHAT_HASH_SECRET
   if (!secret(botToken, 40) || !/^[A-Za-z0-9_]{5,32}$/.test(botUsername)
-    || !secret(webhookSecret, 32) || webhookSecret.length > 256
+    || !secret(webhookSecret, 32) || webhookSecret.length > 256 || !/^[A-Za-z0-9_-]+$/.test(webhookSecret)
     || !secret(linkSecret) || !secret(chatHashSecret)) return null
-  return { botToken, botUsername, webhookSecret, linkSecret, chatHashSecret, expenseCaptureEnabled: process.env.TELEGRAM_EXPENSE_CAPTURE_ENABLED === 'true' }
+  const linkingEnabled = process.env.TELEGRAM_LINKING_ENABLED === 'true'
+  return {
+    botToken,
+    botUsername,
+    webhookSecret,
+    linkSecret,
+    chatHashSecret,
+    linkingEnabled,
+    expenseCaptureEnabled: linkingEnabled && process.env.TELEGRAM_EXPENSE_CAPTURE_ENABLED === 'true',
+  }
 }
 
 export function keyedDigest(secretValue: string, value: string) {

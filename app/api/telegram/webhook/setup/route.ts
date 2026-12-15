@@ -12,6 +12,12 @@ export async function POST() {
       { status: 503, headers: { 'cache-control': 'no-store' } },
     )
   }
+  if (!config.linkingEnabled) {
+    return Response.json(
+      { error: 'telegram_linking_disabled' },
+      { status: 503, headers: { 'cache-control': 'no-store' } },
+    )
+  }
 
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()

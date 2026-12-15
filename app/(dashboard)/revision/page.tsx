@@ -401,7 +401,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Captura por chat</p>
             <h2 className="mt-1 font-serif text-xl text-ledger-text">Telegram</h2>
-            <p className="mt-1 text-sm text-ledger-muted">Prepara un gasto desde el chat y confírmalo antes de guardarlo.</p>
+            <p className="mt-1 text-sm text-ledger-muted">La captura por Telegram está deshabilitada mientras se completan las verificaciones de privacidad y confiabilidad.</p>
           </div>
           <span className={telegramStatus.linkedAt
             ? 'rounded-full bg-ledger-green/10 px-3 py-1 text-sm font-medium text-ledger-green'
@@ -413,6 +413,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
           <TelegramLinking
             linkedAt={telegramStatus.linkedAt}
             configured={telegramStatus.configured}
+            linkingEnabled={telegramStatus.linkingEnabled}
             captureEnabled={telegramStatus.captureEnabled}
             consentVersion={telegramStatus.consentVersion}
           />

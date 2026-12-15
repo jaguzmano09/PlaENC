@@ -15,6 +15,10 @@ function nextMonthStart(monthStart: string) {
   return `${month === 12 ? year + 1 : year}-${String(month === 12 ? 1 : month + 1).padStart(2, '0')}-01`
 }
 
+export function isExpenseBudgetAssigned(assignedAmount: number, rolloverAmount: number, transferIn: boolean) {
+  return assignedAmount > 0 || rolloverAmount > 0 || transferIn
+}
+
 export async function loadExpenseCaptureContext(db: ServiceClient, userId: string) {
   const periodMonth = bogotaMonthStart()
   const nextMonth = nextMonthStart(periodMonth)
@@ -22,7 +26,7 @@ export async function loadExpenseCaptureContext(db: ServiceClient, userId: strin
     db.from('accounts').select('id,name,has_wallets').eq('user_id', userId).eq('is_active', true).eq('currency_code', 'COP').order('name'),
     db.from('wallets').select('id,name,account_id').eq('user_id', userId).eq('is_active', true).order('name'),
     db.from('wallet_budgets').select('account_id,wallet_id,assigned_amount,rollover_amount').eq('user_id', userId).eq('period_month', periodMonth),
-    db.from('transactions').select('destination_account_id,destination_wallet_id,destination_category_id,amount').eq('user_id', userId).eq('type', 'Transferencia').eq('status', 'confirmada').gte('occurred_at', periodMonth).lt('occurred_at', nextMonth),
+    db.from('transactions').select('destination_account_id,destination_wallet_id,destination_category_id,amount,destination_amount').eq('user_id', userId).eq('type', 'Transferencia').eq('status', 'confirmada').gte('occurred_at', periodMonth).lt('occurred_at', nextMonth),
   ])
   if (accountResult.error || walletResult.error || budgetResult.error || transferResult.error) return null
   const accounts = (accountResult.data ?? []).map((account) => ({ id: account.id, name: account.name, has_wallets: account.has_wallets || (walletResult.data ?? []).some((wallet) => wallet.account_id === account.id) })) satisfies ExpenseCaptureAccount[]
@@ -43,9 +47,9 @@ export async function loadExpenseCaptureContext(db: ServiceClient, userId: strin
   if (categoryResult.error) return null
   const destinations: ExpenseCaptureDestination[] = categorized.filter((location) => activeAccountIds.has(location.account_id)).map((location) => {
     const budget = (budgetResult.data ?? []).find((item) => item.account_id === location.account_id && item.wallet_id === location.wallet_id)
-    const transferIn = (transferResult.data ?? []).some((item) => item.destination_account_id === location.account_id && item.destination_wallet_id === location.wallet_id && item.destination_category_id === location.category_id && Number(item.amount) > 0)
+    const transferIn = (transferResult.data ?? []).some((item) => item.destination_account_id === location.account_id && item.destination_wallet_id === location.wallet_id && item.destination_category_id === location.category_id && Number(item.destination_amount ?? item.amount) > 0)
     const category = (categoryResult.data ?? []).find((item) => item.id === location.category_id)
-    return { account_id: location.account_id, wallet_id: location.wallet_id, wallet_name: location.wallet_name, category_id: category?.id ?? null, category_name: category?.name ?? null, budget_assigned: Number(budget?.assigned_amount ?? 0) + Number(budget?.rollover_amount ?? 0) > 0 || transferIn }
+    return { account_id: location.account_id, wallet_id: location.wallet_id, wallet_name: location.wallet_name, category_id: category?.id ?? null, category_name: category?.name ?? null, budget_assigned: isExpenseBudgetAssigned(Number(budget?.assigned_amount ?? 0), Number(budget?.rollover_amount ?? 0), transferIn) }
   })
   return { accounts, destinations, periodMonth }
 }

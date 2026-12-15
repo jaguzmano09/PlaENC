@@ -54,7 +54,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
 * A private investment portfolio with a read-only Trii connection and manual entries across currencies
-* Messaging-based expense capture is planned for Telegram; the integration is not yet configured or available to members
+* Telegram expense capture is implemented behind independent, default-off linking and capture gates; it is not available to members yet
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -87,9 +87,9 @@ The dashboard offers a first-use checklist based on existing accounts and confir
 
 Track weekly, monthly, quarterly, annual, or custom day-interval obligations at `/pagos-recurrentes`. An expected amount can be fixed, estimated, or unknown. Registering a payment opens the standard expense form for review; a recurring payment is shown as paid only after the expense is confirmed. Pausing, editing, and archiving are supported. PlaENC does not debit accounts or send external reminders.
 
-### Telegram expense capture (planned; not available yet)
+### Telegram expense capture (implemented; disabled pending release checks)
 
-PlaENC is planning a short, deterministic Telegram flow for entering a COP expense. Telegram bot setup, the Supabase migration, production webhook, and synthetic isolation/retry checks remain outstanding. WhatsApp has been deferred and its production linking flag is disabled. Do not send financial information to a PlaENC messaging bot until the feature is announced as active in Settings.
+The deterministic Telegram flow is implemented for COP expenses, with an explicit destination choice and final confirmation. Linking and expense capture are separate, default-off Production gates. The Telegram migration is applied, but live bot/webhook behavior and synthetic database isolation/retry scenarios still need verification. The privacy page describes the data flow and retention before the feature can be enabled. Do not send financial information to a PlaENC bot until Settings announces availability. WhatsApp was deferred; its application integration was removed while historical migrations remain.
 
 ### Investment portfolio
 

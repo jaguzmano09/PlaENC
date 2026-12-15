@@ -15,6 +15,7 @@ export async function startTelegramLink(consentVersion: string): Promise<Telegra
   if (consentVersion !== TELEGRAM_CONSENT_VERSION) return { ok: false, message: 'Revisa y acepta el aviso de privacidad antes de vincular.' }
   const config = getTelegramConfiguration()
   if (!config) return { ok: false, message: 'Telegram aún no está configurado en PlaENC.' }
+  if (!config.linkingEnabled) return { ok: false, message: 'La vinculación con Telegram aún no está disponible.' }
   const service = createServiceRoleClient()
   const { data: existing, error: lookupError } = await service.from('telegram_connections').select('user_id').eq('user_id', user.id).maybeSingle()
   if (lookupError) return { ok: false, message: 'No pudimos consultar la conexión. Inténtalo de nuevo.' }
