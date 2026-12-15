@@ -4,6 +4,7 @@ const sections = [
   { href: '/revision', label: 'Por revisar' },
   { href: '/reglas', label: 'Sugerencias' },
   { href: '/correo', label: 'Correo' },
+  { href: '/revision/telegram', label: 'Telegram' },
 ] as const
 
 export function ReviewCenterTabs({ current }: { current: typeof sections[number]['href'] }) {

@@ -20,6 +20,7 @@ function routeCopy(pathname: string): RouteCopy {
   if (pathname === '/transacciones') return { title: 'Transacciones', message: 'Estamos preparando el historial de movimientos.', kind: 'transactions', scene: 'history' }
   if (pathname.startsWith('/transacciones/')) return { title: 'Editar transacción', message: 'Estamos preparando los datos del movimiento.', kind: 'form', scene: 'edit' }
   if (pathname === '/revision') return { title: 'Bandeja de revisión', message: 'Estamos reuniendo los movimientos que esperan tu decisión.', kind: 'review', scene: 'review' }
+  if (pathname === '/revision/telegram') return { title: 'Conexión de Telegram', message: 'Estamos comprobando el estado del bot.', kind: 'accounts', scene: 'review' }
   if (pathname === '/mercado') return { title: 'Lista de mercado', message: 'Estamos preparando tus listas y precios guardados.', kind: 'market', scene: 'market' }
   if (pathname === '/reglas') return { title: 'Sugerencias', message: 'Estamos preparando tus destinos habituales.', kind: 'accounts', scene: 'rules' }
   if (pathname === '/correo') return { title: 'Correo', message: 'Estamos preparando la configuración de tus remitentes.', kind: 'accounts', scene: 'mail' }

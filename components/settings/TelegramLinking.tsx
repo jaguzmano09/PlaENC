@@ -87,7 +87,8 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         </button>
         {link && <div className="rounded-lg border border-ledger-green/30 bg-white px-4 py-3">
           <p className="text-sm font-medium text-ledger-text">Paso 1 de 2 · Abre el bot y toca «Iniciar» antes de las {new Date(link.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.</p>
-          <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={link.url} target="_blank" rel="noreferrer">Abrir PlaENC en Telegram</a>
+          <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={link.url} target="_blank" rel="noopener noreferrer">Abrir chat del bot</a>
+          <p className="mt-2 text-xs leading-5 text-ledger-muted">Necesitas una cuenta de Telegram con sesión iniciada. En la página del bot, pulsa «Start Bot» para enviar el código y completar la vinculación. Si no abre la aplicación, inicia sesión en Telegram Web o en la app y vuelve a este enlace.</p>
           <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:ml-2 sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
           <p className="mt-2 text-xs leading-5 text-ledger-muted">El enlace contiene un código temporal de un solo uso. Caduca a la hora indicada; no lo compartas ni envíes capturas de esta pantalla.</p>
         </div>}

@@ -4,8 +4,6 @@ import { ReviewCenterTabs } from '@/components/ReviewCenterTabs'
 import { ReviewCard } from './ReviewCard'
 import { resolveDuplicate } from '@/lib/actions/review'
 import { RolloverReviewCard } from './RolloverReviewCard'
-import { TelegramLinking } from '@/components/settings/TelegramLinking'
-import { getTelegramStatus } from '@/lib/actions/telegram-status'
 import { currentYearMonth, yearMonthToDate } from '@/lib/date-utils'
 import { getMonthLocationCategories } from '@/lib/data/category-location-budgets'
 
@@ -123,7 +121,6 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
   ])
   if (pendingError || duplicatesError || categoriesError || accountsError || walletsError || rolloversError) throw new Error('Review queue could not be loaded')
 
-  const telegramStatus = await getTelegramStatus()
 
   // Adapt database rows to the review component shapes.
   const pendientes = (rawPendientes ?? []) as unknown as PendingTransaction[]
@@ -396,29 +393,6 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
         </div>
       </details>
 
-      <details open={!telegramStatus.linkedAt} className="panel overflow-hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Registro desde el chat</p>
-            <h2 className="mt-1 font-serif text-xl text-ledger-text">Conecta Telegram</h2>
-            <p className="mt-1 text-sm text-ledger-muted">Vincula tu chat privado para preparar gastos y confirmarlos desde aquí.</p>
-          </div>
-          <span className={telegramStatus.linkedAt
-            ? 'rounded-full bg-ledger-green/10 px-3 py-1 text-sm font-medium text-ledger-green'
-            : 'rounded-full border border-ledger-line px-3 py-1 text-sm text-ledger-muted'}>
-            {telegramStatus.linkedAt ? 'Vinculado' : 'Sin vincular'}
-          </span>
-        </summary>
-        <div className="border-t border-black/10 bg-white/40 p-4 sm:p-5">
-          <TelegramLinking
-            linkedAt={telegramStatus.linkedAt}
-            configured={telegramStatus.configured}
-            linkingEnabled={telegramStatus.linkingEnabled}
-            captureEnabled={telegramStatus.captureEnabled}
-            consentVersion={telegramStatus.consentVersion}
-          />
-        </div>
-      </details>
     </div>
   )
 }
