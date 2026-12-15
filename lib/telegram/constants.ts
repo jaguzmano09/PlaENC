@@ -1,0 +1,1 @@
+export const TELEGRAM_CONSENT_VERSION = '2026-12-14.1'
