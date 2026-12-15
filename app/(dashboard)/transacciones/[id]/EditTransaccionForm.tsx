@@ -175,7 +175,7 @@ export function EditTransaccionForm({
     <div className="mt-8 space-y-8">
       {transaction.source !== 'manual' && transaction.source !== 'migration' && (
         <p className="feedback feedback-warning">
-          Esta transacción se registró desde {transaction.source === 'ocr' ? 'una foto (OCR)' : transaction.source === 'email_webhook' ? 'un correo bancario' : 'WhatsApp'}. Editarla solo guarda los valores que dejes aquí; no vuelve a procesar el origen.
+          Esta transacción se registró desde {transaction.source === 'ocr' ? 'una foto (OCR)' : transaction.source === 'email_webhook' ? 'un correo bancario' : transaction.source === 'telegram' ? 'Telegram' : 'WhatsApp'}. Editarla solo guarda los valores que dejes aquí; no vuelve a procesar el origen.
         </p>
       )}
 

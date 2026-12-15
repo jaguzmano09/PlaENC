@@ -24,6 +24,12 @@ export async function GET() {
       .eq('user_id', owner)
       .maybeSingle()
     if (whatsappConnectionError) throw new Error('export_unavailable')
+    const { data: telegramConnection, error: telegramConnectionError } = await service
+      .from('telegram_connections')
+      .select('linked_at, consented_at, consent_version')
+      .eq('user_id', owner)
+      .maybeSingle()
+    if (telegramConnectionError) throw new Error('export_unavailable')
     const [accounts, wallets, categories, transactions, categoryBudgets, walletBudgets, preferences, rules, guides, duplicateReviews, emailSources, rolloverReviews, stores, shoppingLists, shoppingItems, priceHistory, yieldConfigs, yieldRates, purchaseDrafts, acceptances, gmailConnections, supportRequests, productEvents, recurringObligations, portfolioPositions, portfolioManualActivity, snapshots, snapshotPositions, providerMovements] = await Promise.all([
       readAll<Tables<'accounts'>>((from, to) => supabase.from('accounts').select('*').eq('user_id', owner).order('id').range(from, to)),
       readAll<Tables<'wallets'>>((from, to) => supabase.from('wallets').select('*').eq('user_id', owner).order('id').range(from, to)),
@@ -71,6 +77,12 @@ export async function GET() {
         linkedAt: whatsappConnection.linked_at,
         consentedAt: whatsappConnection.consented_at,
         consentVersion: whatsappConnection.consent_version,
+      } : { linked: false, linkedAt: null },
+      telegramConnection: telegramConnection ? {
+        linked: true,
+        linkedAt: telegramConnection.linked_at,
+        consentedAt: telegramConnection.consented_at,
+        consentVersion: telegramConnection.consent_version,
       } : { linked: false, linkedAt: null },
     }
     return new Response(JSON.stringify(data, null, 2), {

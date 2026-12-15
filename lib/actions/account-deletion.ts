@@ -92,6 +92,23 @@ export async function deleteMyAccount(input: {
   ])
   if (whatsappCleanup.some(({ error }) => error)) return { ok: false, error: 'No pudimos retirar todos los datos de WhatsApp. Tu cuenta sigue activa; inténtalo más tarde.' }
 
+  const { data: telegramConnection, error: telegramLookupError } = await service
+    .from('telegram_connections')
+    .select('chat_hash')
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (telegramLookupError) return { ok: false, error: 'No pudimos preparar la eliminación de la conexión de Telegram. Tu cuenta sigue activa; inténtalo más tarde.' }
+  const telegramCleanup = await Promise.all([
+    service.from('telegram_connections').delete().eq('user_id', user.id),
+    service.from('telegram_link_challenges').delete().eq('user_id', user.id),
+    service.from('telegram_conversations').delete().eq('user_id', user.id),
+    service.from('telegram_webhook_events').delete().eq('user_id', user.id),
+    telegramConnection
+      ? service.from('telegram_link_attempts').delete().eq('chat_hash', telegramConnection.chat_hash)
+      : Promise.resolve({ error: null }),
+  ])
+  if (telegramCleanup.some(({ error }) => error)) return { ok: false, error: 'No pudimos retirar todos los datos de Telegram. Tu cuenta sigue activa; inténtalo más tarde.' }
+
   const { error: preparationError } = await service.rpc('prepare_account_deletion', { p_user_id: user.id })
   if (preparationError) {
     if (googleToken) await service.from('gmail_connections').delete().eq('user_id', user.id)

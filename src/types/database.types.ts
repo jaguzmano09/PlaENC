@@ -1534,7 +1534,7 @@ export const Constants = {
   public: {
     Enums: {
       rule_match_type: ["contains", "exact", "regex"],
-      transaction_source: ["manual", "ocr", "email_webhook", "migration", "whatsapp"],
+      transaction_source: ["manual", "ocr", "email_webhook", "migration", "whatsapp", "telegram"],
       transaction_status: [
         "pendiente_revision",
         "confirmada",
