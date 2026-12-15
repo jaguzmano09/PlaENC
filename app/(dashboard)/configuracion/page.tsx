@@ -2,11 +2,15 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
 import { createClient } from '@/lib/supabase/server'
+import { TelegramLinking } from '@/components/settings/TelegramLinking'
+import { getTelegramStatus } from '@/lib/actions/telegram-status'
 
 export default async function SettingsPage() {
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) redirect('/login')
+
+  const { configured, captureEnabled, linkedAt, consentVersion } = await getTelegramStatus()
 
   return (
     <div className="max-w-4xl">
@@ -22,8 +26,12 @@ export default async function SettingsPage() {
         </div>
       </section>
       <section className="panel mt-4 p-5 sm:p-6">
-        <h2 className="font-serif text-xl text-ledger-text">Registro de gastos por Telegram</h2>
-        <p className="mt-2 text-sm leading-6 text-ledger-muted">Esta integración está en preparación y todavía no está disponible. No envíes información financiera a un bot de PlaENC hasta que anunciemos su activación y publiquemos el aviso de privacidad correspondiente.</p>
+        <TelegramLinking
+          linkedAt={linkedAt}
+          configured={configured}
+          captureEnabled={captureEnabled}
+          consentVersion={consentVersion}
+        />
       </section>
     </div>
   )

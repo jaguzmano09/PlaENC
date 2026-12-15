@@ -50,6 +50,36 @@ export type Database = {
         Update: { phone_number_id?: string; month_start?: string; messages_sent?: number; warning_sent?: boolean; updated_at?: string }
         Relationships: []
       }
+      telegram_connections: {
+        Row: { user_id: string; chat_hash: string; linked_at: string; consented_at: string; consent_version: string }
+        Insert: { user_id: string; chat_hash: string; linked_at?: string; consented_at: string; consent_version: string }
+        Update: { user_id?: string; chat_hash?: string; linked_at?: string; consented_at?: string; consent_version?: string }
+        Relationships: []
+      }
+      telegram_link_challenges: {
+        Row: { user_id: string; code_hash: string; consent_version: string; created_at: string; expires_at: string }
+        Insert: { user_id: string; code_hash: string; consent_version: string; created_at?: string; expires_at: string }
+        Update: { user_id?: string; code_hash?: string; consent_version?: string; created_at?: string; expires_at?: string }
+        Relationships: []
+      }
+      telegram_link_attempts: {
+        Row: { chat_hash: string; attempts: number; expires_at: string }
+        Insert: { chat_hash: string; attempts?: number; expires_at: string }
+        Update: { chat_hash?: string; attempts?: number; expires_at?: string }
+        Relationships: []
+      }
+      telegram_conversations: {
+        Row: { user_id: string; state: Json; updated_at: string; expires_at: string }
+        Insert: { user_id: string; state: Json; updated_at?: string; expires_at: string }
+        Update: { user_id?: string; state?: Json; updated_at?: string; expires_at?: string }
+        Relationships: []
+      }
+      telegram_webhook_events: {
+        Row: { update_id: string; user_id: string | null; claimed_at: string | null; processed_at: string | null; created_at: string; expires_at: string }
+        Insert: { update_id: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Update: { update_id?: string; user_id?: string | null; claimed_at?: string | null; processed_at?: string | null; created_at?: string; expires_at?: string }
+        Relationships: []
+      }
       account_deletion_jobs: {
         Row: { started_at: string; status: string; user_id: string }
         Insert: { started_at?: string; status: string; user_id: string }
@@ -1355,10 +1385,16 @@ export type Database = {
       finish_portfolio_sync: { Args: { p_connection_id: string; p_lock_token: string; p_succeeded: boolean; p_error_code?: string | null }; Returns: boolean }
       admin_portfolio_sync_health: { Args: never; Returns: { privacy_threshold_met: boolean; connections: number | null; connected_people: number | null; successful_24h: number | null; failing: number | null; stale_48h: number | null }[] }
       reserve_whatsapp_outbound_message: { Args: { p_phone_number_id: string; p_month_start: string }; Returns: { allowed: boolean; messages_sent: number; warning_due: boolean }[] }
+      create_telegram_link_challenge: { Args: { p_user_id: string; p_code_hash: string; p_expires_at: string; p_consent_version: string }; Returns: boolean }
+      record_telegram_link_attempt: { Args: { p_chat_hash: string }; Returns: { allowed: boolean; attempts: number }[] }
+      consume_telegram_link_challenge: { Args: { p_code_hash: string; p_chat_hash: string; p_update_id: string }; Returns: string }
+      claim_telegram_webhook_event: { Args: { p_update_id: string }; Returns: boolean }
+      confirm_telegram_expense: { Args: { p_user_id: string; p_chat_hash: string; p_update_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string }; Returns: { transaction_id: string; already_confirmed: boolean }[] }
+      unlink_telegram_chat: { Args: { p_user_id: string }; Returns: boolean }
     }
     Enums: {
       rule_match_type: "contains" | "exact" | "regex"
-      transaction_source: "manual" | "ocr" | "email_webhook" | "migration" | "whatsapp"
+      transaction_source: "manual" | "ocr" | "email_webhook" | "migration" | "whatsapp" | "telegram"
       transaction_status:
         | "pendiente_revision"
         | "confirmada"
