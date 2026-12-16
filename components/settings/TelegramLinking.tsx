@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { recordTelegramConsent, startTelegramLinkCode, unlinkTelegram } from '@/lib/actions/telegram-linking'
+import { startTelegramLink, unlinkTelegram } from '@/lib/actions/telegram-linking'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 
 const STATUS_MESSAGES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
@@ -43,7 +43,7 @@ function TelegramLoginButton({ botUsername, loginUrl }: { botUsername: string; l
   return <div>
     <div ref={container} className="min-h-11" />
     {failed && <div role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-      <p>Telegram no cargó el botón de autorización. Verifica que el dominio de PlaENC esté configurado para el bot con <code className="font-mono text-xs">/setdomain</code> en @BotFather y vuelve a intentarlo.</p>
+      <p>Telegram no cargó el botón de inicio de sesión. Verifica que el dominio de PlaENC esté configurado para el bot con <code className="font-mono text-xs">/setdomain</code> en @BotFather y vuelve a intentarlo.</p>
       <button type="button" className="btn btn-secondary mt-2 min-h-11 w-full sm:w-auto" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button>
     </div>}
   </div>
@@ -62,11 +62,8 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [ready, setReady] = useState(false)
-  const [expiresAt, setExpiresAt] = useState<string | null>(null)
+  const [appLink, setAppLink] = useState<{ url: string; expiresAt: string } | null>(null)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
-  const [codeLink, setCodeLink] = useState<{ code: string; expiresAt: string; botLink: string } | null>(null)
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('telegram')
@@ -77,38 +74,26 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
     if (status === 'linked') router.refresh()
   }, [router])
 
+  // When the member returns from Telegram, refresh the connection state automatically.
+  useEffect(() => {
+    if (!appLink) return
+    const refresh = () => router.refresh()
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisibility) }
+  }, [appLink, router])
+
   const widgetAvailable = configured && linkingEnabled && Boolean(botUsername) && Boolean(loginUrl)
 
-  async function createConsent() {
+  async function createLink() {
     if (!accepted || busy) return
     setBusy(true); setMessage('')
-    const result = await recordTelegramConsent(TELEGRAM_CONSENT_VERSION)
+    const result = await startTelegramLink(TELEGRAM_CONSENT_VERSION)
     setBusy(false)
     if (!result.ok) { setMessage(result.message); return }
-    setReady(true)
-    setExpiresAt(result.expiresAt)
+    setAppLink({ url: result.appUrl, expiresAt: result.expiresAt })
     setNotice(null)
-  }
-
-  async function createCodeLink() {
-    if (busy) return
-    setBusy(true); setMessage('')
-    const result = await startTelegramLinkCode(TELEGRAM_CONSENT_VERSION)
-    setBusy(false)
-    if (!result.ok) { setMessage(result.message); return }
-    setCodeLink({ code: result.code, expiresAt: result.expiresAt, botLink: result.botLink })
-    setCopied(false)
-  }
-
-  async function copyCodeCommand() {
-    if (!codeLink) return
-    try {
-      await navigator.clipboard.writeText(`/start ${codeLink.code}`)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 4000)
-    } catch {
-      setMessage('No pudimos copiar el comando. Escríbelo manualmente en el chat.')
-    }
   }
 
   async function disconnect() {
@@ -116,7 +101,7 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
     setBusy(true); setMessage('')
     const result = await unlinkTelegram()
     setBusy(false); setMessage(result.message)
-    if (result.ok) { setReady(false); setCodeLink(null); window.location.reload() }
+    if (result.ok) { setAppLink(null); window.location.reload() }
   }
 
   const consentCurrent = consentVersion === TELEGRAM_CONSENT_VERSION
@@ -148,8 +133,8 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         <p className="font-medium text-ledger-text">Cómo conectar</p>
         <ol className="mt-2 list-inside list-decimal space-y-1">
           <li>Acepta el aviso de privacidad.</li>
-          <li>Pulsa «Continuar con Telegram» y autoriza con tu cuenta en la ventana de Telegram.</li>
-          <li>Telegram te devolverá a PlaENC con la cuenta ya vinculada.</li>
+          <li>Pulsa «Continuar con Telegram» y luego «Abrir en Telegram» para autorizar tu cuenta.</li>
+          <li>Telegram verifica tu identidad y te devuelve a PlaENC con la cuenta vinculada.</li>
           <li>Después podrás enviar el monto y la descripción; el gasto solo se registra cuando confirmas.</li>
         </ol>
         <p className="mt-3">Los mensajes a bots de Telegram no tienen cifrado de extremo a extremo. No envíes contraseñas, códigos ni datos de tarjetas.</p>
@@ -168,38 +153,26 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         </button>
       </> : widgetAvailable ? <>
         <label className="flex items-start gap-3 text-sm leading-6 text-ledger-text">
-          <input type="checkbox" className="mt-1" checked={accepted} onChange={(event) => { setAccepted(event.target.checked); if (!event.target.checked) { setReady(false); setExpiresAt(null) } }} disabled={ready} />
+          <input type="checkbox" className="mt-1" checked={accepted} onChange={(event) => { setAccepted(event.target.checked); if (!event.target.checked) setAppLink(null) }} disabled={Boolean(appLink)} />
           <span>He leído la <a href="/privacidad" target="_blank" rel="noreferrer" className="font-medium text-ledger-green underline">política de privacidad</a> y autorizo el tratamiento del texto que envíe al bot para preparar el registro de gastos.</span>
         </label>
-        {!ready
-          ? <button type="button" className="btn btn-primary min-h-11 w-full sm:w-auto" onClick={createConsent} disabled={!accepted || busy}>
+        {!appLink
+          ? <button type="button" className="btn btn-primary min-h-11 w-full sm:w-auto" onClick={createLink} disabled={!accepted || busy}>
             {busy ? 'Preparando autorización…' : 'Continuar con Telegram'}
           </button>
           : <div className="rounded-lg border border-ledger-green/30 bg-white px-4 py-3">
             <p className="text-sm font-medium text-ledger-text">Paso final · Autoriza la vinculación con tu cuenta de Telegram.</p>
-            <p className="mt-1 text-xs leading-5 text-ledger-muted">Al pulsar el botón de Telegram se abre la ventana oficial de autorización y vuelves automáticamente a PlaENC. No necesitas escribir ningún comando.</p>
-            <div className="mt-3">
-              <TelegramLoginButton botUsername={botUsername!} loginUrl={loginUrl!} />
-            </div>
-            <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
-            {expiresAt && <p className="mt-2 text-xs leading-5 text-ledger-muted">Esta autorización es válida hasta las {new Date(expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Si vence, vuelve a aceptar el aviso.</p>}
-            {botUsername && <details className="mt-4 rounded-lg border border-ledger-line bg-ledger-paper/60 px-3 py-3">
-              <summary className="cursor-pointer text-sm font-medium text-ledger-text">¿No te llega el código de Telegram?</summary>
-              <p className="mt-2 text-xs leading-5 text-ledger-muted">Si Telegram no envía el código de inicio de sesión por SMS o en la app, genera un código temporal y envíalo en el chat privado del bot.</p>
-              {codeLink
-                ? <div className="mt-3">
-                  <p className="text-xs leading-5 text-ledger-muted">Escribe o pega este comando en el chat privado de @{botUsername} antes de las {new Date(codeLink.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}:</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-white px-2 py-1 font-mono text-sm tabular-nums text-ledger-text">/start {codeLink.code}</code>
-                    <button type="button" className="btn btn-secondary min-h-11" onClick={copyCodeCommand}>{copied ? 'Copiado' : 'Copiar comando'}</button>
-                  </div>
-                  <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={codeLink.botLink} target="_blank" rel="noopener noreferrer">Abrir chat del bot</a>
-                  <p className="mt-2 text-xs leading-5 text-ledger-muted">Abre el bot y envía el comando; el bot confirmará la vinculación en el chat. Si el chat con el bot ya estaba abierto, el botón solo abre la conversación: escribe el comando manualmente.</p>
-                  <button type="button" className="btn btn-secondary mt-2 min-h-11 w-full sm:w-auto" onClick={createCodeLink} disabled={busy}>{busy ? 'Generando…' : 'Generar otro código'}</button>
-                  <p className="mt-2 text-xs leading-5 text-ledger-muted">El código es de un solo uso. No lo compartas ni envíes capturas de esta pantalla.</p>
-                </div>
-                : <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={createCodeLink} disabled={busy}>{busy ? 'Generando…' : 'Generar código para el chat'}</button>}
+            <p className="mt-1 text-xs leading-5 text-ledger-muted">Al pulsar «Abrir en Telegram» se abre una ventana segura de PlaENC dentro de Telegram. Tu cuenta se verifica automáticamente y no tienes que escribir códigos.</p>
+            <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={appLink.url} target="_blank" rel="noopener noreferrer">Abrir en Telegram</a>
+            <p className="mt-2 text-xs leading-5 text-ledger-muted">Esta autorización es válida hasta las {new Date(appLink.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Si vence, vuelve a aceptar el aviso.</p>
+            {botUsername && loginUrl && <details className="mt-4 rounded-lg border border-ledger-line bg-ledger-paper/60 px-3 py-3">
+              <summary className="cursor-pointer text-sm font-medium text-ledger-text">¿Prefieres usar el inicio de sesión de Telegram?</summary>
+              <p className="mt-2 text-xs leading-5 text-ledger-muted">Telegram te pedirá tu número y enviará un código de inicio de sesión al chat oficial «Telegram» (con check azul) o por SMS. Introdúcelo en la ventana de Telegram para completar la vinculación.</p>
+              <div className="mt-3">
+                <TelegramLoginButton botUsername={botUsername} loginUrl={loginUrl} />
+              </div>
             </details>}
+            <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
           </div>}
       </> : <p className="rounded-lg border border-dashed border-black/10 bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
         La vinculación aún no está disponible para esta cuenta. Vuelve a intentarlo más tarde.

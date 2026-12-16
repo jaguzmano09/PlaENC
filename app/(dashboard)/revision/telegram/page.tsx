@@ -6,7 +6,7 @@ import { getTelegramStatus } from '@/lib/actions/telegram-status'
 export default async function TelegramReviewPage() {
   const status = await getTelegramStatus()
   return <div className="max-w-4xl space-y-6">
-    <WorkspacePageHeader guide={['Acepta el aviso de privacidad y pulsa «Continuar con Telegram».', 'Autoriza con tu cuenta en la ventana oficial de Telegram.', 'Regresa a PlaENC y verifica que el estado diga «Vinculado».']} title="Centro de revisión" description="Administra la conexión de Telegram para preparar gastos desde un chat privado." context="Conexiones" />
+    <WorkspacePageHeader guide={['Acepta el aviso de privacidad y pulsa «Continuar con Telegram».', 'Pulsa «Abrir en Telegram» y autoriza la vinculación dentro de Telegram.', 'Regresa a PlaENC y verifica que el estado diga «Vinculado».']} title="Centro de revisión" description="Administra la conexión de Telegram para preparar gastos desde un chat privado." context="Conexiones" />
     <ReviewCenterTabs current="/revision/telegram" />
     <section className="panel p-4 sm:p-6">
       <div className="mb-4">

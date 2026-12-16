@@ -1394,6 +1394,7 @@ export type Database = {
       unlink_telegram_chat: { Args: { p_user_id: string }; Returns: boolean }
       record_telegram_consent: { Args: { p_user_id: string; p_code_hash: string; p_consent_version: string; p_expires_at: string }; Returns: boolean }
       link_telegram_account: { Args: { p_user_id: string; p_chat_hash: string }; Returns: string }
+      link_telegram_account_by_token: { Args: { p_token_hash: string; p_chat_hash: string }; Returns: string }
       cleanup_expired_telegram_data: { Args: never; Returns: undefined }
     }
     Enums: {

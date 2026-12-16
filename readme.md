@@ -585,18 +585,26 @@ enabled and only turns on expense capture. `TELEGRAM_WEBHOOK_SECRET` may contain
 only letters, digits, `-` and `_`, because Telegram validates that value as a
 header.
 
-Linking uses the official Telegram Login Widget, which authenticates the chat
-and redirects back to `/api/telegram/login`; the normal flow never requires a
-code or command. Inside the widget step, a collapsed fallback lets members whose
-Telegram client cannot receive the login code generate a one-time code and send
-`/start <code>` to the private bot chat. Before the widget works, register the
-production origin for the bot with `@BotFather` using
-`/setdomain plaenc.vercel.app` (or the alternative production domain
-`control-de-gastos-personales-nine.vercel.app`). The app registers the webhook
-from itself and builds the login URL from `NEXT_PUBLIC_SITE_URL`, so linking only
-works on those two hosts; local development cannot complete a link. The
-`20261216000000_telegram_login_widget.sql` migration adds the consent and link
-RPCs used by the widget.
+Linking relies on Telegram-signed verification in two ways. The primary path is a
+Mini App (`/telegram/connect`) opened from a one-time
+`t.me/<bot>/connect?startapp=<token>` link: Telegram sends signed `initData`, and
+the server validates its HMAC-SHA256 signature, token lifetime, and consent
+window before linking. The alternative path uses the official Telegram Login
+Widget, which redirects a signed payload to `/api/telegram/login` within the same
+consent window. Configure the production domain with `@BotFather`:
+
+* `/setdomain plaenc.vercel.app` for the Login Widget (or the alternative
+  production domain `control-de-gastos-personales-nine.vercel.app`).
+* `/newapp` with Web App URL `https://plaenc.vercel.app/telegram/connect` and
+  short name `connect` (must match `TELEGRAM_MINI_APP_SHORT_NAME`) for the Mini
+  App.
+
+The app registers the webhook from itself and builds its URLs from
+`NEXT_PUBLIC_SITE_URL`, so linking only works on those two hosts; local
+development cannot complete a link. Migrations
+`20261216000000_telegram_login_widget.sql` and
+`20261216010000_telegram_webapp_link.sql` add the consent, link, and Mini App
+token RPCs.
 
 Register both production Gmail OAuth callback URLs in the Google OAuth client:
 `https://plaenc.vercel.app/api/gmail/callback` and
