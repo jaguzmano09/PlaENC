@@ -16,6 +16,15 @@ const destinations: ExpenseCaptureDestination[] = [
 ]
 
 describe('Telegram expense message parsing and review', () => {
+  test('requires an explicit choice when typed account names are ambiguous', () => {
+    const first = startExpenseCapture('1800 en almuerzo', '2026-12-14')
+    const duplicates = [...accounts, { ...accounts[0], id: 'account-dale-2' }]
+    const details = advanceExpenseCapture(first.state!, { type: 'confirm_details' }, duplicates, destinations)
+    const choice = advanceExpenseCapture(details.state!, { type: 'text', text: 'Dale' }, duplicates, destinations)
+    assert.equal(choice.state?.stage, 'awaiting_account')
+    assert.match(choice.text, /varias cuentas/)
+    assert.equal(choice.confirmation, undefined)
+  })
   test('parses Colombian thousands separators and keeps the full description', () => {
     assert.deepEqual(parseExpenseMessage('Gasté $18.500 en pollo para el almuerzo'), { ok: true, amount: 18500, description: 'pollo para el almuerzo' })
   })

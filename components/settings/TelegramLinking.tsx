@@ -43,7 +43,7 @@ function TelegramLoginButton({ botUsername, loginUrl }: { botUsername: string; l
   return <div>
     <div ref={container} className="min-h-11" />
     {failed && <div role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-      <p>Telegram no cargó el botón de inicio de sesión. Verifica que el dominio de PlaENC esté configurado para el bot con <code className="font-mono text-xs">/setdomain</code> en @BotFather y vuelve a intentarlo.</p>
+      <p>No pudimos cargar el botón de Telegram. Comprueba tu conexión y vuelve a intentarlo.</p>
       <button type="button" className="btn btn-secondary mt-2 min-h-11 w-full sm:w-auto" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button>
     </div>}
   </div>

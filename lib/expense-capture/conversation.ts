@@ -98,6 +98,16 @@ function accountLabel(account: ExpenseCaptureAccount) {
   return account.currency_code === 'COP' ? account.name : `${account.name} (${account.currency_code})`
 }
 
+function normalizeTypedChoice(text: string) {
+  return text.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[.,;!?]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function matchesTypedAccount(account: ExpenseCaptureAccount, text: string) {
+  const typed = normalizeTypedChoice(text)
+  return typed === normalizeTypedChoice(account.name) || typed === normalizeTypedChoice(accountLabel(account))
+}
+
 function locationLabel(account: ExpenseCaptureAccount, destination: ExpenseCaptureDestination) {
   return destination.wallet_name ? `${account.name} / ${destination.wallet_name}` : account.name
 }
@@ -366,17 +376,32 @@ export function advanceExpenseCapture(
   }
   if (state.stage === 'awaiting_destination') return promptForAccounts(state, accounts)
   if (state.stage === 'awaiting_account') {
-    if (action.type !== 'select_account') return promptForAccounts(state, accounts)
-    const account = accounts.find((item) => item.id === action.account_id)
+    let accountId: string | undefined
+    if (action.type === 'select_account') accountId = action.account_id
+    else if (action.type === 'text') {
+      const matches = accounts.filter((item) => matchesTypedAccount(item, action.text))
+      if (matches.length === 1) accountId = matches[0].id
+      else if (matches.length > 1) return withNotice(promptForAccounts(state, accounts), 'Hay varias cuentas con ese nombre. Elige una opción de la lista.')
+    }
+    if (!accountId) return promptForAccounts(state, accounts)
+    const account = accounts.find((item) => item.id === accountId)
     if (!account) return withNotice(promptForAccounts(state, accounts), 'No pude validar esa cuenta. Elige nuevamente una cuenta.')
     if (account.has_wallets) return promptForWallets(state, account.id, accounts, destinations)
     return chooseDestination(state, destinations.find((item) => item.account_id === account.id && !item.wallet_id), accounts, destinations, copRates)
   }
   if (state.stage === 'awaiting_wallet') {
-    if (action.type !== 'select_wallet') {
+    let walletId: string | undefined
+    if (action.type === 'select_wallet') walletId = action.wallet_id
+    else if (action.type === 'text') {
+      const typed = normalizeTypedChoice(action.text)
+      const matches = destinations.filter((item) => item.account_id === state.account_id && item.wallet_id
+        && normalizeTypedChoice(item.wallet_name ?? '') === typed)
+      if (matches.length === 1) walletId = matches[0].wallet_id ?? undefined
+    }
+    if (!walletId) {
       return promptForWallets(state, state.account_id, accounts, destinations, 'Elige uno de los bolsillos disponibles para esta cuenta.')
     }
-    return chooseDestination(state, destinations.find((item) => item.account_id === state.account_id && item.wallet_id === action.wallet_id), accounts, destinations, copRates)
+    return chooseDestination(state, destinations.find((item) => item.account_id === state.account_id && item.wallet_id === walletId), accounts, destinations, copRates)
   }
   if (state.stage === 'suggested_destination') {
     if (action.type === 'use_suggestion') return chooseDestination(state, destinations.find((item) => destinationKey(item.account_id, item.wallet_id) === state.destination_key), accounts, destinations, copRates)
@@ -441,20 +466,20 @@ export function directAction(state: ExpenseCaptureState, text: string, optionIds
   const normalized = text.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const concise = normalized.replace(/[.,;!?]/g, '').replace(/\s+/g, ' ').trim()
   if (concise === 'cancelar' || concise === 'cancel' || concise === 'salir') return { type: 'cancel' }
-  const number = /^(\d{1,2})$/.exec(normalized)
+  const number = /^#?\s*(\d{1,2})[.)]?$/.exec(normalized.trim())
   if (number) {
     const optionId = optionIds[Number(number[1]) - 1]
     const action = optionId ? optionAction(optionId) : null
     if (action) return action
   }
-  if (state.stage === 'awaiting_details_confirmation' && (concise === 'si' || concise.startsWith('si ') || ['correcto', 'confirmar', 'confirmo', 'esta bien', 'asi es', 'asi esta bien'].includes(concise))) return { type: 'confirm_details' }
+  if (state.stage === 'awaiting_details_confirmation' && (concise === 'si' || concise.startsWith('si ') || ['correcto', 'confirmar', 'confirmo', 'esta bien', 'asi es', 'asi esta bien', 'dale'].includes(concise))) return { type: 'confirm_details' }
   if (state.stage === 'awaiting_details_confirmation' && (concise === 'no' || concise.startsWith('no ') || ['corregir', 'editar', 'cambiar', 'cambiar datos', 'incorrecto'].includes(concise))) return { type: 'edit_details' }
-  if (state.stage === 'suggested_destination' && ['si', 'usar', 'usar destino'].includes(normalized)) return { type: 'use_suggestion' }
-  if (state.stage === 'suggested_destination' && ['no', 'cambiar', 'elegir otra cuenta'].includes(normalized)) return { type: 'change_destination' }
+  if (state.stage === 'suggested_destination' && ['si', 'usar', 'usar destino'].includes(concise)) return { type: 'use_suggestion' }
+  if (state.stage === 'suggested_destination' && ['no', 'cambiar', 'elegir otra cuenta'].includes(concise)) return { type: 'change_destination' }
   if (state.stage === 'awaiting_cop_rate' && ['cambiar', 'cambiar destino', 'elegir otra cuenta'].includes(concise)) return { type: 'change_destination' }
-  if (state.stage === 'awaiting_confirmation' && ['si', 'confirmar', 'confirmo', 'registrar'].includes(normalized)) return { type: 'confirm' }
-  if (state.stage === 'awaiting_confirmation' && ['cambiar', 'cambiar destino'].includes(normalized)) return { type: 'change_destination' }
-  if (state.stage === 'awaiting_confirmation' && normalized === 'no') return { type: 'cancel' }
+  if (state.stage === 'awaiting_confirmation' && ['si', 'confirmar', 'confirmo', 'registrar', 'guardar', 'ok', 'dale'].includes(concise)) return { type: 'confirm' }
+  if (state.stage === 'awaiting_confirmation' && ['cambiar', 'cambiar destino'].includes(concise)) return { type: 'change_destination' }
+  if (state.stage === 'awaiting_confirmation' && concise === 'no') return { type: 'cancel' }
   return { type: 'text', text }
 }
 
