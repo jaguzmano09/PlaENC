@@ -19,7 +19,7 @@ async function ensureTelegramWebhook(botToken: string, webhookSecret: string) {
   try {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url: webhookUrl.toString(), secret_token: webhookSecret, allowed_updates: ['message'] }),
+      body: JSON.stringify({ url: webhookUrl.toString(), secret_token: webhookSecret, allowed_updates: ['message', 'callback_query'] }),
       signal: AbortSignal.timeout(8000), cache: 'no-store',
     })
     const result = await response.json() as { ok?: boolean }

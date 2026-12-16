@@ -54,7 +54,7 @@ export async function POST() {
         body: JSON.stringify({
           url: webhookUrl,
           secret_token: config.webhookSecret,
-          allowed_updates: ['message'],
+          allowed_updates: ['message', 'callback_query'],
         }),
         signal: AbortSignal.timeout(10000),
         cache: 'no-store',

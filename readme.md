@@ -54,7 +54,7 @@ The project was created to replace a traditional spreadsheet-based expense track
 * Shopping lists with purchase and price-history tracking
 * Recurring obligations with user-reviewed expense recording
 * A private investment portfolio with a read-only Trii connection and manual entries across currencies
-* Telegram expense capture is implemented behind independent, default-off linking and capture gates; it is not available to members yet
+* Telegram expense capture is implemented behind independent, explicit linking and capture environment gates (disabled by default)
 * Savings and wallet yield tracking
 * Monthly budget rollover with an auditable review flow
 * Secure user data isolation and future multi-user support
@@ -89,7 +89,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Telegram expense capture (implemented; disabled pending release checks)
 
-The deterministic Telegram flow is implemented for COP expenses. A message such as `Gasté 10000 en almuerzo` or a bare `10000 en almuerzo` first shows the amount and description for confirmation or correction, then lists every active COP account and pocket (explaining when a destination lacks an assigned category or monthly budget), and finally requires explicit confirmation. `/start` and successful linking show a welcome message with usage instructions. Linking and expense capture are separate, default-off Production gates. The Telegram migration is applied, while synthetic database isolation/retry scenarios still need verification. The privacy page describes the data flow and retention before the feature can be enabled. Do not send financial information to a PlaENC bot until Settings announces availability. WhatsApp was deferred; its application integration was removed while historical migrations remain.
+The deterministic Telegram flow is implemented for expenses. A message such as `Gasté 10000 en almuerzo` or a bare `10000 en almuerzo` first shows the amount and description for confirmation or correction, then lists every active account and pocket with inline buttons (explaining when a destination lacks an assigned category or monthly budget), and finally requires explicit confirmation. Foreign-currency accounts show their currency code; confirmed expenses store the daily or manually entered COP reference rate. `/start` and successful linking show a welcome message with usage instructions. Linking and expense capture are separate, default-off Production gates; the privacy page describes the data flow and retention. Synthetic database isolation/retry scenarios still need verification. WhatsApp was deferred; its application integration was removed while historical migrations remain.
 
 ### Investment portfolio
 
@@ -607,9 +607,12 @@ link again.
 The app registers the webhook from itself and builds its URLs from
 `NEXT_PUBLIC_SITE_URL`, so linking only works on those two hosts; local
 development cannot complete a link. Migrations
-`20261216000000_telegram_login_widget.sql` and
-`20261216010000_telegram_webapp_link.sql` add the consent, link, and Mini App
-token RPCs.
+`20261216000000_telegram_login_widget.sql`,
+`20261216010000_telegram_webapp_link.sql`, and
+`20261216020000_telegram_expense_foreign_currency.sql` add the consent, link,
+Mini App token, and foreign-currency confirmation RPCs. Option buttons use
+inline keyboards; the webhook re-registers `callback_query` delivery while
+handling the first message after a deployment.
 
 Register both production Gmail OAuth callback URLs in the Google OAuth client:
 `https://plaenc.vercel.app/api/gmail/callback` and

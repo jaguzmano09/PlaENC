@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { loadSuggestionsForOwner } from '@/lib/categorization/load'
 import { suggestDestination } from '@/lib/categorization/destination-suggestions'
-import { advanceExpenseCapture, directAction, hasExpenseIntent, replyOptionIds, startExpenseCapture, startsExpense, type ExpenseCaptureState } from '@/lib/expense-capture/conversation'
+import { advanceExpenseCapture, directAction, hasExpenseIntent, optionAction, replyOptionIds, startExpenseCapture, startsExpense, type ExpenseCaptureAction, type ExpenseCaptureCopRates, type ExpenseCaptureReply, type ExpenseCaptureState } from '@/lib/expense-capture/conversation'
 import { parseExpenseMessage } from '@/lib/expense-capture/expense-message'
 import { bogotaToday, loadExpenseCaptureContext } from '@/lib/expense-capture/context'
-import { keyedDigest, getTelegramConfiguration, constantTimeTextEqual } from '@/lib/telegram/security'
+import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
+import { keyedDigest, getTelegramConfiguration, constantTimeTextEqual, telegramPublicUrl } from '@/lib/telegram/security'
 import { decryptTelegramReply, encryptTelegramReply } from '@/lib/telegram/reply-cache'
+import { buildInlineKeyboard, parseTelegramReply, serializeTelegramReply, type TelegramReplyPayload } from '@/lib/telegram/reply-payload'
 import { telegramWelcomeMessage } from '@/lib/telegram/messages'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 import type { Json } from '@/lib/types/database.types'
@@ -21,35 +23,140 @@ const MAX_TELEGRAM_TEXT = 2800
 const WEBHOOK_EVENT_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const CONFIRMED_EXPENSE_REPLY = 'Gasto registrado en PlaENC. Puedes consultar el movimiento en la plataforma.'
 
-type TelegramMessage = { chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; text?: unknown }
+type IncomingText = { kind: 'text'; updateId: number; chatId: number; text: string }
+type IncomingCallback = { kind: 'callback'; updateId: number; chatId: number; callbackId: string; messageId: number | null; optionId: string }
+type IncomingUpdate = IncomingText | IncomingCallback
+type ProcessInput = { kind: 'text'; text: string } | { kind: 'option'; optionId: string }
 type StoredConversation = { version: 1; capture: ExpenseCaptureState; option_ids: string[]; submission_id: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function isUuid(value: unknown): value is string { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
 function isTelegramId(value: unknown): value is number { return typeof value === 'number' && Number.isSafeInteger(value) && value !== 0 }
 
+function parseIncomingUpdate(payload: unknown): IncomingUpdate | null {
+  if (!isRecord(payload) || !Number.isSafeInteger(payload.update_id) || (payload.update_id as number) < 0) return null
+  const updateId = payload.update_id as number
+  if (isRecord(payload.message)) {
+    const message = payload.message
+    if (!isRecord(message.chat) || message.chat.type !== 'private' || !isTelegramId(message.chat.id)
+      || !isRecord(message.from) || !isTelegramId(message.from.id) || message.chat.id !== message.from.id) return null
+    return {
+      kind: 'text',
+      updateId,
+      chatId: message.chat.id,
+      text: typeof message.text === 'string' ? message.text.trim().slice(0, 2000) : '',
+    }
+  }
+  if (isRecord(payload.callback_query)) {
+    const callback = payload.callback_query
+    if (typeof callback.id !== 'string' || !callback.id || callback.id.length > 128) return null
+    if (typeof callback.data !== 'string' || !callback.data || Buffer.byteLength(callback.data, 'utf8') > 64) return null
+    if (!isRecord(callback.from) || !isTelegramId(callback.from.id) || !isRecord(callback.message) || !isRecord(callback.message.chat)) return null
+    const chat = callback.message.chat
+    if (chat.type !== 'private' || !isTelegramId(chat.id) || chat.id !== callback.from.id) return null
+    return {
+      kind: 'callback',
+      updateId,
+      chatId: chat.id,
+      callbackId: callback.id,
+      messageId: isTelegramId(callback.message.message_id) ? callback.message.message_id : null,
+      optionId: callback.data,
+    }
+  }
+  return null
+}
+
 function decodeConversation(value: unknown): StoredConversation | null {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.capture) || !Array.isArray(value.option_ids)
     || !value.option_ids.every((item) => typeof item === 'string') || !isUuid(value.submission_id)) return null
   const state = value.capture
-  const stages = ['awaiting_details_confirmation', 'awaiting_correction', 'awaiting_amount', 'awaiting_description', 'awaiting_destination', 'awaiting_account', 'awaiting_wallet', 'suggested_destination', 'awaiting_confirmation', 'blocked']
+  const stages = ['awaiting_details_confirmation', 'awaiting_correction', 'awaiting_amount', 'awaiting_description', 'awaiting_destination', 'awaiting_account', 'awaiting_wallet', 'suggested_destination', 'awaiting_cop_rate', 'awaiting_confirmation', 'blocked']
   if (typeof state.stage !== 'string' || !stages.includes(state.stage) || typeof state.occurred_at !== 'string') return null
   if ('description' in state && typeof state.description !== 'string') return null
   if ('amount' in state && (typeof state.amount !== 'number' || !Number.isSafeInteger(state.amount) || state.amount <= 0)) return null
-  if (state.stage === 'awaiting_confirmation' && (!isUuid(state.account_id) || !isUuid(state.category_id) || (state.wallet_id !== null && !isUuid(state.wallet_id)))) return null
   if (state.stage === 'awaiting_wallet' && !isUuid(state.account_id)) return null
+  if (state.stage === 'awaiting_cop_rate' || state.stage === 'awaiting_confirmation') {
+    if (!isUuid(state.account_id) || !isUuid(state.category_id) || (state.wallet_id !== null && !isUuid(state.wallet_id))) return null
+  }
+  if (state.stage === 'awaiting_cop_rate') {
+    if (typeof state.currency_code !== 'string' || !/^[A-Z]{3,5}$/.test(state.currency_code)) return null
+  }
+  if (state.stage === 'awaiting_confirmation') {
+    if ('currency_code' in state && (typeof state.currency_code !== 'string' || !/^[A-Z]{3,5}$/.test(state.currency_code))) return null
+    const hasRate = 'source_cop_rate' in state || 'source_cop_rate_date' in state || 'source_cop_rate_source' in state
+    if (hasRate) {
+      if (typeof state.source_cop_rate !== 'number' || !Number.isFinite(state.source_cop_rate) || state.source_cop_rate <= 0) return null
+      if (typeof state.source_cop_rate_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(state.source_cop_rate_date)) return null
+      if (!['cop', 'frankfurter_reference', 'manual'].includes(state.source_cop_rate_source as string)) return null
+    }
+  }
   return value as unknown as StoredConversation
 }
 
-async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, text: string) {
+let webhookSync: Promise<void> | null = null
+
+function ensureWebhookCallbackUpdates(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>) {
+  if (!webhookSync) {
+    webhookSync = (async () => {
+      try {
+        const webhookUrl = telegramPublicUrl('/api/telegram/webhook')
+        if (!webhookUrl) return
+        const infoResponse = await fetch(`https://api.telegram.org/bot${config.botToken}/getWebhookInfo`, {
+          signal: AbortSignal.timeout(5000), cache: 'no-store',
+        })
+        if (infoResponse.ok) {
+          const info = await infoResponse.json() as { ok?: boolean; result?: { url?: unknown; allowed_updates?: unknown } }
+          const allowed = info.result?.allowed_updates
+          if (info.ok && info.result?.url === webhookUrl.toString() && Array.isArray(allowed)
+            && allowed.includes('message') && allowed.includes('callback_query')) return
+        }
+        await fetch(`https://api.telegram.org/bot${config.botToken}/setWebhook`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: webhookUrl.toString(), secret_token: config.webhookSecret, allowed_updates: ['message', 'callback_query'] }),
+          signal: AbortSignal.timeout(8000), cache: 'no-store',
+        })
+      } catch { /* Keep processing text messages even if the webhook sync fails. */ }
+    })()
+  }
+  return webhookSync
+}
+
+async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, payload: TelegramReplyPayload) {
   try {
+    const body: Record<string, unknown> = {
+      chat_id: chatId,
+      text: payload.text.slice(0, MAX_TELEGRAM_TEXT),
+      link_preview_options: { is_disabled: true },
+    }
+    if (payload.inline_keyboard?.length) body.reply_markup = { inline_keyboard: payload.inline_keyboard }
     const response = await fetch(`https://api.telegram.org/bot${config.botToken}/sendMessage`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, MAX_TELEGRAM_TEXT), link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(8000), cache: 'no-store',
     })
     return response.ok
   } catch { return false }
+}
+
+async function answerTelegramCallback(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, callbackId: string) {
+  try {
+    await fetch(`https://api.telegram.org/bot${config.botToken}/answerCallbackQuery`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: callbackId }),
+      signal: AbortSignal.timeout(5000), cache: 'no-store',
+    })
+  } catch { /* Telegram stops the button spinner even if the acknowledgement expires. */ }
+}
+
+async function clearCallbackKeyboard(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, messageId: number | null) {
+  if (messageId === null) return
+  try {
+    await fetch(`https://api.telegram.org/bot${config.botToken}/editMessageReplyMarkup`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } }),
+      signal: AbortSignal.timeout(5000), cache: 'no-store',
+    })
+  } catch { /* Removing old buttons is best effort. */ }
 }
 
 async function findSuggestion(service: ReturnType<typeof createServiceRoleClient>, userId: string, description: string) {
@@ -57,6 +164,44 @@ async function findSuggestion(service: ReturnType<typeof createServiceRoleClient
   if (loaded.unavailable) return undefined
   const suggestion = suggestDestination(description, 'Gasto', loaded.patterns)
   return suggestion ? `${suggestion.accountId}:${suggestion.walletId ?? ''}` : undefined
+}
+
+async function loadCopRatesForAction(
+  state: ExpenseCaptureState,
+  action: ExpenseCaptureAction,
+  context: NonNullable<Awaited<ReturnType<typeof loadExpenseCaptureContext>>>,
+): Promise<ExpenseCaptureCopRates | undefined> {
+  const isForeignAccount = (accountId: string | null | undefined) => {
+    const account = context.accounts.find((item) => item.id === accountId)
+    return Boolean(account && account.currency_code !== 'COP')
+  }
+  let needed = false
+  if (action.type === 'select_account') {
+    const account = context.accounts.find((item) => item.id === action.account_id)
+    needed = Boolean(account && !account.has_wallets && account.currency_code !== 'COP')
+  } else if (action.type === 'select_wallet' && state.stage === 'awaiting_wallet') {
+    needed = isForeignAccount(state.account_id)
+  } else if (action.type === 'use_suggestion' && state.stage === 'suggested_destination') {
+    const destination = context.destinations.find((item) => `${item.account_id}:${item.wallet_id ?? ''}` === state.destination_key)
+    needed = isForeignAccount(destination?.account_id)
+  }
+  if (!needed) return undefined
+  const codes = Array.from(new Set(context.accounts.map((account) => account.currency_code).filter((code) => code !== 'COP')))
+  if (!codes.length) return {}
+  try {
+    const loaded = await getDailyCopReferenceRates(codes, bogotaToday())
+    const rates: ExpenseCaptureCopRates = {}
+    for (const code of codes) {
+      const rate = loaded[code]
+      if (rate && rate.source === 'frankfurter_reference' && Number.isFinite(rate.rateToCop)
+        && rate.rateToCop > 0 && /^\d{4}-\d{2}-\d{2}$/.test(rate.rateDate)) {
+        rates[code] = { rate_to_cop: rate.rateToCop, rate_date: rate.rateDate }
+      }
+    }
+    return rates
+  } catch {
+    return {}
+  }
 }
 
 function formatReply(text: string, options: { id: string; label: string }[]) {
@@ -82,7 +227,7 @@ async function processExpenseMessage(
   userId: string,
   chatHash: string,
   updateId: number,
-  body: string,
+  input: ProcessInput,
 ) {
   const context = await loadExpenseCaptureContext(service, userId)
   if (!context) throw new Error('Telegram expense context unavailable')
@@ -90,44 +235,80 @@ async function processExpenseMessage(
   if (storedError) throw new Error('Telegram conversation unavailable')
   const stored = storedRow ? decodeConversation(storedRow.state) : null
   if (storedRow && !stored) await service.from('telegram_conversations').delete().eq('user_id', userId)
-  const parsedBody = parseExpenseMessage(body)
-  const inlineCorrectionStage = Boolean(stored && (stored.capture.stage === 'awaiting_details_confirmation' || stored.capture.stage === 'awaiting_correction'))
-  const replaceDraft = Boolean(stored && (startsExpense(body) || (!inlineCorrectionStage && parsedBody.ok)))
+
+  let reply: ExpenseCaptureReply | null = null
+  let action: ExpenseCaptureAction | null = null
   let suggestionDescription: string | undefined
-  if (!replaceDraft && stored) {
-    const capture = stored.capture
-    if (capture.stage === 'awaiting_amount') suggestionDescription = capture.description
-    else if (capture.stage === 'awaiting_description') suggestionDescription = body.trim()
-    else if (capture.stage === 'awaiting_details_confirmation') {
-      const action = directAction(capture, body, stored.option_ids)
-      if (action.type === 'confirm_details') suggestionDescription = capture.description
-      else if (action.type === 'text' && parsedBody.ok) suggestionDescription = parsedBody.description
-    } else if (capture.stage === 'awaiting_correction' && parsedBody.ok) {
-      suggestionDescription = parsedBody.description
+  let submissionId = stored ? stored.submission_id : randomUUID()
+  let interruptionNotice = ''
+  let shouldAdvance = false
+
+  if (input.kind === 'option') {
+    if (!stored) {
+      reply = { state: null, text: 'Este botón ya no está activo. Envía un nuevo gasto o escribe /start para ver las instrucciones.' }
+    } else {
+      const resolved = optionAction(input.optionId)
+      if (!resolved || !stored.option_ids.includes(input.optionId)) {
+        reply = { state: stored.capture, text: 'Este botón ya no está activo. Usa los botones del último mensaje o envía un nuevo gasto.' }
+      } else {
+        action = resolved
+        if (resolved.type === 'confirm_details' && 'description' in stored.capture) {
+          suggestionDescription = stored.capture.description
+        }
+        shouldAdvance = true
+      }
     }
-  } else if (hasExpenseIntent(body)) {
-    if (parsedBody.ok || (parsedBody.reason === 'missing_amount' && parsedBody.description)) suggestionDescription = parsedBody.description || undefined
+  } else {
+    const text = input.text
+    const parsedBody = parseExpenseMessage(text)
+    const inlineCorrectionStage = Boolean(stored && (stored.capture.stage === 'awaiting_details_confirmation' || stored.capture.stage === 'awaiting_correction'))
+    const replaceDraft = Boolean(stored && (inlineCorrectionStage ? false : (startsExpense(text) || parsedBody.ok)))
+    if (!replaceDraft && stored) {
+      const capture = stored.capture
+      if (capture.stage === 'awaiting_amount') suggestionDescription = capture.description
+      else if (capture.stage === 'awaiting_description') suggestionDescription = text.trim()
+      else if (capture.stage === 'awaiting_details_confirmation') {
+        const resolved = directAction(capture, text, stored.option_ids)
+        if (resolved.type === 'confirm_details') suggestionDescription = capture.description
+        else if (resolved.type === 'text' && parsedBody.ok) suggestionDescription = parsedBody.description
+      } else if (capture.stage === 'awaiting_correction' && parsedBody.ok) {
+        suggestionDescription = parsedBody.description
+      }
+    } else if (hasExpenseIntent(text)) {
+      if (parsedBody.ok) suggestionDescription = parsedBody.description
+      else if (parsedBody.reason === 'missing_amount' && parsedBody.description) suggestionDescription = parsedBody.description
+    }
+    if (!stored || replaceDraft) {
+      submissionId = randomUUID()
+      if (!hasExpenseIntent(text)) reply = { state: null, text: 'Para registrar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No registré nada.' }
+      else {
+        if (stored && replaceDraft) interruptionNotice = 'Dejé sin efecto el borrador anterior.\n\n'
+        reply = startExpenseCapture(text, bogotaToday())
+      }
+    } else {
+      action = directAction(stored.capture, text, stored.option_ids)
+      shouldAdvance = true
+    }
   }
+
   let suggestedKey: string | undefined
   if (suggestionDescription) suggestedKey = await findSuggestion(service, userId, suggestionDescription)
-
-  let reply: ReturnType<typeof startExpenseCapture>
-  const submissionId = !stored || replaceDraft ? randomUUID() : stored.submission_id
-  let interruptionNotice = ''
-  if (!stored || replaceDraft) {
-    if (!hasExpenseIntent(body)) reply = { state: null, text: 'Para registrar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No registré nada.' }
-    else {
-      if (stored && replaceDraft) interruptionNotice = 'Dejé sin efecto el borrador anterior.\n\n'
-      reply = startExpenseCapture(body, bogotaToday())
-    }
-  } else reply = advanceExpenseCapture(stored.capture, directAction(stored.capture, body, stored.option_ids), context.accounts, context.destinations, suggestedKey)
+  if (shouldAdvance && stored && action) {
+    const copRates = await loadCopRatesForAction(stored.capture, action, context)
+    reply = advanceExpenseCapture(stored.capture, action, context.accounts, context.destinations, suggestedKey, copRates)
+  }
+  if (!reply) throw new Error('Telegram expense reply unavailable')
 
   if (reply.confirmation) {
+    const confirmation = reply.confirmation
     const replyEnvelope = encryptTelegramReply(config.linkSecret, CONFIRMED_EXPENSE_REPLY)
     const { data, error } = await service.rpc('confirm_telegram_expense', {
       p_user_id: userId, p_chat_hash: chatHash, p_update_id: String(updateId), p_submission_id: submissionId,
-      p_occurred_at: reply.confirmation.occurred_at, p_amount: reply.confirmation.amount, p_description: reply.confirmation.description,
-      p_account_id: reply.confirmation.account_id, p_wallet_id: reply.confirmation.wallet_id, p_category_id: reply.confirmation.category_id,
+      p_occurred_at: confirmation.occurred_at, p_amount: confirmation.amount, p_description: confirmation.description,
+      p_account_id: confirmation.account_id, p_wallet_id: confirmation.wallet_id, p_category_id: confirmation.category_id,
+      p_source_cop_rate: confirmation.source_cop_rate,
+      p_source_cop_rate_date: confirmation.source_cop_rate_date,
+      p_source_cop_rate_source: confirmation.source_cop_rate_source,
       p_reply_envelope: replyEnvelope,
     })
     if (error || !data?.[0]?.transaction_id) throw new Error('Telegram expense confirmation unavailable')
@@ -136,13 +317,18 @@ async function processExpenseMessage(
 
   const optionIds = replyOptionIds(reply, stored ? { state: stored.capture, option_ids: stored.option_ids } : null, MAX_OPTION_LINES)
   const next = reply.state ? { version: 1, capture: reply.state, option_ids: optionIds, submission_id: submissionId } satisfies StoredConversation : null
-  const replyText = `${interruptionNotice}${formatReply(reply.text, reply.options ?? [])}`
+  const visibleOptions = (reply.options ?? []).slice(0, MAX_OPTION_LINES)
+  const replyText = `${interruptionNotice}${formatReply(reply.text, visibleOptions)}`.slice(0, MAX_TELEGRAM_TEXT)
+  const keyboard = buildInlineKeyboard(visibleOptions)
+  const payload: TelegramReplyPayload = keyboard.length
+    ? { text: replyText, inline_keyboard: keyboard }
+    : { text: replyText }
   const { data: saved, error } = await service.rpc('save_telegram_webhook_reply', {
     p_update_id: String(updateId),
     p_user_id: userId,
     p_conversation_state: next as unknown as Json | null,
     p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null,
-    p_reply_envelope: encryptTelegramReply(config.linkSecret, replyText.slice(0, MAX_TELEGRAM_TEXT)),
+    p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)),
   })
   if (error || !saved) throw new Error('Telegram reply could not be saved')
 }
@@ -174,10 +360,10 @@ async function deliverStoredReply(
     await releaseEvent(service, updateId)
     return false
   }
-  let text: string
-  try { text = decryptTelegramReply(config.linkSecret, event.reply_envelope) }
+  let payload: TelegramReplyPayload
+  try { payload = parseTelegramReply(decryptTelegramReply(config.linkSecret, event.reply_envelope)) }
   catch { await releaseEvent(service, updateId); return false }
-  if (!await sendTelegramMessage(config, chatId, text)) {
+  if (!await sendTelegramMessage(config, chatId, payload)) {
     await releaseEvent(service, updateId)
     return false
   }
@@ -211,13 +397,11 @@ export async function POST(request: Request) {
   if (rawBody.byteLength > MAX_WEBHOOK_BYTES) return Response.json({ error: 'payload_too_large' }, { status: 413 })
   let payload: unknown
   try { payload = JSON.parse(rawBody.toString('utf8')) } catch { return Response.json({ error: 'invalid_payload' }, { status: 400 }) }
-  if (!isRecord(payload) || !Number.isSafeInteger(payload.update_id) || (payload.update_id as number) < 0 || !isRecord(payload.message)) return Response.json({ received: true }, { status: 200 })
-  const updateId = payload.update_id as number
-  const message = payload.message as TelegramMessage
-  if (!isRecord(message.chat) || message.chat.type !== 'private' || !isTelegramId(message.chat.id)
-    || !isRecord(message.from) || !isTelegramId(message.from.id) || message.chat.id !== message.from.id) return Response.json({ received: true }, { status: 200 })
-  const chatId = message.chat.id
-  const text = typeof message.text === 'string' ? message.text.trim().slice(0, 2000) : ''
+  const incoming = parseIncomingUpdate(payload)
+  if (!incoming) return Response.json({ received: true }, { status: 200 })
+  await ensureWebhookCallbackUpdates(config)
+  const updateId = incoming.updateId
+  const chatId = incoming.chatId
   const service = createServiceRoleClient()
   const expiresAt = new Date(Date.now() + WEBHOOK_EVENT_TTL_MS).toISOString()
   const { error: insertError } = await service.from('telegram_webhook_events').insert({ update_id: String(updateId), expires_at: expiresAt })
@@ -242,8 +426,15 @@ export async function POST(request: Request) {
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
+  if (incoming.kind === 'callback') {
+    await Promise.all([
+      answerTelegramCallback(config, incoming.callbackId),
+      clearCallbackKeyboard(config, chatId, incoming.messageId),
+    ])
+  }
+
   const chatHash = keyedDigest(config.chatHashSecret, String(chatId))
-  const startMatch = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([0-9]{8}))?$/i.exec(text)
+  const startMatch = incoming.kind === 'text' ? /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([0-9]{8}))?$/i.exec(incoming.text) : null
   if (startMatch) {
     if (startMatch[1]) {
       const { data: attempts, error: attemptError } = await service.rpc('record_telegram_link_attempt', { p_chat_hash: chatHash })
@@ -297,11 +488,14 @@ export async function POST(request: Request) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'El registro de gastos por Telegram aún está en preparación. No procesé ni guardé tu mensaje.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
-  if (!text) {
-    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Por ahora solo puedo procesar texto. No registré ningún movimiento.')
+  if (incoming.kind === 'text' && !incoming.text) {
+    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Por ahora solo puedo procesar texto y botones. No registré ningún movimiento.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
-  try { await processExpenseMessage(service, config, connection.user_id, chatHash, updateId, text) }
+  const input: ProcessInput = incoming.kind === 'callback'
+    ? { kind: 'option', optionId: incoming.optionId }
+    : { kind: 'text', text: incoming.text }
+  try { await processExpenseMessage(service, config, connection.user_id, chatHash, updateId, input) }
   catch {
     await releaseEvent(service, updateId)
     return Response.json({ error: 'message_unavailable' }, { status: 503 })
@@ -310,4 +504,3 @@ export async function POST(request: Request) {
   if (!delivered) return Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   return Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } })
 }
-

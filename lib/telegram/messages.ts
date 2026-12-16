@@ -6,7 +6,7 @@ export function telegramWelcomeMessage(captureEnabled: boolean) {
 Cómo registrar un gasto:
 1. Envía el monto y la descripción, por ejemplo: «Gasté 10000 en almuerzo» o simplemente «10000 en almuerzo».
 2. Confirma o corrige el monto y la descripción.
-3. Elige la cuenta o el bolsillo donde salió el dinero.
+3. Elige la cuenta o el bolsillo donde salió el dinero; puedes tocar los botones de las opciones.
 4. Revisa el resumen final y confirma para guardarlo.
 
 Solo se registra cuando confirmas. Escribe «cancelar» para descartar el borrador.
