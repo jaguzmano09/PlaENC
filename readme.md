@@ -586,14 +586,17 @@ only letters, digits, `-` and `_`, because Telegram validates that value as a
 header.
 
 Linking uses the official Telegram Login Widget, which authenticates the chat
-and redirects back to `/api/telegram/login`; users never type a code or command.
-Before the widget works, register the production origin for the bot with
-`@BotFather` using `/setdomain plaenc.vercel.app` (or the alternative production
-domain `control-de-gastos-personales-nine.vercel.app`). The app registers the
-webhook from itself and builds the login URL from `NEXT_PUBLIC_SITE_URL`, so
-linking only works on those two hosts; local development cannot complete a link.
-The `20261216000000_telegram_login_widget.sql` migration adds the consent and
-link RPCs used by the widget.
+and redirects back to `/api/telegram/login`; the normal flow never requires a
+code or command. Inside the widget step, a collapsed fallback lets members whose
+Telegram client cannot receive the login code generate a one-time code and send
+`/start <code>` to the private bot chat. Before the widget works, register the
+production origin for the bot with `@BotFather` using
+`/setdomain plaenc.vercel.app` (or the alternative production domain
+`control-de-gastos-personales-nine.vercel.app`). The app registers the webhook
+from itself and builds the login URL from `NEXT_PUBLIC_SITE_URL`, so linking only
+works on those two hosts; local development cannot complete a link. The
+`20261216000000_telegram_login_widget.sql` migration adds the consent and link
+RPCs used by the widget.
 
 Register both production Gmail OAuth callback URLs in the Google OAuth client:
 `https://plaenc.vercel.app/api/gmail/callback` and

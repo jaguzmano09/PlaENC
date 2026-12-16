@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { recordTelegramConsent, unlinkTelegram } from '@/lib/actions/telegram-linking'
+import { recordTelegramConsent, startTelegramLinkCode, unlinkTelegram } from '@/lib/actions/telegram-linking'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 
 const STATUS_MESSAGES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
@@ -65,6 +65,8 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
   const [ready, setReady] = useState(false)
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
+  const [codeLink, setCodeLink] = useState<{ code: string; expiresAt: string; botLink: string } | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('telegram')
@@ -88,12 +90,33 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
     setNotice(null)
   }
 
+  async function createCodeLink() {
+    if (busy) return
+    setBusy(true); setMessage('')
+    const result = await startTelegramLinkCode(TELEGRAM_CONSENT_VERSION)
+    setBusy(false)
+    if (!result.ok) { setMessage(result.message); return }
+    setCodeLink({ code: result.code, expiresAt: result.expiresAt, botLink: result.botLink })
+    setCopied(false)
+  }
+
+  async function copyCodeCommand() {
+    if (!codeLink) return
+    try {
+      await navigator.clipboard.writeText(`/start ${codeLink.code}`)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 4000)
+    } catch {
+      setMessage('No pudimos copiar el comando. Escríbelo manualmente en el chat.')
+    }
+  }
+
   async function disconnect() {
     if (busy) return
     setBusy(true); setMessage('')
     const result = await unlinkTelegram()
     setBusy(false); setMessage(result.message)
-    if (result.ok) { setReady(false); window.location.reload() }
+    if (result.ok) { setReady(false); setCodeLink(null); window.location.reload() }
   }
 
   const consentCurrent = consentVersion === TELEGRAM_CONSENT_VERSION
@@ -160,6 +183,23 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
             </div>
             <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
             {expiresAt && <p className="mt-2 text-xs leading-5 text-ledger-muted">Esta autorización es válida hasta las {new Date(expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Si vence, vuelve a aceptar el aviso.</p>}
+            {botUsername && <details className="mt-4 rounded-lg border border-ledger-line bg-ledger-paper/60 px-3 py-3">
+              <summary className="cursor-pointer text-sm font-medium text-ledger-text">¿No te llega el código de Telegram?</summary>
+              <p className="mt-2 text-xs leading-5 text-ledger-muted">Si Telegram no envía el código de inicio de sesión por SMS o en la app, genera un código temporal y envíalo en el chat privado del bot.</p>
+              {codeLink
+                ? <div className="mt-3">
+                  <p className="text-xs leading-5 text-ledger-muted">Escribe o pega este comando en el chat privado de @{botUsername} antes de las {new Date(codeLink.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}:</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <code className="rounded bg-white px-2 py-1 font-mono text-sm tabular-nums text-ledger-text">/start {codeLink.code}</code>
+                    <button type="button" className="btn btn-secondary min-h-11" onClick={copyCodeCommand}>{copied ? 'Copiado' : 'Copiar comando'}</button>
+                  </div>
+                  <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={codeLink.botLink} target="_blank" rel="noopener noreferrer">Abrir chat del bot</a>
+                  <p className="mt-2 text-xs leading-5 text-ledger-muted">Abre el bot y envía el comando; el bot confirmará la vinculación en el chat. Si el chat con el bot ya estaba abierto, el botón solo abre la conversación: escribe el comando manualmente.</p>
+                  <button type="button" className="btn btn-secondary mt-2 min-h-11 w-full sm:w-auto" onClick={createCodeLink} disabled={busy}>{busy ? 'Generando…' : 'Generar otro código'}</button>
+                  <p className="mt-2 text-xs leading-5 text-ledger-muted">El código es de un solo uso. No lo compartas ni envíes capturas de esta pantalla.</p>
+                </div>
+                : <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={createCodeLink} disabled={busy}>{busy ? 'Generando…' : 'Generar código para el chat'}</button>}
+            </details>}
           </div>}
       </> : <p className="rounded-lg border border-dashed border-black/10 bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
         La vinculación aún no está disponible para esta cuenta. Vuelve a intentarlo más tarde.
