@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getTelegramConfiguration, keyedDigest } from '@/lib/telegram/security'
+import { sendTelegramWelcome } from '@/lib/telegram/messages'
 import { verifyTelegramWebAppInitData } from '@/lib/telegram/webapp'
 
 export const runtime = 'nodejs'
@@ -42,7 +43,10 @@ export async function POST(request: Request) {
     console.error('telegram_webapp_link_rpc_failed')
     return json({ ok: false, status: 'unavailable' }, 503)
   }
-  if (data === 'linked') return json({ ok: true, status: 'linked' })
+  if (data === 'linked') {
+    await sendTelegramWelcome(config.botToken, verification.userId, config.expenseCaptureEnabled)
+    return json({ ok: true, status: 'linked' })
+  }
   if (data === 'chat_in_use') return json({ ok: false, status: 'chat_in_use' }, 409)
   if (data === 'account_already_linked') return json({ ok: false, status: 'account_already_linked' }, 409)
   return json({ ok: false, status: 'invalid' }, 400)

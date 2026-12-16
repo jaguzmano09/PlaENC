@@ -1,5 +1,6 @@
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { getTelegramConfiguration, keyedDigest } from '@/lib/telegram/security'
+import { sendTelegramWelcome } from '@/lib/telegram/messages'
 import { verifyTelegramLogin } from '@/lib/telegram/login'
 
 export const runtime = 'nodejs'
@@ -27,7 +28,10 @@ export async function GET(request: Request) {
     p_chat_hash: chatHash,
   })
   if (error) return redirectWith('unavailable')
-  if (data === 'linked') return redirectWith('linked')
+  if (data === 'linked') {
+    await sendTelegramWelcome(config.botToken, verification.userId, config.expenseCaptureEnabled)
+    return redirectWith('linked')
+  }
   if (data === 'chat_in_use') return redirectWith('chat_in_use')
   if (data === 'no_consent') return redirectWith('consent')
   return redirectWith('invalid')

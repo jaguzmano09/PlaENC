@@ -3,9 +3,11 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { loadSuggestionsForOwner } from '@/lib/categorization/load'
 import { suggestDestination } from '@/lib/categorization/destination-suggestions'
 import { advanceExpenseCapture, directAction, hasExpenseIntent, replyOptionIds, startExpenseCapture, startsExpense, type ExpenseCaptureState } from '@/lib/expense-capture/conversation'
+import { parseExpenseMessage } from '@/lib/expense-capture/expense-message'
 import { bogotaToday, loadExpenseCaptureContext } from '@/lib/expense-capture/context'
 import { keyedDigest, getTelegramConfiguration, constantTimeTextEqual } from '@/lib/telegram/security'
 import { decryptTelegramReply, encryptTelegramReply } from '@/lib/telegram/reply-cache'
+import { telegramWelcomeMessage } from '@/lib/telegram/messages'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 import type { Json } from '@/lib/types/database.types'
 
@@ -30,7 +32,7 @@ function decodeConversation(value: unknown): StoredConversation | null {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.capture) || !Array.isArray(value.option_ids)
     || !value.option_ids.every((item) => typeof item === 'string') || !isUuid(value.submission_id)) return null
   const state = value.capture
-  const stages = ['awaiting_amount', 'awaiting_description', 'awaiting_destination', 'awaiting_account', 'awaiting_wallet', 'suggested_destination', 'awaiting_confirmation', 'blocked']
+  const stages = ['awaiting_details_confirmation', 'awaiting_correction', 'awaiting_amount', 'awaiting_description', 'awaiting_destination', 'awaiting_account', 'awaiting_wallet', 'suggested_destination', 'awaiting_confirmation', 'blocked']
   if (typeof state.stage !== 'string' || !stages.includes(state.stage) || typeof state.occurred_at !== 'string') return null
   if ('description' in state && typeof state.description !== 'string') return null
   if ('amount' in state && (typeof state.amount !== 'number' || !Number.isSafeInteger(state.amount) || state.amount <= 0)) return null
@@ -88,15 +90,26 @@ async function processExpenseMessage(
   if (storedError) throw new Error('Telegram conversation unavailable')
   const stored = storedRow ? decodeConversation(storedRow.state) : null
   if (storedRow && !stored) await service.from('telegram_conversations').delete().eq('user_id', userId)
-  const replaceDraft = Boolean(stored && startsExpense(body))
-  const suggestionDescription = replaceDraft ? undefined : stored?.capture.stage === 'awaiting_amount' ? stored.capture.description : stored?.capture.stage === 'awaiting_description' ? body.trim() : undefined
-  const parsedForSuggestion = (!stored || replaceDraft) && hasExpenseIntent(body) ? body : ''
+  const parsedBody = parseExpenseMessage(body)
+  const inlineCorrectionStage = Boolean(stored && (stored.capture.stage === 'awaiting_details_confirmation' || stored.capture.stage === 'awaiting_correction'))
+  const replaceDraft = Boolean(stored && (startsExpense(body) || (!inlineCorrectionStage && parsedBody.ok)))
+  let suggestionDescription: string | undefined
+  if (!replaceDraft && stored) {
+    const capture = stored.capture
+    if (capture.stage === 'awaiting_amount') suggestionDescription = capture.description
+    else if (capture.stage === 'awaiting_description') suggestionDescription = body.trim()
+    else if (capture.stage === 'awaiting_details_confirmation') {
+      const action = directAction(capture, body, stored.option_ids)
+      if (action.type === 'confirm_details') suggestionDescription = capture.description
+      else if (action.type === 'text' && parsedBody.ok) suggestionDescription = parsedBody.description
+    } else if (capture.stage === 'awaiting_correction' && parsedBody.ok) {
+      suggestionDescription = parsedBody.description
+    }
+  } else if (hasExpenseIntent(body)) {
+    if (parsedBody.ok || (parsedBody.reason === 'missing_amount' && parsedBody.description)) suggestionDescription = parsedBody.description || undefined
+  }
   let suggestedKey: string | undefined
   if (suggestionDescription) suggestedKey = await findSuggestion(service, userId, suggestionDescription)
-  else if (parsedForSuggestion) {
-    const parsed = startExpenseCapture(parsedForSuggestion, bogotaToday(), [], [])
-    if (parsed.state && 'description' in parsed.state && parsed.state.description) suggestedKey = await findSuggestion(service, userId, parsed.state.description)
-  }
 
   let reply: ReturnType<typeof startExpenseCapture>
   const submissionId = !stored || replaceDraft ? randomUUID() : stored.submission_id
@@ -105,7 +118,7 @@ async function processExpenseMessage(
     if (!hasExpenseIntent(body)) reply = { state: null, text: 'Para registrar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No registré nada.' }
     else {
       if (stored && replaceDraft) interruptionNotice = 'Dejé sin efecto el borrador anterior.\n\n'
-      reply = startExpenseCapture(body, bogotaToday(), context.accounts, context.destinations, suggestedKey)
+      reply = startExpenseCapture(body, bogotaToday())
     }
   } else reply = advanceExpenseCapture(stored.capture, directAction(stored.capture, body, stored.option_ids), context.accounts, context.destinations, suggestedKey)
 
@@ -245,7 +258,7 @@ export async function POST(request: Request) {
           const { data: connection, error: connectionError } = await service.from('telegram_connections').select('user_id').eq('chat_hash', chatHash).maybeSingle()
           if (connectionError || !connection?.user_id) { await releaseEvent(service, updateId); return Response.json({ error: 'link_unavailable' }, { status: 503 }) }
           replyUserId = connection.user_id
-          replyText = 'Telegram quedó vinculado a PlaENC. Para preparar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No se guardará nada hasta que confirmes el resumen.'
+          replyText = telegramWelcomeMessage(config.expenseCaptureEnabled)
         } else replyText = 'No pude vincular esta cuenta. El código puede haber vencido, ser incorrecto o ya estar usado. Vuelve a vincular desde el Centro de revisión en PlaENC.'
       } else replyText = 'Se alcanzó el límite temporal de intentos. Espera una hora y solicita otro enlace desde PlaENC.'
       const delivered = await respondToWebhook(service, config, updateId, chatId, replyUserId, replyText)
@@ -263,9 +276,7 @@ export async function POST(request: Request) {
     if (ownerError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
     const linkedMessage = existing.consent_version !== TELEGRAM_CONSENT_VERSION
       ? 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.'
-      : !config.expenseCaptureEnabled
-        ? 'Tu cuenta ya está vinculada a PlaENC. El registro de gastos por Telegram aún está en preparación.'
-        : 'Hola. Tu cuenta ya está vinculada a PlaENC. Para preparar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No se guardará nada hasta que confirmes el resumen.'
+      : telegramWelcomeMessage(config.expenseCaptureEnabled)
     const delivered = await respondToWebhook(service, config, updateId, chatId, existing.user_id, linkedMessage)
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }

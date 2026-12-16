@@ -9,6 +9,7 @@ const accounts: ExpenseCaptureAccount[] = [
 ]
 const destinations: ExpenseCaptureDestination[] = [
   { account_id: 'account-dale', wallet_id: 'wallet-market', wallet_name: 'Mercado', category_id: 'category-market', category_name: 'Mercado', budget_assigned: true },
+  { account_id: 'account-dale', wallet_id: 'wallet-savings', wallet_name: 'Ahorros', category_id: 'category-other', category_name: 'Otros', budget_assigned: false },
   { account_id: 'account-cash', wallet_id: null, wallet_name: null, category_id: 'category-other', category_name: 'Otros', budget_assigned: false },
 ]
 
@@ -22,14 +23,71 @@ describe('Telegram expense message parsing and review', () => {
     assert.deepEqual(parseExpenseMessage('pollo para el almuerzo'), { ok: false, reason: 'missing_amount', description: 'pollo para el almuerzo' })
   })
 
-  test('requires an eligible, budgeted location and explicit final confirmation', () => {
-    const first = startExpenseCapture('Gasté 1800 en almuerzo', '2026-12-14', accounts, destinations)
-    assert.equal(first.state?.stage, 'awaiting_account')
-    assert.deepEqual(first.options?.map((item) => item.id), ['account:account-dale'])
+  test('treats a bare amount followed by a description as an expense and asks for immediate confirmation', () => {
+    const first = startExpenseCapture('10000 en almuerzo', '2026-12-14')
+    assert.equal(first.state?.stage, 'awaiting_details_confirmation')
+    assert.equal(first.state?.amount, 10000)
+    assert.equal(first.state?.description, 'almuerzo')
+    assert.match(first.text, /Gasto: \$10\.000 COP/)
+    assert.match(first.text, /Descripción: almuerzo/)
+    assert.match(first.text, /¿Es correcto\?/)
+    assert.equal(first.confirmation, undefined)
+  })
 
-    const account = advanceExpenseCapture(first.state!, { type: 'select_account', account_id: 'account-dale' }, accounts, destinations)
+  test('completes missing amount or description before showing the summary', () => {
+    const missingDescription = startExpenseCapture('Gasté 1800', '2026-12-14')
+    assert.equal(missingDescription.state?.stage, 'awaiting_description')
+    const withDescription = advanceExpenseCapture(missingDescription.state!, { type: 'text', text: 'almuerzo' }, accounts, destinations)
+    assert.equal(withDescription.state?.stage, 'awaiting_details_confirmation')
+    assert.equal(withDescription.state?.amount, 1800)
+
+    const missingAmount = startExpenseCapture('almuerzo', '2026-12-14')
+    assert.equal(missingAmount.state?.stage, 'awaiting_amount')
+    const withAmount = advanceExpenseCapture(missingAmount.state!, { type: 'text', text: '1800' }, accounts, destinations)
+    assert.equal(withAmount.state?.stage, 'awaiting_details_confirmation')
+    assert.equal(withAmount.state?.description, 'almuerzo')
+  })
+
+  test('lets the member correct the details before choosing a destination', () => {
+    const first = startExpenseCapture('10000 en almuerzo', '2026-12-14')
+    const editAction = directAction(first.state!, 'no', first.options!.map((option) => option.id))
+    assert.deepEqual(editAction, { type: 'edit_details' })
+    const edit = advanceExpenseCapture(first.state!, editAction, accounts, destinations)
+    assert.equal(edit.state?.stage, 'awaiting_correction')
+    const corrected = advanceExpenseCapture(edit.state!, { type: 'text', text: '12000 en almuerzo ejecutivo' }, accounts, destinations)
+    assert.equal(corrected.state?.stage, 'awaiting_details_confirmation')
+    assert.equal(corrected.state?.amount, 12000)
+    assert.equal(corrected.state?.description, 'almuerzo ejecutivo')
+    const confirmed = advanceExpenseCapture(corrected.state!, { type: 'confirm_details' }, accounts, destinations)
+    assert.equal(confirmed.state?.stage, 'awaiting_account')
+  })
+
+  test('lists every account and explains why an unfunded destination cannot be used', () => {
+    const first = startExpenseCapture('Gasté 1800 en almuerzo', '2026-12-14')
+    const details = advanceExpenseCapture(first.state!, { type: 'confirm_details' }, accounts, destinations)
+    assert.equal(details.state?.stage, 'awaiting_account')
+    assert.deepEqual(details.options?.map((item) => item.id), ['account:account-dale', 'account:account-cash'])
+
+    const cash = advanceExpenseCapture(details.state!, { type: 'select_account', account_id: 'account-cash' }, accounts, destinations)
+    assert.equal(cash.state?.stage, 'awaiting_account')
+    assert.match(cash.text, /no tiene presupuesto asignado para este mes/)
+    assert.deepEqual(cash.options?.map((item) => item.id), ['account:account-dale', 'account:account-cash'])
+    assert.equal(cash.confirmation, undefined)
+  })
+
+  test('lists every wallet and keeps the draft when a wallet is not eligible', () => {
+    const first = startExpenseCapture('Gasté 1800 en almuerzo', '2026-12-14')
+    const details = advanceExpenseCapture(first.state!, { type: 'confirm_details' }, accounts, destinations)
+    const account = advanceExpenseCapture(details.state!, { type: 'select_account', account_id: 'account-dale' }, accounts, destinations)
     assert.equal(account.state?.stage, 'awaiting_wallet')
-    const wallet = advanceExpenseCapture(account.state!, { type: 'select_wallet', wallet_id: 'wallet-market' }, accounts, destinations)
+    assert.deepEqual(account.options?.map((item) => item.id), ['wallet:wallet-market', 'wallet:wallet-savings'])
+
+    const unfunded = advanceExpenseCapture(account.state!, { type: 'select_wallet', wallet_id: 'wallet-savings' }, accounts, destinations)
+    assert.equal(unfunded.state?.stage, 'awaiting_wallet')
+    assert.match(unfunded.text, /no tiene presupuesto asignado para este mes/)
+    assert.deepEqual(unfunded.options?.map((item) => item.id), ['wallet:wallet-market', 'wallet:wallet-savings'])
+
+    const wallet = advanceExpenseCapture(unfunded.state!, { type: 'select_wallet', wallet_id: 'wallet-market' }, accounts, destinations)
     assert.equal(wallet.state?.stage, 'awaiting_confirmation')
     assert.equal(wallet.confirmation, undefined)
 
@@ -40,7 +98,7 @@ describe('Telegram expense message parsing and review', () => {
   })
 
   test('cancel clears the draft without producing a confirmation', () => {
-    const first = startExpenseCapture('Gasté 1800 en almuerzo', '2026-12-14', accounts, destinations)
+    const first = startExpenseCapture('Gasté 1800 en almuerzo', '2026-12-14')
     const canceled = advanceExpenseCapture(first.state!, { type: 'cancel' }, accounts, destinations)
     assert.equal(canceled.state, null)
     assert.equal(canceled.confirmation, undefined)

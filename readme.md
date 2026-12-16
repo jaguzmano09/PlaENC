@@ -89,7 +89,7 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Telegram expense capture (implemented; disabled pending release checks)
 
-The deterministic Telegram flow is implemented for COP expenses, with an explicit destination choice and final confirmation. Linking and expense capture are separate, default-off Production gates. The Telegram migration is applied, but live bot/webhook behavior and synthetic database isolation/retry scenarios still need verification. The privacy page describes the data flow and retention before the feature can be enabled. Do not send financial information to a PlaENC bot until Settings announces availability. WhatsApp was deferred; its application integration was removed while historical migrations remain.
+The deterministic Telegram flow is implemented for COP expenses. A message such as `Gasté 10000 en almuerzo` or a bare `10000 en almuerzo` first shows the amount and description for confirmation or correction, then lists every active COP account and pocket (explaining when a destination lacks an assigned category or monthly budget), and finally requires explicit confirmation. `/start` and successful linking show a welcome message with usage instructions. Linking and expense capture are separate, default-off Production gates. The Telegram migration is applied, while synthetic database isolation/retry scenarios still need verification. The privacy page describes the data flow and retention before the feature can be enabled. Do not send financial information to a PlaENC bot until Settings announces availability. WhatsApp was deferred; its application integration was removed while historical migrations remain.
 
 ### Investment portfolio
 
@@ -600,8 +600,9 @@ consent window. Configure the production domain with `@BotFather`:
   App.
 
 Once a chat is linked, the connection card in PlaENC opens the private bot chat
-directly (`https://t.me/<bot>`), and `/start` reports the current link state
-instead of asking the member to link again.
+directly (`https://t.me/<bot>`), linking sends a welcome message with usage
+instructions, and `/start` repeats the welcome instead of asking the member to
+link again.
 
 The app registers the webhook from itself and builds its URLs from
 `NEXT_PUBLIC_SITE_URL`, so linking only works on those two hosts; local

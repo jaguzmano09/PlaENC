@@ -1,0 +1,28 @@
+import 'server-only'
+
+export function telegramWelcomeMessage(captureEnabled: boolean) {
+  const instructions = `¡Hola! Tu cuenta de Telegram ya está vinculada a PlaENC.
+
+Cómo registrar un gasto:
+1. Envía el monto y la descripción, por ejemplo: «Gasté 10000 en almuerzo» o simplemente «10000 en almuerzo».
+2. Confirma o corrige el monto y la descripción.
+3. Elige la cuenta o el bolsillo donde salió el dinero.
+4. Revisa el resumen final y confirma para guardarlo.
+
+Solo se registra cuando confirmas. Escribe «cancelar» para descartar el borrador.
+Los mensajes a bots no tienen cifrado de extremo a extremo: no envíes contraseñas, códigos ni datos de tarjetas.`
+  return captureEnabled
+    ? instructions
+    : `${instructions}\n\nEl registro de gastos por Telegram está temporalmente en preparación; tus mensajes todavía no se guardarán.`
+}
+
+export async function sendTelegramWelcome(botToken: string, chatId: number | string, captureEnabled: boolean) {
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: telegramWelcomeMessage(captureEnabled), link_preview_options: { is_disabled: true } }),
+      signal: AbortSignal.timeout(5000), cache: 'no-store',
+    })
+    return response.ok
+  } catch { return false }
+}
