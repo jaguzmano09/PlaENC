@@ -565,6 +565,28 @@ CRON_SECRET=your_cron_secret
 OAuth variables are required for the email integration, and `CRON_SECRET` is
 required by the scheduled endpoints.
 
+Telegram expense capture is optional. Configure every variable below; while any
+one is missing or invalid the feature stays off:
+
+```env
+TELEGRAM_BOT_TOKEN=your_bot_token_from_botfather
+TELEGRAM_BOT_USERNAME=your_bot_username_without_at
+TELEGRAM_WEBHOOK_SECRET=32_to_256_url_safe_characters
+TELEGRAM_LINK_SECRET=32_or_more_characters
+TELEGRAM_CHAT_HASH_SECRET=32_or_more_characters
+TELEGRAM_LINKING_ENABLED=false
+TELEGRAM_EXPENSE_CAPTURE_ENABLED=false
+```
+
+`TELEGRAM_LINKING_ENABLED` is the master switch. While it is not `true`, the
+webhook acknowledges every update without processing it and the app hides the
+linking form. `TELEGRAM_EXPENSE_CAPTURE_ENABLED` also requires linking to be
+enabled and only turns on expense capture. `TELEGRAM_WEBHOOK_SECRET` may contain
+only letters, digits, `-` and `_`, because Telegram validates that value as a
+header. Linking registers the production webhook from the app itself, so it only
+works for `plaenc.vercel.app` and `control-de-gastos-personales-nine.vercel.app`;
+local development cannot complete a link.
+
 Register both production Gmail OAuth callback URLs in the Google OAuth client:
 `https://plaenc.vercel.app/api/gmail/callback` and
 `https://control-de-gastos-personales-nine.vercel.app/api/gmail/callback`.

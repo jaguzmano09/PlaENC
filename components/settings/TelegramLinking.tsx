@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { startTelegramLink, unlinkTelegram } from '@/lib/actions/telegram-linking'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
@@ -17,6 +17,28 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [link, setLink] = useState<{ url: string; code: string; expiresAt: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!link) return
+    const id = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(id)
+  }, [link])
+
+  const linkExpired = Boolean(link && new Date(link.expiresAt).getTime() <= now)
+
+  async function copyCommand() {
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(`/start ${link.code}`)
+      setCopied(true)
+      setMessage('')
+      setTimeout(() => setCopied(false), 4000)
+    } catch {
+      setMessage('No pudimos copiar el comando. Escríbelo manualmente en el chat.')
+    }
+  }
 
   async function createLink() {
     if (!accepted || busy) return
@@ -64,7 +86,7 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         <p className="font-medium text-ledger-text">Cómo conectar</p>
         <ol className="mt-2 list-inside list-decimal space-y-1">
           <li>Acepta el aviso y genera el enlace temporal.</li>
-          <li>Abre el bot y toca «Iniciar» para vincular este chat privado.</li>
+          <li>Abre el bot y toca «Iniciar». Si el chat ya estaba abierto, envía allí el comando <code className="font-mono text-xs">/start</code> con el código que aparece abajo.</li>
           <li>Vuelve aquí y pulsa «Comprobar conexión».</li>
           <li>Después podrás enviar el monto y la descripción; el gasto solo se registra cuando confirmas.</li>
         </ol>
@@ -85,13 +107,25 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         <button type="button" className="btn btn-primary min-h-11 w-full sm:w-auto" onClick={createLink} disabled={!accepted || busy}>
           {busy ? 'Preparando enlace…' : 'Continuar con Telegram'}
         </button>
-        {link && <div className="rounded-lg border border-ledger-green/30 bg-white px-4 py-3">
-          <p className="text-sm font-medium text-ledger-text">Paso 1 de 2 · Abre el bot y toca «Iniciar» antes de las {new Date(link.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.</p>
-          <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={link.url} target="_blank" rel="noopener noreferrer">Abrir chat del bot</a>
-          <p className="mt-2 text-xs leading-5 text-ledger-muted">Necesitas una cuenta de Telegram con sesión iniciada. En la página del bot, pulsa «Start Bot» para enviar el código y completar la vinculación. Si no abre la aplicación, inicia sesión en Telegram Web o en la app y vuelve a este enlace.</p>
-          <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:ml-2 sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
-          <p className="mt-2 text-xs leading-5 text-ledger-muted">El enlace contiene un código temporal de un solo uso. Caduca a la hora indicada; no lo compartas ni envíes capturas de esta pantalla.</p>
-        </div>}
+        {link && (linkExpired
+          ? <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-sm font-medium text-amber-900">El enlace venció a las {new Date(link.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.</p>
+            <p className="mt-1 text-sm leading-6 text-amber-900">El código anterior ya no sirve. Genera uno nuevo para continuar.</p>
+            <button type="button" className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" onClick={createLink} disabled={busy}>{busy ? 'Generando…' : 'Generar otro enlace'}</button>
+          </div>
+          : <div className="rounded-lg border border-ledger-green/30 bg-white px-4 py-3">
+            <p className="text-sm font-medium text-ledger-text">Paso 1 de 2 · Abre el bot y toca «Iniciar» antes de las {new Date(link.expiresAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.</p>
+            <a className="btn btn-primary mt-3 min-h-11 w-full sm:w-auto" href={link.url} target="_blank" rel="noopener noreferrer">Abrir chat del bot</a>
+            <div className="mt-4 rounded-lg border border-ledger-line bg-ledger-paper/60 px-3 py-3">
+              <p className="text-xs leading-5 text-ledger-muted">Si el chat con el bot ya estaba abierto, «Iniciar» no envía el código. Escríbelo en el chat:</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <code className="rounded bg-white px-2 py-1 font-mono text-sm tabular-nums text-ledger-text">/start {link.code}</code>
+                <button type="button" className="btn btn-secondary min-h-11" onClick={copyCommand}>{copied ? 'Copiado' : 'Copiar comando'}</button>
+              </div>
+            </div>
+            <button type="button" className="btn btn-secondary mt-3 min-h-11 w-full sm:w-auto" onClick={() => router.refresh()}>Comprobar conexión</button>
+            <p className="mt-2 text-xs leading-5 text-ledger-muted">El código es de un solo uso y caduca a la hora indicada. No lo compartas ni envíes capturas de esta pantalla.</p>
+          </div>)}
       </> : <p className="rounded-lg border border-dashed border-black/10 bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
         La vinculación aún no está disponible para esta cuenta. Vuelve a intentarlo más tarde.
       </p>}

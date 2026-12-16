@@ -62,6 +62,7 @@ export async function unlinkTelegram(): Promise<{ ok: boolean; message: string }
   if (!user) return { ok: false, message: 'Inicia sesión para administrar esta conexión.' }
   const { data, error } = await createServiceRoleClient().rpc('unlink_telegram_chat', { p_user_id: user.id })
   if (error || !data) return { ok: false, message: 'No pudimos desvincular Telegram. Inténtalo de nuevo.' }
-  revalidatePath('/configuracion')
+  revalidatePath('/revision/telegram')
+  revalidatePath('/revision')
   return { ok: true, message: 'Telegram quedó desvinculado y se eliminaron los borradores pendientes.' }
 }
