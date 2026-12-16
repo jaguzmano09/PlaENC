@@ -583,9 +583,17 @@ webhook acknowledges every update without processing it and the app hides the
 linking form. `TELEGRAM_EXPENSE_CAPTURE_ENABLED` also requires linking to be
 enabled and only turns on expense capture. `TELEGRAM_WEBHOOK_SECRET` may contain
 only letters, digits, `-` and `_`, because Telegram validates that value as a
-header. Linking registers the production webhook from the app itself, so it only
-works for `plaenc.vercel.app` and `control-de-gastos-personales-nine.vercel.app`;
-local development cannot complete a link.
+header.
+
+Linking uses the official Telegram Login Widget, which authenticates the chat
+and redirects back to `/api/telegram/login`; users never type a code or command.
+Before the widget works, register the production origin for the bot with
+`@BotFather` using `/setdomain plaenc.vercel.app` (or the alternative production
+domain `control-de-gastos-personales-nine.vercel.app`). The app registers the
+webhook from itself and builds the login URL from `NEXT_PUBLIC_SITE_URL`, so
+linking only works on those two hosts; local development cannot complete a link.
+The `20261216000000_telegram_login_widget.sql` migration adds the consent and
+link RPCs used by the widget.
 
 Register both production Gmail OAuth callback URLs in the Google OAuth client:
 `https://plaenc.vercel.app/api/gmail/callback` and

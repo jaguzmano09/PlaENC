@@ -6,7 +6,7 @@ import { getTelegramStatus } from '@/lib/actions/telegram-status'
 export default async function TelegramReviewPage() {
   const status = await getTelegramStatus()
   return <div className="max-w-4xl space-y-6">
-    <WorkspacePageHeader guide={["Acepta el aviso de privacidad y genera el enlace temporal.","Abre Telegram, inicia sesión y pulsa «Start Bot» para vincular el chat.","Regresa aquí y comprueba el estado antes de enviar un gasto."]} title="Centro de revisión" description="Administra la conexión de Telegram para preparar gastos desde un chat privado." context="Conexiones" />
+    <WorkspacePageHeader guide={['Acepta el aviso de privacidad y pulsa «Continuar con Telegram».', 'Autoriza con tu cuenta en la ventana oficial de Telegram.', 'Regresa a PlaENC y verifica que el estado diga «Vinculado».']} title="Centro de revisión" description="Administra la conexión de Telegram para preparar gastos desde un chat privado." context="Conexiones" />
     <ReviewCenterTabs current="/revision/telegram" />
     <section className="panel p-4 sm:p-6">
       <div className="mb-4">
@@ -14,7 +14,15 @@ export default async function TelegramReviewPage() {
         <h2 className="mt-1 font-serif text-2xl text-ledger-text">Telegram</h2>
         <p className="mt-2 text-sm leading-6 text-ledger-muted">Vincula una cuenta personal de Telegram. La vinculación requiere una sesión iniciada en Telegram; los gastos solo se guardan tras tu confirmación explícita.</p>
       </div>
-      <TelegramLinking linkedAt={status.linkedAt} configured={status.configured} linkingEnabled={status.linkingEnabled} captureEnabled={status.captureEnabled} consentVersion={status.consentVersion} />
+      <TelegramLinking
+        linkedAt={status.linkedAt}
+        configured={status.configured}
+        linkingEnabled={status.linkingEnabled}
+        captureEnabled={status.captureEnabled}
+        consentVersion={status.consentVersion}
+        botUsername={status.botUsername}
+        loginUrl={status.loginUrl}
+      />
     </section>
   </div>
 }

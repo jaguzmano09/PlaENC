@@ -246,25 +246,25 @@ export async function POST(request: Request) {
           if (connectionError || !connection?.user_id) { await releaseEvent(service, updateId); return Response.json({ error: 'link_unavailable' }, { status: 503 }) }
           replyUserId = connection.user_id
           replyText = 'Telegram quedó vinculado a PlaENC. Para preparar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No se guardará nada hasta que confirmes el resumen.'
-        } else replyText = 'No pude vincular esta cuenta. El código puede haber vencido, ser incorrecto o ya estar usado. Genera otro desde Configuración en PlaENC.'
+        } else replyText = 'No pude vincular esta cuenta. El código puede haber vencido, ser incorrecto o ya estar usado. Vuelve a vincular desde el Centro de revisión en PlaENC.'
       } else replyText = 'Se alcanzó el límite temporal de intentos. Espera una hora y solicita otro enlace desde PlaENC.'
       const delivered = await respondToWebhook(service, config, updateId, chatId, replyUserId, replyText)
       return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
     }
-    const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Hola. Para vincularme con tu cuenta, inicia el proceso desde Configuración en PlaENC y vuelve a abrir el enlace temporal que recibirás.')
+    const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Hola. Para vincularme con tu cuenta, abre el Centro de revisión en PlaENC, entra a la pestaña Telegram y autoriza con el botón de Telegram.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
   const { data: connection, error: connectionError } = await service.from('telegram_connections').select('user_id, consent_version').eq('chat_hash', chatHash).maybeSingle()
   if (connectionError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
   if (!connection?.user_id) {
-    const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Primero vincula tu cuenta desde Configuración en PlaENC. No procesé este mensaje.')
+    const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Primero vincula tu cuenta desde el Centro de revisión en PlaENC (pestaña Telegram). No procesé este mensaje.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
   const { error: ownerError } = await service.from('telegram_webhook_events').update({ user_id: connection.user_id }).eq('update_id', String(updateId)).is('processed_at', null)
   if (ownerError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
   if (connection.consent_version !== TELEGRAM_CONSENT_VERSION) {
-    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Tu autorización de privacidad requiere renovación. Abre Configuración en PlaENC antes de continuar.')
+    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
   if (!config.expenseCaptureEnabled) {

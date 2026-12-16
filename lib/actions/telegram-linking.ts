@@ -1,19 +1,19 @@
 'use server'
 
-import { randomInt } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { keyedDigest, getTelegramConfiguration } from '@/lib/telegram/security'
+import { getTelegramConfiguration, telegramPublicUrl } from '@/lib/telegram/security'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 
-export type TelegramLinkResult = { ok: true; botLink: string; code: string; expiresAt: string } | { ok: false; message: string }
+export type TelegramConsentResult = { ok: true; expiresAt: string } | { ok: false; message: string }
+
+// The consent window matches the challenge lifetime enforced by the database.
+const CONSENT_TTL_MS = 15 * 60_000
 
 async function ensureTelegramWebhook(botToken: string, webhookSecret: string) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-  if (!siteUrl) return false
-  let webhookUrl: URL
-  try { webhookUrl = new URL('/api/telegram/webhook', siteUrl) } catch { return false }
-  if (webhookUrl.protocol !== 'https:' || !['plaenc.vercel.app', 'control-de-gastos-personales-nine.vercel.app'].includes(webhookUrl.hostname)) return false
+  const webhookUrl = telegramPublicUrl('/api/telegram/webhook')
+  if (!webhookUrl) return false
   try {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -25,7 +25,10 @@ async function ensureTelegramWebhook(botToken: string, webhookSecret: string) {
   } catch { return false }
 }
 
-export async function startTelegramLink(consentVersion: string): Promise<TelegramLinkResult> {
+// Linking no longer depends on a code typed into the chat: the Telegram Login
+// Widget proves ownership of the chat, so we only need to record the accepted
+// privacy notice before the widget redirects back to /api/telegram/login.
+export async function recordTelegramConsent(consentVersion: string): Promise<TelegramConsentResult> {
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) return { ok: false, message: 'Inicia sesión para vincular Telegram.' }
@@ -33,27 +36,28 @@ export async function startTelegramLink(consentVersion: string): Promise<Telegra
   const config = getTelegramConfiguration()
   if (!config) return { ok: false, message: 'Telegram aún no está configurado en PlaENC.' }
   if (!config.linkingEnabled) return { ok: false, message: 'La vinculación con Telegram aún no está disponible.' }
-  if (!await ensureTelegramWebhook(config.botToken, config.webhookSecret)) return { ok: false, message: 'No pudimos conectar el bot con PlaENC. Revisa el webhook y vuelve a intentarlo.' }
+  if (!telegramPublicUrl('/api/telegram/login')) {
+    return { ok: false, message: 'La vinculación con Telegram solo funciona en el dominio de producción de PlaENC.' }
+  }
+  if (!await ensureTelegramWebhook(config.botToken, config.webhookSecret)) {
+    return { ok: false, message: 'No pudimos conectar el bot con PlaENC. Revisa el webhook y vuelve a intentarlo.' }
+  }
   const service = createServiceRoleClient()
   const { data: existing, error: lookupError } = await service.from('telegram_connections').select('user_id').eq('user_id', user.id).maybeSingle()
   if (lookupError) return { ok: false, message: 'No pudimos consultar la conexión. Inténtalo de nuevo.' }
   if (existing) return { ok: false, message: 'Ya hay una cuenta de Telegram vinculada. Desvincúlala antes de conectar otra.' }
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const code = randomInt(0, 100_000_000).toString().padStart(8, '0')
-    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
-    const { data, error } = await service.rpc('create_telegram_link_challenge', {
-      p_user_id: user.id,
-      p_code_hash: keyedDigest(config.linkSecret, code),
-      p_expires_at: expiresAt,
-      p_consent_version: consentVersion,
-    })
-    if (error?.code === '23505') continue
-    if (error) return { ok: false, message: 'No pudimos crear el enlace. Inténtalo más tarde.' }
-    if (!data) return { ok: false, message: 'Espera un minuto antes de solicitar otro enlace.' }
-    return { ok: true, code, expiresAt, botLink: `https://t.me/${config.botUsername}?start=${code}` }
-  }
-  return { ok: false, message: 'No pudimos crear un código único. Inténtalo de nuevo.' }
+  const expiresAt = new Date(Date.now() + CONSENT_TTL_MS).toISOString()
+  // The challenge still stores a code hash for schema compatibility, but the
+  // value is random and never shown, so it cannot be used to link by chat.
+  const { data, error } = await service.rpc('record_telegram_consent', {
+    p_user_id: user.id,
+    p_code_hash: randomBytes(32).toString('hex'),
+    p_consent_version: consentVersion,
+    p_expires_at: expiresAt,
+  })
+  if (error || !data) return { ok: false, message: 'No pudimos registrar tu autorización. Inténtalo más tarde.' }
+  return { ok: true, expiresAt }
 }
 
 export async function unlinkTelegram(): Promise<{ ok: boolean; message: string }> {

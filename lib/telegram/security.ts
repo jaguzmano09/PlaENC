@@ -11,7 +11,21 @@ export type TelegramConfiguration = {
   expenseCaptureEnabled: boolean
 }
 
+// Telegram only accepts a public HTTPS origin for the webhook and the login widget.
+// Keep this list aligned with the deployment domains documented in the README.
+export const TELEGRAM_ALLOWED_HOSTS = ['plaenc.vercel.app', 'control-de-gastos-personales-nine.vercel.app']
+
 const secret = (value: string | undefined, min = 32): value is string => typeof value === 'string' && value.length >= min
+
+export function telegramPublicUrl(path: string): URL | null {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  if (!siteUrl) return null
+  try {
+    const url = new URL(path, siteUrl)
+    if (url.protocol !== 'https:' || !TELEGRAM_ALLOWED_HOSTS.includes(url.hostname)) return null
+    return url
+  } catch { return null }
+}
 
 export function getTelegramConfiguration(): TelegramConfiguration | null {
   const botToken = process.env.TELEGRAM_BOT_TOKEN
