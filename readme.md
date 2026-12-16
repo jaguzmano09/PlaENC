@@ -599,6 +599,10 @@ consent window. Configure the production domain with `@BotFather`:
   short name `connect` (must match `TELEGRAM_MINI_APP_SHORT_NAME`) for the Mini
   App.
 
+Once a chat is linked, the connection card in PlaENC opens the private bot chat
+directly (`https://t.me/<bot>`), and `/start` reports the current link state
+instead of asking the member to link again.
+
 The app registers the webhook from itself and builds its URLs from
 `NEXT_PUBLIC_SITE_URL`, so linking only works on those two hosts; local
 development cannot complete a link. Migrations

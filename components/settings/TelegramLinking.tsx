@@ -148,9 +148,14 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
         <p className="rounded-lg border border-ledger-line bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
           Envía monto y descripción. El bot te pedirá elegir el destino y confirmar antes de registrar el gasto. Los movimientos confirmados permanecen en PlaENC aunque desvincules el chat.
         </p>
-        <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" onClick={disconnect} disabled={busy}>
-          {busy ? 'Desvinculando…' : 'Desvincular Telegram'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {botUsername && <a className="btn btn-primary min-h-11 w-full sm:w-auto" href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">
+            Abrir chat del bot
+          </a>}
+          <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" onClick={disconnect} disabled={busy}>
+            {busy ? 'Desvinculando…' : 'Desvincular Telegram'}
+          </button>
+        </div>
       </> : widgetAvailable ? <>
         <label className="flex items-start gap-3 text-sm leading-6 text-ledger-text">
           <input type="checkbox" className="mt-1" checked={accepted} onChange={(event) => { setAccepted(event.target.checked); if (!event.target.checked) setAppLink(null) }} disabled={Boolean(appLink)} />

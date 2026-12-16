@@ -251,7 +251,22 @@ export async function POST(request: Request) {
       const delivered = await respondToWebhook(service, config, updateId, chatId, replyUserId, replyText)
       return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
     }
-    const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Hola. Para vincularme con tu cuenta, abre el Centro de revisión en PlaENC, entra a la pestaña Telegram y autoriza con el botón de Telegram.')
+    const { data: existing, error: existingError } = await service.from('telegram_connections')
+      .select('user_id, consent_version').eq('chat_hash', chatHash).maybeSingle()
+    if (existingError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
+    if (!existing?.user_id) {
+      const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Hola. Para vincularme con tu cuenta, abre el Centro de revisión en PlaENC, entra a la pestaña Telegram y autoriza con el botón de Telegram.')
+      return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+    }
+    const { error: ownerError } = await service.from('telegram_webhook_events')
+      .update({ user_id: existing.user_id }).eq('update_id', String(updateId)).is('processed_at', null)
+    if (ownerError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
+    const linkedMessage = existing.consent_version !== TELEGRAM_CONSENT_VERSION
+      ? 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.'
+      : !config.expenseCaptureEnabled
+        ? 'Tu cuenta ya está vinculada a PlaENC. El registro de gastos por Telegram aún está en preparación.'
+        : 'Hola. Tu cuenta ya está vinculada a PlaENC. Para preparar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No se guardará nada hasta que confirmes el resumen.'
+    const delivered = await respondToWebhook(service, config, updateId, chatId, existing.user_id, linkedMessage)
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
