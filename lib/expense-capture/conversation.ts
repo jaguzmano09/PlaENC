@@ -252,7 +252,7 @@ function retryRatePrompt(state: Extract<ExpenseCaptureState, { stage: 'awaiting_
   }
 }
 
-function parseCopRate(text: string): number | null {
+export function parseCopRate(text: string): number | null {
   const compact = text.trim().replace(/^\$\s*/, '').replace(/\s+/g, ' ')
   if (!compact) return null
   const thousands = /^(\d{1,3}(?:\.\d{3})+)(?:,\d{1,6})?$/.exec(compact)

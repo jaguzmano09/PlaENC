@@ -26,7 +26,7 @@ export async function GET() {
     if (whatsappConnectionError) throw new Error('export_unavailable')
     const { data: telegramConnection, error: telegramConnectionError } = await service
       .from('telegram_connections')
-      .select('linked_at, consented_at, consent_version')
+      .select('linked_at, consented_at, consent_version, income_consented_at, income_consent_version')
       .eq('user_id', owner)
       .maybeSingle()
     if (telegramConnectionError) throw new Error('export_unavailable')

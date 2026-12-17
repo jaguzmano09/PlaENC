@@ -135,7 +135,7 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
           <li>Acepta el aviso de privacidad.</li>
           <li>Pulsa «Continuar con Telegram» y luego «Abrir en Telegram» para autorizar tu cuenta.</li>
           <li>Telegram verifica tu identidad y te devuelve a PlaENC con la cuenta vinculada.</li>
-          <li>Después podrás enviar el monto y la descripción; el gasto solo se registra cuando confirmas.</li>
+          <li>Después podrás enviar el monto y la descripción; el movimiento solo se registra cuando confirmas. Para ingresos se pedirá una autorización adicional en el chat.</li>
         </ol>
         <p className="mt-3">Los mensajes a bots de Telegram no tienen cifrado de extremo a extremo. No envíes contraseñas, códigos ni datos de tarjetas.</p>
       </div>}
@@ -146,7 +146,7 @@ export function TelegramLinking({ linkedAt, configured, linkingEnabled, captureE
       </p>}
       {linkedAt ? <>
         <p className="rounded-lg border border-ledger-line bg-white px-4 py-3 text-sm leading-6 text-ledger-muted">
-          Envía monto y descripción. El bot te pedirá elegir el destino y confirmar antes de registrar el gasto. Los movimientos confirmados permanecen en PlaENC aunque desvincules el chat.
+          Envía monto y descripción. El bot te pedirá elegir el destino y confirmar antes de registrar. Para habilitar ingresos te solicitará una autorización adicional en el chat. Los movimientos confirmados permanecen en PlaENC aunque desvincules el chat.
         </p>
         <div className="flex flex-wrap gap-2">
           {botUsername && <a className="btn btn-primary min-h-11 w-full sm:w-auto" href={`https://t.me/${botUsername}`} target="_blank" rel="noopener noreferrer">

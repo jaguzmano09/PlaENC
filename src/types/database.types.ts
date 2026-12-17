@@ -51,9 +51,9 @@ export type Database = {
         Relationships: []
       }
       telegram_connections: {
-        Row: { user_id: string; chat_hash: string; linked_at: string; consented_at: string; consent_version: string }
-        Insert: { user_id: string; chat_hash: string; linked_at?: string; consented_at: string; consent_version: string }
-        Update: { user_id?: string; chat_hash?: string; linked_at?: string; consented_at?: string; consent_version?: string }
+        Row: { user_id: string; chat_hash: string; linked_at: string; consented_at: string; consent_version: string; income_consent_version: string | null; income_consented_at: string | null }
+        Insert: { user_id: string; chat_hash: string; linked_at?: string; consented_at: string; consent_version: string; income_consent_version?: string | null; income_consented_at?: string | null }
+        Update: { user_id?: string; chat_hash?: string; linked_at?: string; consented_at?: string; consent_version?: string; income_consent_version?: string | null; income_consented_at?: string | null }
         Relationships: []
       }
       telegram_link_challenges: {
@@ -1391,6 +1391,7 @@ export type Database = {
       claim_telegram_webhook_event: { Args: { p_update_id: string }; Returns: boolean }
       save_telegram_webhook_reply: { Args: { p_update_id: string; p_user_id: string | null; p_conversation_state: Json | null; p_conversation_expires_at: string | null; p_reply_envelope: string }; Returns: boolean }
       confirm_telegram_expense: { Args: { p_user_id: string; p_chat_hash: string; p_update_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string; p_reply_envelope: string; p_source_cop_rate?: number | null; p_source_cop_rate_date?: string | null; p_source_cop_rate_source?: string | null }; Returns: { transaction_id: string; already_confirmed: boolean }[] }
+      confirm_telegram_income: { Args: { p_user_id: string; p_chat_hash: string; p_update_id: string; p_submission_id: string; p_occurred_at: string; p_amount: number; p_description: string; p_account_id: string; p_wallet_id: string | null; p_category_id: string; p_reply_envelope: string; p_source_cop_rate?: number | null; p_source_cop_rate_date?: string | null; p_source_cop_rate_source?: string | null }; Returns: { transaction_id: string; already_confirmed: boolean }[] }
       unlink_telegram_chat: { Args: { p_user_id: string }; Returns: boolean }
       record_telegram_consent: { Args: { p_user_id: string; p_code_hash: string; p_consent_version: string; p_expires_at: string }; Returns: boolean }
       link_telegram_account: { Args: { p_user_id: string; p_chat_hash: string }; Returns: string }

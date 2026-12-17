@@ -6,13 +6,14 @@ import { advanceExpenseCapture, directAction, hasExpenseIntent, optionAction, re
 import { parseExpenseMessage } from '@/lib/expense-capture/expense-message'
 import { bogotaToday, loadExpenseCaptureContext } from '@/lib/expense-capture/context'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
-import { keyedDigest, getTelegramConfiguration, constantTimeTextEqual, telegramPublicUrl } from '@/lib/telegram/security'
+import { keyedDigest, getTelegramConfiguration, constantTimeTextEqual } from '@/lib/telegram/security'
 import { decryptTelegramReply, encryptTelegramReply } from '@/lib/telegram/reply-cache'
 import { buildInlineKeyboard, parseTelegramReply, serializeTelegramReply, type TelegramReplyPayload } from '@/lib/telegram/reply-payload'
 import { telegramWelcomeMessage } from '@/lib/telegram/messages'
-import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
+import { TELEGRAM_CONSENT_VERSION, TELEGRAM_INCOME_CONSENT_VERSION } from '@/lib/telegram/constants'
 import { formatMovementSummary } from '@/lib/telegram/month-summary'
-import { shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_MENU, TELEGRAM_MENU_KEYBOARD } from '@/lib/telegram/menu'
+import { advanceIncome, incomeConfirmationOption, normalizeIncomeOption, startIncome, type IncomeContext, type IncomeReply, type IncomeState } from '@/lib/telegram/income-conversation'
+import { menuLabelForCallback, shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_INLINE_MENU, TELEGRAM_MENU } from '@/lib/telegram/menu'
 import type { Json } from '@/lib/types/database.types'
 
 export const runtime = 'nodejs'
@@ -30,6 +31,7 @@ type IncomingCallback = { kind: 'callback'; updateId: number; chatId: number; ca
 type IncomingUpdate = IncomingText | IncomingCallback
 type ProcessInput = { kind: 'text'; text: string } | { kind: 'option'; optionId: string }
 type StoredConversation = { version: 1; capture: ExpenseCaptureState; option_ids: string[]; submission_id: string; replacement?: { text: string; previous_options: string[] } }
+type StoredIncome = { version: 2; flow: 'income'; capture: IncomeState; option_ids: string[]; submission_id: string; last: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function isUuid(value: unknown): value is string { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
@@ -95,32 +97,15 @@ function decodeConversation(value: unknown): StoredConversation | null {
   return value as unknown as StoredConversation
 }
 
-let webhookSync: Promise<void> | null = null
-
-function ensureWebhookCallbackUpdates(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>) {
-  if (!webhookSync) {
-    webhookSync = (async () => {
-      try {
-        const webhookUrl = telegramPublicUrl('/api/telegram/webhook')
-        if (!webhookUrl) return
-        const infoResponse = await fetch(`https://api.telegram.org/bot${config.botToken}/getWebhookInfo`, {
-          signal: AbortSignal.timeout(5000), cache: 'no-store',
-        })
-        if (infoResponse.ok) {
-          const info = await infoResponse.json() as { ok?: boolean; result?: { url?: unknown; allowed_updates?: unknown } }
-          const allowed = info.result?.allowed_updates
-          if (info.ok && info.result?.url === webhookUrl.toString() && Array.isArray(allowed)
-            && allowed.includes('message') && allowed.includes('callback_query')) return
-        }
-        await fetch(`https://api.telegram.org/bot${config.botToken}/setWebhook`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ url: webhookUrl.toString(), secret_token: config.webhookSecret, allowed_updates: ['message', 'callback_query'] }),
-          signal: AbortSignal.timeout(8000), cache: 'no-store',
-        })
-      } catch { /* Keep processing text messages even if the webhook sync fails. */ }
-    })()
-  }
-  return webhookSync
+function decodeIncome(value: unknown): StoredIncome | null {
+  if (!isRecord(value) || value.version !== 2 || value.flow !== 'income' || !isUuid(value.submission_id)
+    || !isRecord(value.capture) || !Array.isArray(value.option_ids) || !value.option_ids.every((item) => typeof item === 'string')
+    || typeof value.last !== 'string') return null
+  const state = value.capture
+  if (typeof state.stage !== 'string' || !['consent', 'input', 'details', 'account', 'wallet', 'category', 'rate', 'confirmation'].includes(state.stage)
+    || typeof state.occurred_at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(state.occurred_at)) return null
+  if ('amount' in state && (typeof state.amount !== 'number' || !Number.isFinite(state.amount) || state.amount <= 0)) return null
+  return value as unknown as StoredIncome
 }
 
 async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, payload: TelegramReplyPayload, linked: boolean) {
@@ -130,8 +115,9 @@ async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTele
       text: (payload.text.startsWith('🌿 PLAENC') ? payload.text : `🌿 PLAENC · PLATA EN CONTEXTO\n\n${payload.text}`).slice(0, MAX_TELEGRAM_TEXT),
       link_preview_options: { is_disabled: true },
     }
-    if (payload.inline_keyboard?.length) body.reply_markup = { inline_keyboard: payload.inline_keyboard }
-    else if (linked) body.reply_markup = { keyboard: TELEGRAM_MENU_KEYBOARD, resize_keyboard: true, is_persistent: true }
+    const keyboard = [...(payload.inline_keyboard ?? [])]
+    if (linked && !keyboard.some((row) => row.some((button) => button.callback_data === 'nav:menu' || button.callback_data === 'nav:expense'))) keyboard.push([{ text: '🏠 Menú principal', callback_data: 'nav:menu' }])
+    if (keyboard.length) body.reply_markup = { inline_keyboard: keyboard }
     const response = await fetch(`https://api.telegram.org/bot${config.botToken}/sendMessage`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -231,13 +217,12 @@ async function processExpenseMessage(
   chatHash: string,
   updateId: number,
   input: ProcessInput,
+  rawState: unknown,
 ) {
   const context = await loadExpenseCaptureContext(service, userId)
   if (!context) throw new Error('Telegram expense context unavailable')
-  const { data: storedRow, error: storedError } = await service.from('telegram_conversations').select('state').eq('user_id', userId).gt('expires_at', new Date().toISOString()).maybeSingle()
-  if (storedError) throw new Error('Telegram conversation unavailable')
-  const stored = storedRow ? decodeConversation(storedRow.state) : null
-  if (storedRow && !stored) await service.from('telegram_conversations').delete().eq('user_id', userId)
+  const stored = rawState ? decodeConversation(rawState) : null
+  if (rawState && !stored) throw new Error('Telegram conversation unavailable')
 
   let reply: ExpenseCaptureReply | null = null
   let action: ExpenseCaptureAction | null = null
@@ -411,9 +396,80 @@ async function respondWithoutChangingDraft(service: ReturnType<typeof createServ
   return deliverStoredReply(service, config, updateId, chatId, userId)
 }
 
-async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, userId: string): Promise<TelegramReplyPayload> {
+async function processIncomeMessage(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, userId: string, chatHash: string, updateId: number, rawState: unknown, input: string, isCallback: boolean, authorized: boolean) {
+  const existing = rawState ? decodeIncome(rawState) : null
+  if (rawState && !existing) return false
+  const state = existing?.capture ?? startIncome(bogotaToday(), authorized).state!
+  const needsContext = !['input', 'consent'].includes(state.stage) && (state.stage !== 'details' || input === 'income:details')
+  const [base, categoriesResult] = needsContext ? await Promise.all([
+    loadExpenseCaptureContext(service, userId),
+    service.from('categories').select('id,name').eq('user_id', userId).eq('is_active', true).order('name'),
+  ]) : [{ accounts: [], destinations: [] }, { data: [], error: null }]
+  if (!base || categoriesResult.error) throw new Error('Telegram income context unavailable')
+  const accountId = input.startsWith('income:account:') ? input.slice('income:account:'.length) : state.account_id
+  const selectedAccount = base.accounts.find((account) => account.id === accountId)
+  const code = selectedAccount?.currency_code
+  const selectedWalletId = input.startsWith('income:wallet:') ? input.slice('income:wallet:'.length) : null
+  const completesLocation = input.startsWith('income:category:')
+    || (input.startsWith('income:account:') && !selectedAccount?.has_wallets && base.destinations.some((item) => item.account_id === accountId && !item.wallet_id && item.category_id))
+    || (selectedWalletId !== null && base.destinations.some((item) => item.account_id === accountId && item.wallet_id === selectedWalletId && item.category_id))
+  const rates: ExpenseCaptureCopRates = {}
+  if (code && code !== 'COP' && completesLocation) {
+    try {
+      const result = (await getDailyCopReferenceRates([code], bogotaToday()))[code]
+      if (result?.source === 'frankfurter_reference' && Number.isFinite(result.rateToCop) && result.rateToCop > 0) rates[code] = { rate_to_cop: result.rateToCop, rate_date: result.rateDate }
+    } catch { /* The conversation will request a manual reference rate. */ }
+  }
+  const context: IncomeContext = { ...base, categories: categoriesResult.data ?? [], rates }
+  const submissionId = existing?.submission_id ?? randomUUID()
+  const previousReply = existing ? parseTelegramReply(decryptTelegramReply(config.linkSecret, existing.last)) : null
+  let reply: IncomeReply
+  if (!existing && (input === 'income:start' || !authorized)) reply = startIncome(bogotaToday(), authorized)
+  else if (isCallback && (!existing || !existing.option_ids.includes(input))) reply = previousReply ? { state, text: 'Esta opción ya no está activa. Continúa desde el último mensaje.', options: previousReply.inline_keyboard?.flat().map((button) => ({ id: button.callback_data, label: button.text })) } : startIncome(bogotaToday())
+  else if (state.stage === 'consent' && input === 'income:allow' && !isCallback) reply = startIncome(state.occurred_at)
+  else {
+    if (state.stage === 'consent' && input === 'income:allow' && isCallback && existing?.option_ids.includes(input)) {
+      const { data, error } = await service.from('telegram_connections').update({ income_consent_version: TELEGRAM_INCOME_CONSENT_VERSION, income_consented_at: new Date().toISOString() }).eq('user_id', userId).eq('chat_hash', chatHash).select('user_id').maybeSingle()
+      if (error || !data) throw new Error('Telegram income consent unavailable')
+    } else if (!authorized && state.stage !== 'consent') throw new Error('Telegram income consent unavailable')
+    reply = advanceIncome(state, normalizeIncomeOption(input, submissionId, state), context)
+  }
+  if (previousReply && reply.state === state && !reply.confirm && state.stage !== 'input' && state.stage !== 'rate' && state.stage !== 'consent') {
+    reply = { state, text: `Usa las opciones para continuar.\n\n${previousReply.text}`, options: previousReply.inline_keyboard?.flat().map((button) => ({ id: button.callback_data, label: button.text })) }
+  }
+  if (reply.confirm && reply.state && reply.state.occurred_at !== bogotaToday()) {
+    reply = { state: { ...reply.state, stage: 'details', occurred_at: bogotaToday() }, text: `El día cambió mientras preparabas el ingreso. La nueva fecha es ${bogotaToday()}. Vuelve a revisar el monto, la descripción y el destino antes de confirmar.\n\nMonto: ${reply.state.amount?.toLocaleString('es-CO', { maximumFractionDigits: 2 })}\nDescripción: ${reply.state.description}`, options: [{ id: 'income:details', label: 'Revisar destino' }, { id: 'income:edit', label: 'Corregir' }, { id: 'income:cancel', label: 'Cancelar' }] }
+  }
+  if (reply.confirm) {
+    const capture = reply.state!
+    if (!capture.amount || !capture.description || !capture.account_id || !capture.category_id || !capture.source_cop_rate || !capture.source_cop_rate_date || !capture.source_cop_rate_source) throw new Error('Telegram income draft incomplete')
+    const receipt = `✅ Ingreso registrado en PlaENC\n\n${capture.description} · ${capture.amount.toLocaleString('es-CO', { maximumFractionDigits: 2 })} ${capture.currency_code}\n\nPuedes elegir «Registrar ingreso» o escribir otro, por ejemplo: «Recibí 500.000 por salario». Toca «Menú principal» para ver más opciones.`
+    const { data, error } = await service.rpc('confirm_telegram_income', {
+      p_user_id: userId, p_chat_hash: chatHash, p_update_id: String(updateId), p_submission_id: submissionId,
+      p_occurred_at: capture.occurred_at, p_amount: capture.amount, p_description: capture.description,
+      p_account_id: capture.account_id, p_wallet_id: capture.wallet_id ?? null, p_category_id: capture.category_id,
+      p_source_cop_rate: capture.source_cop_rate, p_source_cop_rate_date: capture.source_cop_rate_date, p_source_cop_rate_source: capture.source_cop_rate_source,
+      p_reply_envelope: encryptTelegramReply(config.linkSecret, receipt),
+    })
+    if (error || !data?.[0]?.transaction_id) throw new Error('Telegram income confirmation unavailable')
+    return true
+  }
+  const allOptions = (reply.options ?? []).map((option) => option.id === 'income:confirm' && reply.state ? { ...option, id: incomeConfirmationOption(submissionId, reply.state) } : option)
+  const truncated = allOptions.length > MAX_OPTION_LINES
+  const cancelOption = allOptions.find((option) => option.id === 'income:cancel')
+  const options = truncated && cancelOption ? [...allOptions.filter((option) => option.id !== 'income:cancel').slice(0, MAX_OPTION_LINES - 1), cancelOption] : allOptions.slice(0, MAX_OPTION_LINES)
+  const payload: TelegramReplyPayload = { text: `${reply.text}${truncated ? '\n\nSi no encuentras una opción, continúa en PlaENC.' : ''}`.slice(0, MAX_TELEGRAM_TEXT), inline_keyboard: buildInlineKeyboard(options) }
+  const next: StoredIncome | null = reply.state ? { version: 2, flow: 'income', capture: reply.state, option_ids: options.map((option) => option.id), submission_id: submissionId, last: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) } : null
+  const { data, error } = await service.rpc('save_telegram_webhook_reply', { p_update_id: String(updateId), p_user_id: userId, p_conversation_state: next as unknown as Json | null, p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null, p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) })
+  if (error || !data) throw new Error('Telegram income reply unavailable')
+  return true
+}
+
+async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, userId: string, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>): Promise<TelegramReplyPayload> {
   const { data, error } = await service.from('telegram_conversations').select('state').eq('user_id', userId).gt('expires_at', new Date().toISOString()).maybeSingle()
   if (error) throw new Error('Telegram draft unavailable')
+  const income = data ? decodeIncome(data.state) : null
+  if (income) return parseTelegramReply(decryptTelegramReply(config.linkSecret, income.last))
   const stored = data ? decodeConversation(data.state) : null
   if (!stored) return { text: 'No tienes un borrador activo. Elige una opción del menú para empezar.' }
   if (stored.replacement) return { text: 'Tienes un gasto pendiente y un movimiento nuevo. Elige cuál quieres conservar.', inline_keyboard: buildInlineKeyboard([{ id: 'draft:replace', label: 'Reemplazar borrador' }, { id: 'draft:keep', label: 'Continuar borrador' }]) }
@@ -481,8 +537,9 @@ export async function POST(request: Request) {
   try { payload = JSON.parse(rawBody.toString('utf8')) } catch { return Response.json({ error: 'invalid_payload' }, { status: 400 }) }
   const incoming = parseIncomingUpdate(payload)
   if (!incoming) return Response.json({ received: true }, { status: 200 })
-  if (incoming.kind === 'callback') await answerTelegramCallback(config, incoming.callbackId)
-  else await ensureWebhookCallbackUpdates(config)
+  const callbackFeedback = incoming.kind === 'callback'
+    ? Promise.all([answerTelegramCallback(config, incoming.callbackId), clearCallbackKeyboard(config, incoming.chatId, incoming.messageId)])
+    : null
   const updateId = incoming.updateId
   const chatId = incoming.chatId
   const service = createServiceRoleClient()
@@ -509,9 +566,7 @@ export async function POST(request: Request) {
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
-  if (incoming.kind === 'callback') {
-    await clearCallbackKeyboard(config, chatId, incoming.messageId)
-  }
+  if (callbackFeedback) await callbackFeedback
 
   const chatHash = keyedDigest(config.chatHashSecret, String(chatId))
   const startMatch = incoming.kind === 'text' ? /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([0-9]{8}))?$/i.exec(incoming.text) : null
@@ -554,7 +609,7 @@ export async function POST(request: Request) {
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
-  const { data: connection, error: connectionError } = await service.from('telegram_connections').select('user_id, consent_version').eq('chat_hash', chatHash).maybeSingle()
+  const { data: connection, error: connectionError } = await service.from('telegram_connections').select('user_id, consent_version, income_consent_version').eq('chat_hash', chatHash).maybeSingle()
   if (connectionError) { await releaseEvent(service, updateId); return Response.json({ error: 'event_unavailable' }, { status: 503 }) }
   if (!connection?.user_id) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, null, 'Primero vincula tu cuenta desde el Centro de revisión en PlaENC (pestaña Telegram). No procesé este mensaje.')
@@ -566,27 +621,26 @@ export async function POST(request: Request) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
-  const menuText = incoming.kind === 'text' ? incoming.text : ''
+  const menuText = incoming.kind === 'text' ? incoming.text : menuLabelForCallback(incoming.optionId)
   if (menuText === TELEGRAM_MENU.resume) {
     try {
-      const payload = await resumeDraft(service, connection.user_id)
+      const payload = await resumeDraft(service, connection.user_id, config)
       const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, payload)
       return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
     } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
   }
-  const menuReply = menuText === TELEGRAM_MENU.home ? 'MENÚ PRINCIPAL\n\n¿Qué quieres hacer hoy? Elige una opción en el teclado. Si tienes un borrador, seguirá disponible.'
+  const menuReply = menuText === TELEGRAM_MENU.home ? 'MENÚ PRINCIPAL\n\n¿Qué quieres hacer hoy? Elige una opción. Si tienes un borrador, seguirá disponible.'
     : menuText === TELEGRAM_MENU.help ? TELEGRAM_HELP
     : menuText === TELEGRAM_MENU.expense ? 'REGISTRAR GASTO\n\nEscribe el monto y la descripción, por ejemplo: «Gasté 5000 en café». Si ya tienes un borrador, podrás elegir si deseas conservarlo.'
-    : menuText === TELEGRAM_MENU.income ? 'REGISTRAR INGRESO\n\nEl registro de ingresos por el chat aún no está disponible. Puedes registrarlo en PlaENC: https://plaenc.vercel.app/transacciones/nueva?type=Ingreso'
     : null
   if (menuReply) {
     try {
-      const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, { text: menuReply })
+      const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, { text: menuReply, ...(menuText === TELEGRAM_MENU.home ? { inline_keyboard: TELEGRAM_INLINE_MENU } : {}) })
       return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
     } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
   }
   const summaryView = incoming.kind === 'callback'
-    ? incoming.optionId === 'summary:today' ? 'today' : incoming.optionId === 'summary:month' ? 'month' : null
+    ? incoming.optionId === 'summary:today' || menuText === TELEGRAM_MENU.today ? 'today' : incoming.optionId === 'summary:month' || menuText === TELEGRAM_MENU.month ? 'month' : null
     : menuText === TELEGRAM_MENU.today ? 'today' : menuText === TELEGRAM_MENU.month ? 'month' : /^\/(?:mes|hoy)(?:@[A-Za-z0-9_]+)?$/i.test(menuText) ? menuText.toLowerCase().startsWith('/hoy') ? 'today' : 'month' : null
   if (summaryView) {
     try {
@@ -598,17 +652,37 @@ export async function POST(request: Request) {
     }
   }
   if (!config.expenseCaptureEnabled) {
-    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'El registro de gastos por Telegram aún está en preparación. No procesé ni guardé tu mensaje.')
+    const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'El registro de movimientos por Telegram está pausado. No procesé ni guardé tu mensaje.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
   if (incoming.kind === 'text' && !incoming.text) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Por ahora solo puedo procesar texto y botones. No registré ningún movimiento.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
+  const { data: draftRow, error: draftError } = await service.from('telegram_conversations').select('state').eq('user_id', connection.user_id).gt('expires_at', new Date().toISOString()).maybeSingle()
+  if (draftError) { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+  const incomeDraft = draftRow ? decodeIncome(draftRow.state) : null
+  const directIncome = incoming.kind === 'text' && /^(?:(?:recib[ií]|ingres[eé]|gan[eé])|me\s+pagaron)\s+/i.test(incoming.text)
+  const startIncomeRequested = menuText === TELEGRAM_MENU.income
+  const incomeCallback = incoming.kind === 'callback' && incoming.optionId.startsWith('income:')
+  if (incomeDraft || directIncome || startIncomeRequested || incomeCallback) {
+    if ((draftRow && !incomeDraft) || (incomeDraft && (startIncomeRequested || (incoming.kind === 'text' && startsExpense(incoming.text))))) {
+      try {
+        const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, { text: 'Tienes un borrador en curso. Usa «Continuar borrador» o escribe «cancelar» antes de empezar otro movimiento.' })
+        return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
+      } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+    }
+    const incomeInput = startIncomeRequested ? 'income:start' : incoming.kind === 'callback' ? incoming.optionId : incoming.text
+    try {
+      await processIncomeMessage(service, config, connection.user_id, chatHash, updateId, incomeDraft, incomeInput, incoming.kind === 'callback' && !startIncomeRequested, connection.income_consent_version === TELEGRAM_INCOME_CONSENT_VERSION)
+      const delivered = await deliverStoredReply(service, config, updateId, chatId, connection.user_id)
+      return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
+    } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+  }
   const input: ProcessInput = incoming.kind === 'callback'
     ? { kind: 'option', optionId: incoming.optionId }
     : { kind: 'text', text: incoming.text }
-  try { await processExpenseMessage(service, config, connection.user_id, chatHash, updateId, input) }
+  try { await processExpenseMessage(service, config, connection.user_id, chatHash, updateId, input, draftRow?.state ?? null) }
   catch {
     await releaseEvent(service, updateId)
     return Response.json({ error: 'message_unavailable' }, { status: 503 })

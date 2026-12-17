@@ -12,7 +12,7 @@ export default async function TelegramReviewPage() {
       <div className="mb-4">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ledger-green">Registro desde el chat</p>
         <h2 className="mt-1 font-serif text-2xl text-ledger-text">Telegram</h2>
-        <p className="mt-2 text-sm leading-6 text-ledger-muted">Vincula una cuenta personal de Telegram. La vinculación requiere una sesión iniciada en Telegram; los gastos solo se guardan tras tu confirmación explícita.</p>
+        <p className="mt-2 text-sm leading-6 text-ledger-muted">Vincula una cuenta personal de Telegram para preparar gastos, ingresos y consultar tus movimientos. Cada registro requiere tu confirmación; el registro de ingresos solicita una autorización adicional en el chat.</p>
       </div>
       <TelegramLinking
         linkedAt={status.linkedAt}
