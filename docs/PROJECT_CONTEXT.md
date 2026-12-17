@@ -4,6 +4,8 @@ Last reviewed: 2026-12-16. This file is a navigation aid and durable working mem
 
 ## Current repository state
 
+- Telegram's `/mes` and `/hoy` commands and summary buttons reuse the dashboard daily-flow aggregation for confirmed transactions, group original currencies, and preserve an active draft. Queries explicitly filter by the linked owner. Category budget and available-balance views, authenticated owner-isolation tests, and live acceptance remain open; do not describe these summaries as a complete replica of the dashboard.
+
 - Main is the shared delivery branch; use `git log` for its current tip and the roadmap for dated implementation evidence. The manual portfolio search and quote-preview flow is implemented, while live account behavior remains unverified. WhatsApp linking was disabled and its active app route/code removed on 2026-12-14. Telegram linking and expense capture are enabled in Production behind the documented environment gates and have handled live owner messages; synthetic isolation/retry acceptance remains open. See P6.11 and the assistant proposal.
 - The portfolio manual-entry flow uses explicit catalog selection, then an optional read-only Trii price preview. For SFC fund lookup, verify manager, participation class, fund identity, currency, and user-provided units. Never equate the Colombian FIC Acciones USA VOO with the US ETF VOO. See [portfolio specification](product/PORTFOLIO_IMPLEMENTATION_SPEC.md).
 - The original discovery and validation report below is dated 2026-11-11. Treat it as historical baseline evidence. Newer dated notes in this file and the linked implementation records supersede it where they conflict.

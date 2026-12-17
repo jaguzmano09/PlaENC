@@ -12,6 +12,10 @@ REGISTRA UN GASTO
 4. Revisa el resumen final y confirma para guardarlo.
 
 ✓ Solo se registra cuando confirmas. Escribe «cancelar» para descartar el borrador.
+
+TU DINERO EN CONTEXTO
+Escribe /mes para ver tus movimientos del mes o /hoy para consultar el día. Puedes alternar entre ambos con los botones.
+
 Los mensajes a bots no tienen cifrado de extremo a extremo: no envíes contraseñas, códigos ni datos de tarjetas.`
   return captureEnabled
     ? instructions

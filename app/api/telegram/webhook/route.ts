@@ -11,6 +11,7 @@ import { decryptTelegramReply, encryptTelegramReply } from '@/lib/telegram/reply
 import { buildInlineKeyboard, parseTelegramReply, serializeTelegramReply, type TelegramReplyPayload } from '@/lib/telegram/reply-payload'
 import { telegramWelcomeMessage } from '@/lib/telegram/messages'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
+import { formatMovementSummary } from '@/lib/telegram/month-summary'
 import type { Json } from '@/lib/types/database.types'
 
 export const runtime = 'nodejs'
@@ -125,7 +126,7 @@ async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTele
   try {
     const body: Record<string, unknown> = {
       chat_id: chatId,
-      text: payload.text.slice(0, MAX_TELEGRAM_TEXT),
+      text: (payload.text.startsWith('🌿 PLAENC') ? payload.text : `🌿 PLAENC · PLATA EN CONTEXTO\n\n${payload.text}`).slice(0, MAX_TELEGRAM_TEXT),
       link_preview_options: { is_disabled: true },
     }
     if (payload.inline_keyboard?.length) body.reply_markup = { inline_keyboard: payload.inline_keyboard }
@@ -385,6 +386,32 @@ async function respondToWebhook(
   return deliverStoredReply(service, config, updateId, chatId, userId)
 }
 
+async function respondWithMovementSummary(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, updateId: number, chatId: number, userId: string, view: 'month' | 'today') {
+  const today = bogotaToday()
+  const accounts: { id: string; currency_code: string }[] = []
+  const transactions: { type: string; amount: number; destination_amount: number | null; occurred_at: string; account_id: string; destination_account_id: string | null; category_id: string | null }[] = []
+  for (let offset = 0; ; offset += 500) {
+    const page = await service.from('accounts').select('id,currency_code').eq('user_id', userId).order('id').range(offset, offset + 499)
+    if (page.error) throw new Error('Telegram summary unavailable')
+    accounts.push(...(page.data ?? []))
+    if ((page.data?.length ?? 0) < 500) break
+  }
+  for (let offset = 0; ; offset += 500) {
+    const page = await service.from('transactions').select('type,amount,destination_amount,occurred_at,account_id,destination_account_id,category_id').eq('user_id', userId).eq('status', 'confirmada').gte('occurred_at', `${today.slice(0, 7)}-01`).lte('occurred_at', today).order('id').range(offset, offset + 499)
+    if (page.error) throw new Error('Telegram summary unavailable')
+    transactions.push(...(page.data ?? []))
+    if ((page.data?.length ?? 0) < 500) break
+  }
+  const accountIds = new Set(accounts.map((account) => account.id))
+  if (transactions.some((movement) => !accountIds.has(movement.account_id) || (movement.type === 'Transferencia' && movement.destination_account_id && !accountIds.has(movement.destination_account_id)))) throw new Error('Telegram summary account unavailable')
+  const keyboard = buildInlineKeyboard([{ id: 'summary:today', label: 'Ver hoy' }, { id: 'summary:month', label: 'Ver este mes' }])
+  const text = formatMovementSummary(transactions, new Map(accounts.map((account) => [account.id, account.currency_code])), today, view)
+  const payload: TelegramReplyPayload = { text: text.length > MAX_TELEGRAM_TEXT - 80 ? 'Tu resumen contiene muchas monedas para mostrarlo completo aquí. Consulta «Así se movió tu mes» en PlaENC.' : text, inline_keyboard: keyboard }
+  const { data, error } = await service.from('telegram_webhook_events').update({ reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) }).eq('update_id', String(updateId)).eq('user_id', userId).not('claimed_at', 'is', null).is('processed_at', null).is('reply_envelope', null).select('update_id').maybeSingle()
+  if (error || !data) throw new Error('Telegram summary unavailable')
+  return deliverStoredReply(service, config, updateId, chatId, userId)
+}
+
 export async function POST(request: Request) {
   const config = getTelegramConfiguration()
   if (!config) return Response.json({ error: 'webhook_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
@@ -481,6 +508,18 @@ export async function POST(request: Request) {
   if (connection.consent_version !== TELEGRAM_CONSENT_VERSION) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+  }
+  const summaryView = incoming.kind === 'callback'
+    ? incoming.optionId === 'summary:today' ? 'today' : incoming.optionId === 'summary:month' ? 'month' : null
+    : /^\/(?:mes|hoy)(?:@[A-Za-z0-9_]+)?$/i.test(incoming.text) ? incoming.text.toLowerCase().startsWith('/hoy') ? 'today' : 'month' : null
+  if (summaryView) {
+    try {
+      const delivered = await respondWithMovementSummary(service, config, updateId, chatId, connection.user_id, summaryView)
+      return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
+    } catch {
+      await releaseEvent(service, updateId)
+      return Response.json({ error: 'summary_unavailable' }, { status: 503 })
+    }
   }
   if (!config.expenseCaptureEnabled) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'El registro de gastos por Telegram aún está en preparación. No procesé ni guardé tu mensaje.')
