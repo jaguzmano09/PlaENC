@@ -5,6 +5,7 @@ Last reviewed: 2026-12-16. This file is a navigation aid and durable working mem
 ## Current repository state
 
 - The Telegram chat menu exposes expense capture, day/month summaries, help and draft resumption. Complete new expense messages prompt before replacing an existing draft. The income menu points to the existing PlaENC form; recording an income within Telegram remains open, including first category assignment, currency handling, atomic confirmation and isolation/retry verification. Validate the menu and draft recovery in a real Telegram client before claiming production acceptance.
+- `lib/telegram/income-message.ts` provides a tested, currently unwired income parser. It accepts Colombian thousands separators and decimal commas, rejecting ambiguous punctuation. Do not enable in-chat income until the conversation, owner-scoped category selection, decimal-safe persistence, atomic idempotent confirmation, and synthetic isolation tests are complete.
 
 - Telegram's `/mes` and `/hoy` commands and summary buttons reuse the dashboard daily-flow aggregation for confirmed transactions, group original currencies, and preserve an active draft. Queries explicitly filter by the linked owner. Category budget and available-balance views, authenticated owner-isolation tests, and live acceptance remain open; do not describe these summaries as a complete replica of the dashboard.
 
