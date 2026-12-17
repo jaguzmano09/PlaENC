@@ -38,3 +38,31 @@ test('rollover alone does not make an account active in the selected month', () 
   assert.equal(grouped.find((group) => group.id === 'assigned')?.activePeriodActivity, true)
   assert.equal(grouped.find((group) => group.id === 'movement')?.activePeriodActivity, true)
 })
+
+
+test('inactive pockets keep historical totals but cannot create current-period activity', () => {
+  const grouped = groupDashboardAccounts([account('current'), account('historical')], [
+    destination('historical', -25, { id: 'old-pocket', isActive: false, hasActivity: true, hasPeriodAssignment: true }),
+    destination('historical', 0, { id: 'quiet-pocket', hasBudget: true }),
+    destination('current', 10, { hasPeriodAssignment: true, hasBudget: true }),
+  ])
+  assert.deepEqual(grouped.map((group) => group.id), ['current', 'historical'])
+  assert.equal(grouped[0].activePeriodActivity, true)
+  assert.equal(grouped[1].activePeriodActivity, false)
+  assert.equal(grouped[1].relevant, true)
+  assert.equal(grouped[1].available, -25)
+  assert.equal(grouped[1].partial, false)
+})
+
+test('accounts without destinations remain unallocated and orphan destinations are ignored', () => {
+  const grouped = groupDashboardAccounts([account('empty')], [
+    destination('unknown', 500, { hasBudget: true, hasActivity: true }),
+  ])
+  assert.equal(grouped.length, 1)
+  assert.equal(grouped[0].id, 'empty')
+  assert.deepEqual(grouped[0].destinations, [])
+  assert.equal(grouped[0].available, null)
+  assert.equal(grouped[0].partial, false)
+  assert.equal(grouped[0].activePeriodActivity, false)
+  assert.equal(grouped[0].relevant, false)
+})
