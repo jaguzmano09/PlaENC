@@ -20,6 +20,8 @@ describe('Telegram reply cache encryption', () => {
   test('rejects malformed and tampered envelopes', () => {
     assert.throws(() => decryptTelegramReply('a'.repeat(32), 'not-an-envelope'))
     const envelope = encryptTelegramReply('a'.repeat(32), 'Listo')
-    assert.throws(() => decryptTelegramReply('a'.repeat(32), `${envelope.slice(0, -1)}A`))
+    const parts = envelope.split('.')
+    parts[3] = `${parts[3][0] === 'A' ? 'B' : 'A'}${parts[3].slice(1)}`
+    assert.throws(() => decryptTelegramReply('a'.repeat(32), parts.join('.')))
   })
 })

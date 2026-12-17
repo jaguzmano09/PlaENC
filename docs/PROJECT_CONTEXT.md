@@ -4,6 +4,8 @@ Last reviewed: 2026-12-16. This file is a navigation aid and durable working mem
 
 ## Current repository state
 
+- The Telegram chat menu exposes expense capture, day/month summaries, help and draft resumption. Complete new expense messages prompt before replacing an existing draft. The income menu points to the existing PlaENC form; recording an income within Telegram remains open, including first category assignment, currency handling, atomic confirmation and isolation/retry verification. Validate the menu and draft recovery in a real Telegram client before claiming production acceptance.
+
 - Telegram's `/mes` and `/hoy` commands and summary buttons reuse the dashboard daily-flow aggregation for confirmed transactions, group original currencies, and preserve an active draft. Queries explicitly filter by the linked owner. Category budget and available-balance views, authenticated owner-isolation tests, and live acceptance remain open; do not describe these summaries as a complete replica of the dashboard.
 
 - Main is the shared delivery branch; use `git log` for its current tip and the roadmap for dated implementation evidence. The manual portfolio search and quote-preview flow is implemented, while live account behavior remains unverified. WhatsApp linking was disabled and its active app route/code removed on 2026-12-14. Telegram linking and expense capture are enabled in Production behind the documented environment gates and have handled live owner messages; synthetic isolation/retry acceptance remains open. See P6.11 and the assistant proposal.

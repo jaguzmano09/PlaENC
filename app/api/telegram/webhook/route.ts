@@ -12,6 +12,7 @@ import { buildInlineKeyboard, parseTelegramReply, serializeTelegramReply, type T
 import { telegramWelcomeMessage } from '@/lib/telegram/messages'
 import { TELEGRAM_CONSENT_VERSION } from '@/lib/telegram/constants'
 import { formatMovementSummary } from '@/lib/telegram/month-summary'
+import { shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_MENU, TELEGRAM_MENU_KEYBOARD } from '@/lib/telegram/menu'
 import type { Json } from '@/lib/types/database.types'
 
 export const runtime = 'nodejs'
@@ -22,13 +23,13 @@ const CONVERSATION_TTL_MS = 30 * 60 * 1000
 const MAX_OPTION_LINES = 30
 const MAX_TELEGRAM_TEXT = 2800
 const WEBHOOK_EVENT_TTL_MS = 7 * 24 * 60 * 60 * 1000
-const CONFIRMED_EXPENSE_REPLY = 'Gasto registrado en PlaENC. Puedes consultar el movimiento en la plataforma.'
+const CONFIRMED_EXPENSE_REPLY = '✅ Gasto registrado en PlaENC.\n\nPuedes elegir «Registrar gasto» o escribir directamente otro, por ejemplo: «Gasté 5000 en café». También puedes volver al menú principal.'
 
 type IncomingText = { kind: 'text'; updateId: number; chatId: number; text: string }
 type IncomingCallback = { kind: 'callback'; updateId: number; chatId: number; callbackId: string; messageId: number | null; optionId: string }
 type IncomingUpdate = IncomingText | IncomingCallback
 type ProcessInput = { kind: 'text'; text: string } | { kind: 'option'; optionId: string }
-type StoredConversation = { version: 1; capture: ExpenseCaptureState; option_ids: string[]; submission_id: string }
+type StoredConversation = { version: 1; capture: ExpenseCaptureState; option_ids: string[]; submission_id: string; replacement?: { text: string; previous_options: string[] } }
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function isUuid(value: unknown): value is string { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
@@ -122,7 +123,7 @@ function ensureWebhookCallbackUpdates(config: NonNullable<ReturnType<typeof getT
   return webhookSync
 }
 
-async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, payload: TelegramReplyPayload) {
+async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, chatId: number, payload: TelegramReplyPayload, linked: boolean) {
   try {
     const body: Record<string, unknown> = {
       chat_id: chatId,
@@ -130,6 +131,7 @@ async function sendTelegramMessage(config: NonNullable<ReturnType<typeof getTele
       link_preview_options: { is_disabled: true },
     }
     if (payload.inline_keyboard?.length) body.reply_markup = { inline_keyboard: payload.inline_keyboard }
+    else if (linked) body.reply_markup = { keyboard: TELEGRAM_MENU_KEYBOARD, resize_keyboard: true, is_persistent: true }
     const response = await fetch(`https://api.telegram.org/bot${config.botToken}/sendMessage`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -241,13 +243,24 @@ async function processExpenseMessage(
   let action: ExpenseCaptureAction | null = null
   let suggestionDescription: string | undefined
   let submissionId = stored ? stored.submission_id : randomUUID()
-  let interruptionNotice = ''
   let shouldAdvance = false
+  let replacement: StoredConversation['replacement']
 
   if (input.kind === 'option') {
     if (!stored) {
       reply = { state: null, text: 'Este botón ya no está activo. Envía un nuevo gasto o escribe /start para ver las instrucciones.' }
     } else {
+      if (stored.replacement && stored.option_ids.includes(input.optionId) && input.optionId === 'draft:replace') {
+        submissionId = randomUUID()
+        reply = startExpenseCapture(stored.replacement.text, bogotaToday())
+      } else if (stored.replacement && stored.option_ids.includes(input.optionId) && input.optionId === 'draft:keep') {
+        const labels: Record<string, string> = { confirm_details: 'Sí, es correcto', edit_details: 'Corregir', confirm: 'Confirmar', cancel: 'Cancelar', change_destination: 'Cambiar destino', use_suggestion: 'Usar destino' }
+        const options = stored.replacement.previous_options.flatMap((id) => {
+          const name = id.startsWith('account:') ? context.accounts.find((account) => account.id === id.slice(8))?.name : id.startsWith('wallet:') ? context.destinations.find((destination) => destination.wallet_id === id.slice(7))?.wallet_name : labels[id]
+          return name ? [{ id, label: name }] : []
+        })
+        reply = { state: stored.capture, text: 'Seguimos con tu borrador anterior. Usa las opciones o continúa escribiendo.', options }
+      } else {
       const resolved = optionAction(input.optionId)
       if (!resolved || !stored.option_ids.includes(input.optionId)) {
         reply = { state: stored.capture, text: 'Este botón ya no está activo. Usa los botones del último mensaje o envía un nuevo gasto.' }
@@ -258,12 +271,17 @@ async function processExpenseMessage(
         }
         shouldAdvance = true
       }
+      }
     }
   } else {
     const text = input.text
     const parsedBody = parseExpenseMessage(text)
-    const inlineCorrectionStage = Boolean(stored && (stored.capture.stage === 'awaiting_details_confirmation' || stored.capture.stage === 'awaiting_correction'))
-    const replaceDraft = Boolean(stored && (inlineCorrectionStage ? false : (startsExpense(text) || parsedBody.ok)))
+    const replaceDraft = Boolean(stored && shouldAskToReplaceDraft(stored.capture.stage, parsedBody.ok, startsExpense(text), text))
+    const awaitingChoice = Boolean(stored?.replacement && !/^cancelar$/i.test(text.trim()))
+    if ((replaceDraft || awaitingChoice) && stored) {
+      replacement = replaceDraft ? { text, previous_options: stored.replacement?.previous_options ?? stored.option_ids } : stored.replacement
+      reply = { state: stored.capture, text: 'Ya tienes un gasto sin terminar. ¿Quieres reemplazarlo por este nuevo movimiento?', options: [{ id: 'draft:replace', label: 'Reemplazar borrador' }, { id: 'draft:keep', label: 'Continuar borrador' }] }
+    }
     if (!replaceDraft && stored) {
       const capture = stored.capture
       if (capture.stage === 'awaiting_amount') suggestionDescription = capture.description
@@ -279,11 +297,12 @@ async function processExpenseMessage(
       if (parsedBody.ok) suggestionDescription = parsedBody.description
       else if (parsedBody.reason === 'missing_amount' && parsedBody.description) suggestionDescription = parsedBody.description
     }
-    if (!stored || replaceDraft) {
+    if (replaceDraft || awaitingChoice) {
+      // Keep the existing submission until the member explicitly chooses.
+    } else if (!stored) {
       submissionId = randomUUID()
       if (!hasExpenseIntent(text)) reply = { state: null, text: 'Para registrar un gasto, escribe por ejemplo: «Gasté 1800 en almuerzo». No registré nada.' }
       else {
-        if (stored && replaceDraft) interruptionNotice = 'Dejé sin efecto el borrador anterior.\n\n'
         reply = startExpenseCapture(text, bogotaToday())
       }
     } else {
@@ -317,9 +336,9 @@ async function processExpenseMessage(
   }
 
   const optionIds = replyOptionIds(reply, stored ? { state: stored.capture, option_ids: stored.option_ids } : null, MAX_OPTION_LINES)
-  const next = reply.state ? { version: 1, capture: reply.state, option_ids: optionIds, submission_id: submissionId } satisfies StoredConversation : null
+  const next = reply.state ? { version: 1, capture: reply.state, option_ids: optionIds, submission_id: submissionId, ...(replacement ? { replacement } : {}) } satisfies StoredConversation : null
   const visibleOptions = (reply.options ?? []).slice(0, MAX_OPTION_LINES)
-  const replyText = `${interruptionNotice}${formatReply(reply.text, visibleOptions)}`.slice(0, MAX_TELEGRAM_TEXT)
+  const replyText = formatReply(reply.text, visibleOptions).slice(0, MAX_TELEGRAM_TEXT)
   const keyboard = buildInlineKeyboard(visibleOptions)
   const payload: TelegramReplyPayload = keyboard.length
     ? { text: replyText, inline_keyboard: keyboard }
@@ -364,7 +383,7 @@ async function deliverStoredReply(
   let payload: TelegramReplyPayload
   try { payload = parseTelegramReply(decryptTelegramReply(config.linkSecret, event.reply_envelope)) }
   catch { await releaseEvent(service, updateId); return false }
-  if (!await sendTelegramMessage(config, chatId, payload)) {
+  if (!await sendTelegramMessage(config, chatId, payload, userId !== null)) {
     await releaseEvent(service, updateId)
     return false
   }
@@ -384,6 +403,42 @@ async function respondToWebhook(
   try { await persistReply(service, config, updateId, userId, text) }
   catch { await releaseEvent(service, updateId); return false }
   return deliverStoredReply(service, config, updateId, chatId, userId)
+}
+
+async function respondWithoutChangingDraft(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, updateId: number, chatId: number, userId: string, payload: TelegramReplyPayload) {
+  const { data, error } = await service.from('telegram_webhook_events').update({ reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) }).eq('update_id', String(updateId)).eq('user_id', userId).not('claimed_at', 'is', null).is('processed_at', null).is('reply_envelope', null).select('update_id').maybeSingle()
+  if (error || !data) throw new Error('Telegram reply unavailable')
+  return deliverStoredReply(service, config, updateId, chatId, userId)
+}
+
+async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, userId: string): Promise<TelegramReplyPayload> {
+  const { data, error } = await service.from('telegram_conversations').select('state').eq('user_id', userId).gt('expires_at', new Date().toISOString()).maybeSingle()
+  if (error) throw new Error('Telegram draft unavailable')
+  const stored = data ? decodeConversation(data.state) : null
+  if (!stored) return { text: 'No tienes un borrador activo. Elige una opción del menú para empezar.' }
+  if (stored.replacement) return { text: 'Tienes un gasto pendiente y un movimiento nuevo. Elige cuál quieres conservar.', inline_keyboard: buildInlineKeyboard([{ id: 'draft:replace', label: 'Reemplazar borrador' }, { id: 'draft:keep', label: 'Continuar borrador' }]) }
+  const prompts: Record<string, string> = {
+    awaiting_amount: 'Envía el monto del gasto.', awaiting_description: 'Envía la descripción del gasto.',
+    awaiting_correction: 'Envía de nuevo el monto y la descripción corregidos.',
+    awaiting_details_confirmation: 'Revisa el monto y la descripción en el mensaje anterior.',
+    awaiting_account: 'Elige la cuenta del gasto.', awaiting_wallet: 'Elige el bolsillo del gasto.',
+    suggested_destination: 'Elige si deseas usar el destino sugerido.', awaiting_cop_rate: 'Envía la tasa de referencia en COP.',
+    awaiting_confirmation: 'Revisa el resumen anterior antes de confirmar.',
+  }
+  const context = await loadExpenseCaptureContext(service, userId)
+  if (!context) throw new Error('Telegram draft unavailable')
+  const labels: Record<string, string> = { confirm_details: 'Sí, es correcto', edit_details: 'Corregir', confirm: 'Confirmar', cancel: 'Cancelar', change_destination: 'Cambiar destino', use_suggestion: 'Usar destino' }
+  const options = stored.option_ids.flatMap((id) => {
+    const name = id.startsWith('account:') ? context.accounts.find((account) => account.id === id.slice(8))?.name : id.startsWith('wallet:') ? context.destinations.find((destination) => destination.wallet_id === id.slice(7))?.wallet_name : labels[id]
+    return name ? [{ id, label: name }] : []
+  })
+  const state = stored.capture
+  const details = 'amount' in state && 'description' in state ? `\n\nMonto: ${state.amount.toLocaleString('es-CO')}${'currency_code' in state ? ` ${state.currency_code}` : ''}\nDescripción: ${state.description}` : ''
+  const destination = state.stage === 'awaiting_confirmation' ? context.destinations.find((item) => item.account_id === state.account_id && item.wallet_id === state.wallet_id) : undefined
+  const account = state.stage === 'awaiting_confirmation' ? context.accounts.find((item) => item.id === state.account_id) : undefined
+  const location = destination && account ? `\nDestino: ${account.name}${destination.wallet_name ? ` / ${destination.wallet_name}` : ''}\nCategoría: ${destination.category_name ?? 'No disponible'}\nFecha: ${state.occurred_at}` : ''
+  const rate = state.stage === 'awaiting_confirmation' && state.currency_code !== 'COP' ? `\nReferencia: 1 ${state.currency_code} = ${state.source_cop_rate.toLocaleString('es-CO')} COP (${state.source_cop_rate_date})` : ''
+  return { text: `CONTINUAR BORRADOR\n\n${prompts[state.stage] ?? 'Continúa con tu gasto o escribe cancelar.'}${details}${location}${rate}`, inline_keyboard: buildInlineKeyboard(options) }
 }
 
 async function respondWithMovementSummary(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, updateId: number, chatId: number, userId: string, view: 'month' | 'today') {
@@ -493,7 +548,9 @@ export async function POST(request: Request) {
     const linkedMessage = existing.consent_version !== TELEGRAM_CONSENT_VERSION
       ? 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.'
       : telegramWelcomeMessage(config.expenseCaptureEnabled)
-    const delivered = await respondToWebhook(service, config, updateId, chatId, existing.user_id, linkedMessage)
+    let delivered = false
+    try { delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, existing.user_id, { text: linkedMessage }) }
+    catch { await releaseEvent(service, updateId) }
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 
@@ -509,9 +566,28 @@ export async function POST(request: Request) {
     const delivered = await respondToWebhook(service, config, updateId, chatId, connection.user_id, 'Tu autorización de privacidad requiere renovación. Abre el Centro de revisión en PlaENC (pestaña Telegram) antes de continuar.')
     return delivered ? Response.json({ received: true }, { status: 200, headers: { 'cache-control': 'no-store' } }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
+  const menuText = incoming.kind === 'text' ? incoming.text : ''
+  if (menuText === TELEGRAM_MENU.resume) {
+    try {
+      const payload = await resumeDraft(service, connection.user_id)
+      const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, payload)
+      return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
+    } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+  }
+  const menuReply = menuText === TELEGRAM_MENU.home ? 'MENÚ PRINCIPAL\n\n¿Qué quieres hacer hoy? Elige una opción en el teclado. Si tienes un borrador, seguirá disponible.'
+    : menuText === TELEGRAM_MENU.help ? TELEGRAM_HELP
+    : menuText === TELEGRAM_MENU.expense ? 'REGISTRAR GASTO\n\nEscribe el monto y la descripción, por ejemplo: «Gasté 5000 en café». Si ya tienes un borrador, podrás elegir si deseas conservarlo.'
+    : menuText === TELEGRAM_MENU.income ? 'REGISTRAR INGRESO\n\nEl registro de ingresos por el chat aún no está disponible. Puedes registrarlo en PlaENC: https://plaenc.vercel.app/transacciones/nueva?type=Ingreso'
+    : null
+  if (menuReply) {
+    try {
+      const delivered = await respondWithoutChangingDraft(service, config, updateId, chatId, connection.user_id, { text: menuReply })
+      return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
+    } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+  }
   const summaryView = incoming.kind === 'callback'
     ? incoming.optionId === 'summary:today' ? 'today' : incoming.optionId === 'summary:month' ? 'month' : null
-    : /^\/(?:mes|hoy)(?:@[A-Za-z0-9_]+)?$/i.test(incoming.text) ? incoming.text.toLowerCase().startsWith('/hoy') ? 'today' : 'month' : null
+    : menuText === TELEGRAM_MENU.today ? 'today' : menuText === TELEGRAM_MENU.month ? 'month' : /^\/(?:mes|hoy)(?:@[A-Za-z0-9_]+)?$/i.test(menuText) ? menuText.toLowerCase().startsWith('/hoy') ? 'today' : 'month' : null
   if (summaryView) {
     try {
       const delivered = await respondWithMovementSummary(service, config, updateId, chatId, connection.user_id, summaryView)

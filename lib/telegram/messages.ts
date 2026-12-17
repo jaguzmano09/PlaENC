@@ -1,9 +1,10 @@
 import 'server-only'
+import { TELEGRAM_MENU_KEYBOARD } from './menu'
 
 export function telegramWelcomeMessage(captureEnabled: boolean) {
   const instructions = `🌿 PLAENC · PLATA EN CONTEXTO
 
-¡Hola! Tu cuenta de Telegram ya está vinculada.
+¡Hola! Tu cuenta de Telegram ya está vinculada. ¿Qué quieres hacer hoy? Elige una opción del menú que aparece bajo el chat.
 
 REGISTRA UN GASTO
 1. Envía el monto y la descripción, por ejemplo: «Gasté 10000 en almuerzo» o simplemente «10000 en almuerzo».
@@ -26,7 +27,7 @@ export async function sendTelegramWelcome(botToken: string, chatId: number | str
   try {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: telegramWelcomeMessage(captureEnabled), link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chatId, text: telegramWelcomeMessage(captureEnabled), reply_markup: { keyboard: TELEGRAM_MENU_KEYBOARD, resize_keyboard: true, is_persistent: true }, link_preview_options: { is_disabled: true } }),
       signal: AbortSignal.timeout(5000), cache: 'no-store',
     })
     return response.ok
