@@ -142,7 +142,7 @@ async function answerTelegramCallback(config: NonNullable<ReturnType<typeof getT
   try {
     await fetch(`https://api.telegram.org/bot${config.botToken}/answerCallbackQuery`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ callback_query_id: callbackId }),
+      body: JSON.stringify({ callback_query_id: callbackId, text: 'Procesando tu elección…' }),
       signal: AbortSignal.timeout(5000), cache: 'no-store',
     })
   } catch { /* Telegram stops the button spinner even if the acknowledgement expires. */ }
@@ -399,7 +399,8 @@ export async function POST(request: Request) {
   try { payload = JSON.parse(rawBody.toString('utf8')) } catch { return Response.json({ error: 'invalid_payload' }, { status: 400 }) }
   const incoming = parseIncomingUpdate(payload)
   if (!incoming) return Response.json({ received: true }, { status: 200 })
-  await ensureWebhookCallbackUpdates(config)
+  if (incoming.kind === 'callback') await answerTelegramCallback(config, incoming.callbackId)
+  else await ensureWebhookCallbackUpdates(config)
   const updateId = incoming.updateId
   const chatId = incoming.chatId
   const service = createServiceRoleClient()
@@ -427,10 +428,7 @@ export async function POST(request: Request) {
   }
 
   if (incoming.kind === 'callback') {
-    await Promise.all([
-      answerTelegramCallback(config, incoming.callbackId),
-      clearCallbackKeyboard(config, chatId, incoming.messageId),
-    ])
+    await clearCallbackKeyboard(config, chatId, incoming.messageId)
   }
 
   const chatHash = keyedDigest(config.chatHashSecret, String(chatId))

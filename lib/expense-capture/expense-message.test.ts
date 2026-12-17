@@ -39,7 +39,7 @@ describe('Telegram expense message parsing and review', () => {
     assert.equal(first.state?.stage, 'awaiting_details_confirmation')
     assert.equal(first.state?.amount, 10000)
     assert.equal(first.state?.description, 'almuerzo')
-    assert.match(first.text, /Gasto: 10\.000/)
+    assert.match(first.text, /Monto: 10\.000/)
     assert.match(first.text, /Descripción: almuerzo/)
     assert.match(first.text, /¿Es correcto\?/)
     assert.equal(first.confirmation, undefined)

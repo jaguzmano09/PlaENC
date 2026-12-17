@@ -115,7 +115,7 @@ function locationLabel(account: ExpenseCaptureAccount, destination: ExpenseCaptu
 function reviewDetails(parsed: ParsedExpense): ExpenseCaptureReply {
   return {
     state: { stage: 'awaiting_details_confirmation', ...parsed },
-    text: `Gasto: ${formatAmount(parsed.amount)}\nDescripción: ${parsed.description}\n\n¿Es correcto?`,
+    text: `🌿 PLAENC · NUEVO GASTO\n\nMonto: ${formatAmount(parsed.amount)}\nDescripción: ${parsed.description}\n\n¿Es correcto?`,
     options: detailsOptions,
   }
 }
@@ -177,7 +177,7 @@ function promptForWallets(
   }
   return {
     state: { ...state, stage: 'awaiting_wallet', account_id: account.id },
-    text: `${notice ? `${notice}\n\n` : ''}¿En qué bolsillo de ${accountLabel(account)}?`,
+    text: `${notice ? `${notice}\n\n` : ''}✓ Cuenta elegida: ${accountLabel(account)}\n\n¿En qué bolsillo salió el dinero?`,
     options: wallets.map((wallet) => ({ id: `wallet:${wallet.wallet_id}`, label: wallet.wallet_name ?? 'Bolsillo' })),
   }
 }
@@ -214,7 +214,7 @@ function finalReview(
     : `Referencia COP: 1 ${account.currency_code} = ${rate.rate_to_cop.toLocaleString('es-CO', { maximumFractionDigits: 6 })} COP (${rate.source === 'manual' ? 'tasa manual' : 'referencia diaria'})\n`
   return {
     state: target,
-    text: `Revisa este gasto:\nMonto: ${formatAmount(state.amount, account.currency_code)}\nDescripción: ${state.description}\nDestino: ${location}\nCategoría: ${destination.category_name}\n${rateLine}Fecha: ${state.occurred_at}\n\n¿Lo confirmas?`,
+    text: `🌿 PLAENC · REVISA TU GASTO\n\nMonto: ${formatAmount(state.amount, account.currency_code)}\nDescripción: ${state.description}\nDestino: ${location}\nCategoría: ${destination.category_name}\n${rateLine}Fecha: ${state.occurred_at}\n\n¿Lo confirmas?`,
     options: confirmationOptions,
   }
 }

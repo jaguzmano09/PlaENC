@@ -89,6 +89,8 @@ Track weekly, monthly, quarterly, annual, or custom day-interval obligations at 
 
 ### Telegram expense capture (implemented; release checks pending)
 
+Button taps receive an immediate processing acknowledgement. The following message shows the selected account or the final destination; a processing acknowledgement never means an expense has been saved. Live callback latency still needs verification.
+
 The deterministic Telegram flow is implemented for expenses. A message such as `Gasté 10000 en almuerzo` or a bare `10000 en almuerzo` first shows the amount and description for confirmation or correction, then lists every active account and pocket with inline buttons (explaining when a destination lacks an assigned category or monthly budget), and finally requires explicit confirmation. Foreign-currency accounts show their currency code; confirmed expenses store the daily or manually entered COP reference rate. `/start` and successful linking show a welcome message with usage instructions. Linking and expense capture use separate gates, enabled in Production for owner-authorized testing and off by default in new environments; the privacy page describes the data flow and retention. Synthetic database isolation/retry scenarios still need verification. WhatsApp was deferred; its application integration was removed while historical migrations remain.
 
 ### Investment portfolio

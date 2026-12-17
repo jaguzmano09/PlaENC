@@ -1,15 +1,17 @@
 import 'server-only'
 
 export function telegramWelcomeMessage(captureEnabled: boolean) {
-  const instructions = `¡Hola! Tu cuenta de Telegram ya está vinculada a PlaENC.
+  const instructions = `🌿 PLAENC · PLATA EN CONTEXTO
 
-Cómo registrar un gasto:
+¡Hola! Tu cuenta de Telegram ya está vinculada.
+
+REGISTRA UN GASTO
 1. Envía el monto y la descripción, por ejemplo: «Gasté 10000 en almuerzo» o simplemente «10000 en almuerzo».
 2. Confirma o corrige el monto y la descripción.
 3. Elige la cuenta o el bolsillo donde salió el dinero; puedes tocar los botones de las opciones.
 4. Revisa el resumen final y confirma para guardarlo.
 
-Solo se registra cuando confirmas. Escribe «cancelar» para descartar el borrador.
+✓ Solo se registra cuando confirmas. Escribe «cancelar» para descartar el borrador.
 Los mensajes a bots no tienen cifrado de extremo a extremo: no envíes contraseñas, códigos ni datos de tarjetas.`
   return captureEnabled
     ? instructions
