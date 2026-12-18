@@ -13,6 +13,7 @@ import { telegramWelcomeMessage } from '@/lib/telegram/messages'
 import { TELEGRAM_CONSENT_VERSION, TELEGRAM_INCOME_CONSENT_VERSION } from '@/lib/telegram/constants'
 import { formatMovementSummary } from '@/lib/telegram/month-summary'
 import { advanceIncome, incomeConfirmationOption, normalizeIncomeOption, startIncome, type IncomeContext, type IncomeReply, type IncomeState } from '@/lib/telegram/income-conversation'
+import { normalizeExpenseOption, protectExpenseOptions } from '@/lib/telegram/expense-confirmation'
 import { menuLabelForCallback, shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_INLINE_MENU, TELEGRAM_MENU } from '@/lib/telegram/menu'
 import type { Json } from '@/lib/types/database.types'
 
@@ -246,8 +247,9 @@ async function processExpenseMessage(
         })
         reply = { state: stored.capture, text: 'Seguimos con tu borrador anterior. Usa las opciones o continúa escribiendo.', options }
       } else {
-      const resolved = optionAction(input.optionId)
-      if (!resolved || !stored.option_ids.includes(input.optionId)) {
+      const normalizedOption = normalizeExpenseOption(input.optionId, stored.submission_id, stored.capture)
+      const resolved = normalizedOption ? optionAction(normalizedOption) : null
+      if (!resolved || !normalizedOption || !stored.option_ids.includes(normalizedOption)) {
         reply = { state: stored.capture, text: 'Este botón ya no está activo. Usa los botones del último mensaje o envía un nuevo gasto.' }
       } else {
         action = resolved
@@ -324,7 +326,7 @@ async function processExpenseMessage(
   const next = reply.state ? { version: 1, capture: reply.state, option_ids: optionIds, submission_id: submissionId, ...(replacement ? { replacement } : {}) } satisfies StoredConversation : null
   const visibleOptions = (reply.options ?? []).slice(0, MAX_OPTION_LINES)
   const replyText = formatReply(reply.text, visibleOptions).slice(0, MAX_TELEGRAM_TEXT)
-  const keyboard = buildInlineKeyboard(visibleOptions)
+  const keyboard = buildInlineKeyboard(reply.state ? protectExpenseOptions(visibleOptions, submissionId, reply.state) : visibleOptions)
   const payload: TelegramReplyPayload = keyboard.length
     ? { text: replyText, inline_keyboard: keyboard }
     : { text: replyText }
@@ -494,7 +496,7 @@ async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, 
   const account = state.stage === 'awaiting_confirmation' ? context.accounts.find((item) => item.id === state.account_id) : undefined
   const location = destination && account ? `\nDestino: ${account.name}${destination.wallet_name ? ` / ${destination.wallet_name}` : ''}\nCategoría: ${destination.category_name ?? 'No disponible'}\nFecha: ${state.occurred_at}` : ''
   const rate = state.stage === 'awaiting_confirmation' && state.currency_code !== 'COP' ? `\nReferencia: 1 ${state.currency_code} = ${state.source_cop_rate.toLocaleString('es-CO')} COP (${state.source_cop_rate_date})` : ''
-  return { text: `CONTINUAR BORRADOR\n\n${prompts[state.stage] ?? 'Continúa con tu gasto o escribe cancelar.'}${details}${location}${rate}`, inline_keyboard: buildInlineKeyboard(options) }
+  return { text: `CONTINUAR BORRADOR\n\n${prompts[state.stage] ?? 'Continúa con tu gasto o escribe cancelar.'}${details}${location}${rate}`, inline_keyboard: buildInlineKeyboard(protectExpenseOptions(options, stored.submission_id, state)) }
 }
 
 async function respondWithMovementSummary(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, updateId: number, chatId: number, userId: string, view: 'month' | 'today') {
