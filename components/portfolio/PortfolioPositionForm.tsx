@@ -63,6 +63,8 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const isFund = assetType === 'fund'
   const equity = ['stock','etf'].includes(assetType)
   const same = position && position.asset_name === name && position.currency_code === code && position.asset_type === assetType && (position.ticker ?? '') === symbol
+  const needsNewValue = Boolean(same && position && assetType !== 'fund' && position.current_value !== null
+    && Number(units) !== Number(position.quantity))
   const watch = same && position.pricing_key?.startsWith('trii:watch:') ? position.pricing_key.split(':').at(-1) : undefined
   // When a live preview fails, show the member's own last stored unit price for
   // the same symbol instead of claiming no price exists. It is historical
@@ -200,7 +202,8 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
 
     <label className="sm:col-span-2">{unitPrice || manualTotal !== null?'Valor calculado · '+code:'Valor total actual (opcional)'}
       {unitPrice || manualTotal !== null?<input className="input mt-1 w-full" name="current_value" value={unitPrice ? total : manualTotal ?? ''} readOnly placeholder="Ingresa las unidades" />:
-      <input key={symbol+code+assetType} className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" placeholder={same && position.current_value !== null ? 'Conservar ' + position.current_value.toLocaleString('es-CO',{maximumFractionDigits:6}) + ' ' + code : ''} />}
+      <input key={symbol+code+assetType} className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" required={needsNewValue} placeholder={!needsNewValue && same && position.current_value !== null ? 'Conservar ' + position.current_value.toLocaleString('es-CO',{maximumFractionDigits:6}) + ' ' + code : ''} />}
+      {needsNewValue && <span className="mt-1 block text-sm text-amber-900">Cambiaste las unidades. Indica el nuevo valor total o usa un precio por unidad para calcularlo; el total anterior correspondía a otra cantidad.</span>}
     </label>
     <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={position?.notes ?? ''} rows={2} /></label>
     <button disabled={Boolean(busy)} className="btn btn-primary sm:col-span-2 sm:justify-self-start">{position ? 'Guardar posición' : 'Guardar posición manual'}</button>

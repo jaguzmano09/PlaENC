@@ -10,3 +10,12 @@ export function keepsNewerValuation(
   const incoming = Date.parse(sourceDate)
   return Number.isFinite(existing) && Number.isFinite(incoming) && existing >= incoming
 }
+
+// A total for different units cannot be reused as the value of the new holding.
+export function needsUpdatedHoldingValue(input: {
+  sameIdentity: boolean; isFund: boolean; previousQuantity: number; nextQuantity: number
+  previousValue: number | null; suppliedValue: number | null
+}) {
+  return input.sameIdentity && !input.isFund && input.previousValue !== null
+    && input.suppliedValue === null && Number(input.previousQuantity) !== input.nextQuantity
+}

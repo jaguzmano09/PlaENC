@@ -10,7 +10,7 @@ import { todayInBogota } from '@/lib/date-utils'
 import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
 import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
-import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
+import { keepsNewerValuation, needsUpdatedHoldingValue } from '@/lib/portfolio/valuation-guard'
 import { preserveEstimatedFundUnits } from '@/lib/portfolio/fund-estimate'
 import { validManualActivity } from '@/lib/portfolio/manual-activity-validation'
 
@@ -290,6 +290,10 @@ export async function savePortfolioPosition(formData: FormData) {
   const same = previous && previous.currency_code === currencyCode && previous.asset_type === assetType
     && ((previous.ticker ?? '') === ticker
       || (!previous.ticker && !ticker && previous.asset_name === assetName))
+  if (previous && needsUpdatedHoldingValue({sameIdentity: Boolean(same), isFund, previousQuantity: previous.quantity,
+    nextQuantity: quantity, previousValue: previous.current_value, suppliedValue: currentValue})) {
+    redirect('/inversiones?error=quantity_value#manual-activity')
+  }
   if (same && !pricingKey && previous.pricing_key?.startsWith('sfc:') && currentValue === null) {
     pricingKey = previous.pricing_key
     units = previous.fund_units
