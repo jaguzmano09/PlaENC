@@ -8,7 +8,9 @@ export function formatMovementSummary(transactions: Movement[], currencies: Map<
   const period = view === 'today' ? `Hoy · ${today}` : `Mes actual · ${today.slice(0, 7)}`
   const lines = [`ASÍ SE MOVIÓ TU ${view === 'today' ? 'DÍA' : 'MES'}`, period, '']
   for (const [currency, days] of Array.from(flows.entries()).sort(([a], [b]) => a === 'COP' ? -1 : b === 'COP' ? 1 : a.localeCompare(b))) {
-    const selected = Array.from(days.entries()).filter(([date]) => view === 'month' || date === today)
+    const selected = Array.from(days.entries()).filter(([date]) => view === 'today'
+      ? date === today
+      : date >= `${today.slice(0, 7)}-01` && date <= today)
     if (!selected.length) continue
     const sum = selected.reduce((acc, [, value]) => ({ income: acc.income + value.income, expense: acc.expense + value.expense, transferIn: acc.transferIn + value.transferIn, transferOut: acc.transferOut + value.transferOut }), { income: 0, expense: 0, transferIn: 0, transferOut: 0 })
     const money = (value: number) => `${value.toLocaleString('es-CO', { maximumFractionDigits: 2 })} ${currency}`
