@@ -3,6 +3,7 @@ import { todayInBogota } from '@/lib/date-utils'
 import type { createServiceRoleClient } from '@/lib/supabase/server'
 import type { NormalizedPosition } from '@/lib/trii/client'
 import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
+import { planShareRefresh } from '@/lib/portfolio/share-refresh-plan'
 
 type Service = ReturnType<typeof createServiceRoleClient>
 
@@ -65,20 +66,22 @@ export async function refreshShares(db: Service, owner: string, quotes: Normaliz
     const matches = quotes.filter(q => q.provider_asset_id === row.pricing_key && q.currency_code === row.currency_code
       && (row.pricing_key?.startsWith('trii:watch:') || q.asset_type === row.asset_type) && q.price_source === 'quote')
     const q = matches[0]
-    if (matches.length !== 1 || !q.quoted_at || !q.unit_price || q.unit_price <= 0) {
-      if (row.pricing_key && watch.includes(row.pricing_key)) {
-        await db.from('portfolio_positions').update({price_checked_at:new Date().toISOString()})
-          .eq('id',row.id).eq('user_id',owner).eq('updated_at',row.updated_at)
-      }
-      return false
+    const selected = !row.pricing_key?.startsWith('trii:watch:') || watch.includes(row.pricing_key)
+    const plan = planShareRefresh({selected, quoteTime:matches.length === 1 ? q?.quoted_at : null,
+      unitPrice:matches.length === 1 ? q?.unit_price : null, previousTime:row.valued_at})
+    if (plan === 'skip') return true
+    if (plan === 'missing' || plan === 'unchanged') {
+      const result = await db.from('portfolio_positions').update({price_checked_at:new Date().toISOString()})
+        .eq('id',row.id).eq('user_id',owner).eq('updated_at',row.updated_at)
+      return plan === 'unchanged' && !result.error
     }
-    if (row.valued_at && Date.parse(q.quoted_at) <= Date.parse(row.valued_at)) return true
+    if (!q?.quoted_at || !q.unit_price) return false
     const value = row.quantity * q.unit_price
     if (!(value > 0 && value < 1e14)) return false
     const change = row.current_value && row.valued_at ? (value / row.current_value - 1) * 100 : null
     const now = new Date().toISOString()
     const result = await db.from('portfolio_positions').update({
-      current_value:value, valued_at:q.quoted_at, price_checked_at:q.quoted_at, updated_at:now,
+      current_value:value, valued_at:q.quoted_at, price_checked_at:now, updated_at:now,
       change_pct:change, change_compared_at:change === null ? null : row.valued_at,
     }).eq('id',row.id).eq('user_id',owner).eq('updated_at',row.updated_at)
     return !result.error
