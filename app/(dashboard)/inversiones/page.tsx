@@ -329,8 +329,8 @@ function ManualCurrencyGroup({ currency, rows, today, marketAccess, imported, he
               {['fund','stock','etf'].includes(item.asset_type) && <div className="mt-3 border-t border-ledger-line pt-3 text-sm">
         {item.pricing_key && <form action={linkPrice}>
           <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
-          {item.pricing_key.startsWith('trii:watch:') && (!item.price_checked_at || !item.valued_at || Date.parse(item.price_checked_at) !== Date.parse(item.valued_at)) && <p role="status">{item.price_checked_at ? 'Sin precio confirmado en la última consulta.' : 'Pendiente de la próxima sincronización con Trii.'}</p>}
-          <p>Fuente vinculada · {item.fund_units ? 'SFC · ' + item.fund_units.toLocaleString('es-CO',{maximumFractionDigits:10}) + ' participaciones' : 'Trii · ' + item.pricing_key.split(':').at(-1)}</p>
+          {item.pricing_key.startsWith('trii:watch:') && <p role="status">{item.price_checked_at ? 'Último intento de consulta: ' + formatDateTime(item.price_checked_at) + '. El valor mostrado puede ser anterior si no hubo una cotización nueva.' : 'Pendiente de la próxima sincronización con Trii.'}</p>}
+          <p>Fuente de seguimiento · {item.fund_units ? 'SFC · ' + item.fund_units.toLocaleString('es-CO',{maximumFractionDigits:10}) + ' participaciones' : 'Trii · ' + item.pricing_key.split(':').at(-1)}</p>
           <p>Si falta el precio, se conserva el último valor. Al editar, confirma la fuente para mantenerla activa.</p>
           <button className="underline" name="mode" value="manual">Desactivar actualización</button>
         </form>}
