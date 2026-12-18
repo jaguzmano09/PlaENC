@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { CoffeeLandscapeArt } from '@/components/brand/CoffeeOriginArt'
 
 export const metadata: Metadata = {
-  title: 'Organiza tu plata y tu portafolio en contexto',
-  description: 'Registra tus movimientos, organiza tus cuentas y conecta Trii para consultar tus inversiones en un solo portafolio.',
+  title: 'Tu plata, en contexto',
+  description: 'Organiza tus movimientos, cuentas y presupuestos; consulta tus inversiones y registra gastos desde Telegram.',
   alternates: { canonical: '/inicio' },
   openGraph: {
     title: 'Organiza tu plata y tu portafolio en contexto | PlaENC',
@@ -26,16 +26,16 @@ export default function HomePage() {
         <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_.9fr] lg:gap-16 lg:px-8 lg:py-28">
           <div>
             <h1 className="max-w-2xl font-serif text-5xl leading-[1.02] tracking-tight text-ledger-text sm:text-6xl lg:text-[4.4rem]">
-              Cada movimiento tiene un lugar. Ahora también tiene contexto.
+              Toda tu plata.<br />Un panorama más claro.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-ledger-muted">
-              Registra ingresos, gastos y transferencias. Organiza tu dinero entre cuentas, bolsillos y categorías para entender qué pasó y dónde quedó.
+              Registra lo que entra y sale, descubre cuánto queda en tus presupuestos y reúne tus inversiones en un solo lugar.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a href="/login" className="btn btn-primary">Empezar a organizarme</a>
               <a href="#como-funciona" className="btn btn-secondary">Ver cómo funciona</a>
             </div>
-            <p className="mt-5 text-sm leading-6 text-ledger-muted">Para tus finanzas personales en Colombia. Montos en pesos colombianos.</p>
+            <p className="mt-5 text-sm leading-6 text-ledger-muted">Pensado para tus finanzas en Colombia, también con cuentas en otras monedas.</p>
             <p className="mt-2 text-sm leading-6 text-ledger-muted">¿Inviertes en Trii? <a href="#portfolio-feature-heading" className="font-medium text-ledger-green underline underline-offset-4">Conoce el portafolio.</a></p>
           </div>
 
@@ -43,7 +43,7 @@ export default function HomePage() {
             <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-[0_16px_48px_rgba(20,37,29,0.12)] sm:p-7">
               <div className="flex items-center justify-between border-b border-ledger-line pb-5">
                 <div><p className="text-sm font-semibold text-ledger-text">Un ejemplo de tu mes</p><p className="mt-1 text-xs text-ledger-muted">Datos ilustrativos · COP</p></div>
-                <span className="rounded-full bg-ledger-green/10 px-3 py-1 text-xs font-semibold text-ledger-green">Noviembre</span>
+                <span className="rounded-full bg-ledger-green/10 px-3 py-1 text-xs font-semibold text-ledger-green">Este mes</span>
               </div>
               <div className="mt-6 rounded-2xl bg-ledger-paper p-4 sm:p-5">
                 <p className="text-xs font-medium text-ledger-muted">Cuenta</p>
@@ -68,6 +68,33 @@ export default function HomePage() {
         <div className="max-w-2xl"><h2 className="font-serif text-4xl tracking-tight text-ledger-text">De un movimiento a una idea clara.</h2><p className="mt-4 text-lg leading-7 text-ledger-muted">Empieza con lo que ya haces cada día. PlaENC conecta el registro con el lugar donde tienes tu dinero.</p></div>
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {steps.map((step, index) => <article key={step.title} className="border-t-2 border-ledger-green pt-5"><p className="text-sm font-semibold tabular-nums text-ledger-green">{String(index + 1).padStart(2, '0')}</p><h3 className="mt-4 text-xl font-semibold text-ledger-text">{step.title}</h3><p className="mt-3 leading-7 text-ledger-muted">{step.detail}</p></article>)}
+        </div>
+      </section>
+
+      <section aria-labelledby="features-heading" className="overflow-hidden border-y border-ledger-line bg-[#e9efdf]/75">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+          <div className="max-w-2xl">
+            <h2 id="features-heading" className="font-serif text-4xl leading-tight text-ledger-text sm:text-5xl">Tu día a día, con más contexto.</h2>
+            <p className="mt-4 text-lg leading-8 text-ledger-muted">Desde un café hasta tus pagos del mes, encuentra cada cosa en su lugar.</p>
+          </div>
+          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+            <article className="rounded-[1.75rem] border border-[#a9ba98] bg-white/75 p-6 sm:p-8">
+              <span className="inline-block rounded-full bg-ledger-green px-4 py-2 text-xs font-semibold text-white">Cuentas y presupuestos</span>
+              <h3 className="mt-7 font-serif text-3xl text-ledger-text">Sabe dónde está tu dinero.</h3>
+              <p className="mt-3 max-w-lg leading-7 text-ledger-muted">Organiza cuentas y bolsillos por categoría. Consulta lo asignado, lo gastado y lo disponible durante el mes.</p>
+              <div className="mt-7 flex flex-wrap gap-2 text-sm text-ledger-green"><span className="rounded-full border border-ledger-green/20 px-3 py-1.5">Cuentas y bolsillos</span><span className="rounded-full border border-ledger-green/20 px-3 py-1.5">Presupuestos</span><span className="rounded-full border border-ledger-green/20 px-3 py-1.5">Otras monedas</span></div>
+            </article>
+            <article className="rounded-[1.75rem] border border-[#d5c098] bg-[#fffaf0]/85 p-6 sm:p-8">
+              <span className="inline-block rounded-full bg-[#855c3e] px-4 py-2 text-xs font-semibold text-white">Telegram</span>
+              <h3 className="mt-7 font-serif text-3xl text-ledger-text">Regístralo cuando sucede.</h3>
+              <p className="mt-3 max-w-lg leading-7 text-ledger-muted">Vincula tu cuenta y escribe un gasto o ingreso en el chat. Revisa el destino y confirma antes de guardarlo.</p>
+              <div className="mt-6 max-w-sm rounded-2xl rounded-bl-sm border border-[#d5c098] bg-white/80 px-4 py-3 text-sm text-ledger-text"><span className="block text-xs text-ledger-muted">Ejemplo de mensaje</span><span className="mt-1 block font-medium">Gasté 10.000 en almuerzo</span></div>
+            </article>
+          </div>
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#d9cba8] bg-[#f8efd9]/80 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <div><h3 className="font-semibold text-ledger-text">También puedes organizar tus pagos recurrentes y tu lista de mercado.</h3><p className="mt-1 text-sm leading-6 text-ledger-muted">Lleva seguimiento de lo que necesitas pagar y de tus compras, a tu ritmo.</p></div>
+            <a href="/login" className="shrink-0 font-semibold text-ledger-green underline underline-offset-4">Conocer PlaENC</a>
+          </div>
         </div>
       </section>
 
@@ -102,7 +129,7 @@ export default function HomePage() {
 
       <section className="border-t border-ledger-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-7 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-          <div><h2 className="font-serif text-3xl text-ledger-text">Tus registros merecen cuidado.</h2><p className="mt-3 max-w-2xl leading-7 text-ledger-muted">Los movimientos capturados por correo o foto requieren tu revisión antes de afectar los cálculos. Estas integraciones se habilitan progresivamente.</p></div>
+          <div><h2 className="font-serif text-3xl text-ledger-text">Tus registros merecen cuidado.</h2><p className="mt-3 max-w-2xl leading-7 text-ledger-muted">Tú decides qué registrar y confirmar. Conoce cómo PlaENC trata tus datos y qué información compartes al conectar servicios.</p></div>
           <a href="/privacidad" className="btn btn-secondary shrink-0">Conoce cómo tratamos tus datos</a>
         </div>
       </section>
