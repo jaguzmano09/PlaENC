@@ -12,6 +12,7 @@ import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change
 import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
 import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
 import { preserveEstimatedFundUnits } from '@/lib/portfolio/fund-estimate'
+import { validManualActivity } from '@/lib/portfolio/manual-activity-validation'
 
 export async function recordActivity(form: FormData) {
   const db = await createClient()
@@ -21,10 +22,9 @@ export async function recordActivity(form: FormData) {
   const currency_code = get('currency_code').toUpperCase()
   const movement = get('movement_type')
   const soldCost = movement === 'sell' && get('sold_cost') ? Number(get('sold_cost')) : null
-  if (!get('remove') && (!/^[A-Z]{3,5}$/.test(currency_code)
-    || !['buy','sell','deposit','withdrawal','dividend','fee'].includes(movement)
-    || (soldCost !== null && (!Number.isFinite(soldCost) || soldCost < 0.000001 || soldCost >= 1e14))
-    || !Number.isFinite(Number(get('amount'))) || Number(get('amount')) <= 0)) {
+  if (!get('remove') && !validManualActivity({ broker: get('broker_name'), asset: get('asset_name'),
+    movement, date: get('occurred_at'), today: todayInBogota(), currency: currency_code,
+    amount: get('amount'), quantity: get('quantity'), soldCost: get('sold_cost') })) {
     redirect('/inversiones?error=activity#manual-activity')
   }
   const { error } = get('remove')
