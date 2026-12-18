@@ -85,7 +85,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       }),
     ...positions
       .filter((position) => (position.asset_type === 'stock' || position.asset_type === 'etf') && position.change_pct !== null)
-      .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: position.pricing_key ? 'Cotización de Trii' : 'Valoración manual' })),
+      .map((position) => ({ id: `manual:${position.id}`, assetName: position.asset_name, ticker: position.ticker, brokerName: position.broker_name, currencyCode: position.currency_code, changePct: Number(position.change_pct), comparedAt: position.change_compared_at, sourceLabel: 'Valoración registrada' })),
   ] : []
   const today = todayInBogota()
   const page = Number(filters.journal)

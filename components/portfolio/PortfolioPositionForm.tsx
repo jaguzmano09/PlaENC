@@ -4,6 +4,7 @@ import { FundUnitCalculator } from './FundUnitCalculator'
 import { useState, useRef } from 'react'
 import { savePortfolioPosition, searchInstruments, verifyPrice } from '@/lib/actions/portfolio'
 import { canRequestTriiTracking } from '@/lib/portfolio/instrument-candidates'
+import { calculateManualPositionValue } from '@/lib/portfolio/manual-unit-value'
 
 import { PortfolioCurrency } from './PortfolioCurrency'
 
@@ -46,6 +47,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const [code,setCode] = useState(currency)
   const [symbol,setSymbol] = useState(position?.ticker ?? '')
   const [units,setUnits] = useState(String(position?.quantity ?? ''))
+  const [manualUnitPrice,setManualUnitPrice] = useState('')
   const [cost,setCost] = useState(position && position.asset_type !== 'fund' ? String(position.cost_basis) : '')
   const [query,setQuery] = useState('')
   const [market,setMarket] = useState('auto')
@@ -73,6 +75,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const priorDate = selected?.lastPriceDate ?? (storedUnitPrice !== null ? position?.valued_at ?? null : null)
   const unitPrice = quote?.price ?? previewPrice
   const total = unitPrice && Number(units)>0 ? Number((unitPrice * Number(units)).toFixed(6)) : ''
+  const manualTotal = calculateManualPositionValue(units, manualUnitPrice)
   const selectedWatch = selected && canRequestTriiTracking(selected, symbol, code, assetType, marketAccess)
     ? symbol : undefined
   const followSymbol = quote || previewPrice !== undefined ? symbol : watch ?? selectedWatch
@@ -86,6 +89,7 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
     setPreviewPrice(undefined)
     setResults(undefined)
     setBusy('')
+    setManualUnitPrice('')
   }
   function clearSelectedIdentity() {
     reset()
@@ -189,8 +193,13 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
       <label className="text-sm">Costo por unidad<input className="input mt-1 w-full" name="cost_basis" type="number" required min="0" step="any" value={cost} onChange={e=>setCost(e.target.value)} /></label>
     </>}
 
-    <label className="sm:col-span-2">{unitPrice?'Valor calculado · '+code:'Valor total actual (opcional)'}
-      {unitPrice?<input className="input mt-1 w-full" name="current_value" value={total} readOnly placeholder="Ingresa las unidades" />:
+    {equity && !unitPrice && <label className="sm:col-span-2">Precio manual por unidad (opcional)
+      <input className="input mt-1 w-full" type="number" min="0.0000000001" step="any" value={manualUnitPrice} onChange={e=>setManualUnitPrice(e.target.value)} />
+      <span className="mt-1 block text-xs text-ledger-muted">Si conoces el precio en {code || 'la moneda del activo'}, calcúlalo con tus unidades. Es una valoración ingresada por ti y no se actualiza sola.</span>
+    </label>}
+
+    <label className="sm:col-span-2">{unitPrice || manualTotal !== null?'Valor calculado · '+code:'Valor total actual (opcional)'}
+      {unitPrice || manualTotal !== null?<input className="input mt-1 w-full" name="current_value" value={unitPrice ? total : manualTotal ?? ''} readOnly placeholder="Ingresa las unidades" />:
       <input key={symbol+code+assetType} className="input mt-1 w-full" name="current_value" type="number" min="0" step="any" placeholder={same && position.current_value !== null ? 'Conservar ' + position.current_value.toLocaleString('es-CO',{maximumFractionDigits:6}) + ' ' + code : ''} />}
     </label>
     <label className="text-sm sm:col-span-2">Nota (opcional)<textarea className="input mt-1 w-full" name="notes" maxLength={500} defaultValue={position?.notes ?? ''} rows={2} /></label>

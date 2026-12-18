@@ -1,5 +1,9 @@
 # Investment portfolio implementation specification
 
+## Quote fallback — 2026-12-18
+
+Manual stock and ETF positions can be valued by entering a unit price, multiplied by the owner's units. This is a member-entered valuation and does not update automatically; an existing Trii tracking request may still refresh it later. No automatic independent stock quote source is enabled. Twelve Data's Basic tier is evaluation-only and its external distribution terms require an appropriate plan; Alpha Vantage's terms limit the standard grant to personal, non-commercial use. Do not interpret free API availability as permission to publish data. Existing SFC fund pricing remains independent of Trii. VXUS live quote and source-independent stock refresh remain open.
+
 ## Manual positions without a quote — 2026-12-18
 
 The allocation view identifies unvalued investments by name and broker and links directly to the positions panel. They remain excluded from monetary totals and percentages until a value is recorded. When an owner selects a US/USD or Colombia/COP stock or ETF and has Trii market access, they may opt into attempting future quote refreshes even if the current quote request fails. The owner can enter a manual value in the meantime; no quote is invented. This does not guarantee that Trii covers a given instrument, and existing positions are not silently modified. Automatic source-independent coverage and live verification of VXUS remain open.
