@@ -115,6 +115,8 @@ The default allocation lists instruments with their asset types and shares of kn
 
 Adding an investment starts with an optional name or ticker search. [OpenFIGI](https://www.openfigi.com/api/documentation) identifies securities. Choose a listing to preview a compatible read-only Trii quote, enter units and purchase cost yourself, then opt into tracking. Search Acciones y Valores for Colombian funds and confirm the SFC class, currency and units against your statement. Manual valuation remains available.
 
+When a selected US/USD or Colombia/COP stock or ETF has no current Trii quote, members with market access can still opt into future quote attempts and enter a manual value. Unvalued positions are named in the allocation view and excluded from monetary totals until valued. A saved tracking request does not guarantee provider coverage.
+
 Trii stock quantities can arrive without a total value, with an explicit per-share price, or with neither. A fresh compatible stock quote supplies the current market value and per-unit price, even when the broker also reports an older total. If quote retrieval fails or returns an invalid/mismatched result, the broker-reported total or a valid holdings per-unit value remains the fallback. Historical charts use saved broker cuts by currency.
 
 The CSV template previews up to 100 manual positions across brokers before a single insert. Use semicolons and decimal points. Open-position comparisons use known positive costs and known valuations per currency. They exclude dividends and closed positions.

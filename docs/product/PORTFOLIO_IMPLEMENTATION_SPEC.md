@@ -1,5 +1,9 @@
 # Investment portfolio implementation specification
 
+## Manual positions without a quote — 2026-12-18
+
+The allocation view identifies unvalued investments by name and broker and links directly to the positions panel. They remain excluded from monetary totals and percentages until a value is recorded. When an owner selects a US/USD or Colombia/COP stock or ETF and has Trii market access, they may opt into attempting future quote refreshes even if the current quote request fails. The owner can enter a manual value in the meantime; no quote is invented. This does not guarantee that Trii covers a given instrument, and existing positions are not silently modified. Automatic source-independent coverage and live verification of VXUS remain open.
+
 ## Portfolio review — 2026-12-14
 
 The open owner items were checked against the code. Nothing here adds an invented provider price: a value is shown only with its source and date.

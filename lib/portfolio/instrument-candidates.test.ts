@@ -1,6 +1,15 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from './instrument-candidates.ts'
+import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, canRequestTriiTracking, type InstrumentCandidate } from './instrument-candidates.ts'
+
+test('allows a selected US ETF to request later prices without accepting a different instrument or market', () => {
+ const vxus = {ticker:'VXUS', exchange:'US'}
+ assert.equal(canRequestTriiTracking(vxus, 'VXUS', 'USD', 'etf', true), true)
+ assert.equal(canRequestTriiTracking(vxus, 'VOO', 'USD', 'etf', true), false)
+ assert.equal(canRequestTriiTracking(vxus, 'VXUS', 'COP', 'etf', true), false)
+ assert.equal(canRequestTriiTracking(vxus, 'VXUS', 'USD', 'fund', true), false)
+ assert.equal(canRequestTriiTracking(vxus, 'VXUS', 'USD', 'etf', false), false)
+})
 
 const candidate=(overrides:Partial<InstrumentCandidate>):InstrumentCandidate=>({name:'Ecopetrol',ticker:'ECOPETROL',figi:'FIGI1',exchange:'CB',currency:'COP',type:'stock',securityType:'Common Stock',participation:'',description:'Ecopetrol',...overrides})
 

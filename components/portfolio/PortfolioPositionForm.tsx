@@ -3,6 +3,7 @@
 import { FundUnitCalculator } from './FundUnitCalculator'
 import { useState, useRef } from 'react'
 import { savePortfolioPosition, searchInstruments, verifyPrice } from '@/lib/actions/portfolio'
+import { canRequestTriiTracking } from '@/lib/portfolio/instrument-candidates'
 
 import { PortfolioCurrency } from './PortfolioCurrency'
 
@@ -72,7 +73,9 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
   const priorDate = selected?.lastPriceDate ?? (storedUnitPrice !== null ? position?.valued_at ?? null : null)
   const unitPrice = quote?.price ?? previewPrice
   const total = unitPrice && Number(units)>0 ? Number((unitPrice * Number(units)).toFixed(6)) : ''
-  const followSymbol = quote || previewPrice !== undefined ? symbol : watch
+  const selectedWatch = selected && canRequestTriiTracking(selected, symbol, code, assetType, marketAccess)
+    ? symbol : undefined
+  const followSymbol = quote || previewPrice !== undefined ? symbol : watch ?? selectedWatch
   const duplicate = imported.some(row => row.broker.trim().toUpperCase() === broker.trim().toUpperCase() && row.currency === code
     && ((symbol && row.symbol?.toUpperCase() === symbol) || (name && row.name.toUpperCase() === name.trim().toUpperCase())))
 
@@ -164,10 +167,11 @@ export function PortfolioPositionForm({ position, currency = '', compact = false
       </li>)}</ul>
       <div role="status">{selected && <p className="mt-2 font-semibold">{selected.name} · {venue(selected)} · {selected.figi}</p>}
       {selected && equity && (busy==='price'?'Verificando precio de Trii…':quote?<p>Precio Trii · {quote.price.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad{quote.delayed?' · Con retraso':''}{quote.open===false?' · Mercado cerrado':''}</p>:previewPrice!==undefined?<p>Precio Trii · {previewPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code} por unidad.</p>:priorPrice!==null?<p>Sin cotización de Trii ahora · valor guardado {priorPrice.toLocaleString('es-CO',{maximumFractionDigits:10})} {code}{priorDate?' · '+new Date(priorDate).toLocaleDateString('es-CO'):''}. No es una cotización nueva.</p>:<p>{triiConnected?'Sin valoración de Trii para este símbolo':'Trii no conectado'}. Puedes ingresar el valor manualmente.</p>)}</div>
-      {equity && (quote || previewPrice !== undefined || watch) && <>
+      {equity && followSymbol && <>
         <input type="hidden" name="market_symbol" value={followSymbol ?? ''} />
         <label className="mt-3 flex items-start gap-2"><input type="checkbox" name="follow_price" key={symbol+code+assetType} defaultChecked={Boolean(watch)} />
-          Actualizar el precio de {followSymbol} en cada sincronización de Trii. Si falla, se mantiene el último valor.</label>
+          Intentar actualizar el precio de {followSymbol} en cada sincronización de Trii. Si no hay cotización, se conserva el último valor disponible.</label>
+        {!quote && previewPrice === undefined && !watch && <p className="mt-2 text-xs text-ledger-muted">Aún no confirmamos un precio para este instrumento. Puedes activar el seguimiento y guardar un valor manual mientras Trii consigue una cotización compatible.</p>}
       </>}
     </section>
     <label>Nombre del activo<input className="input mt-1 w-full" name="asset_name" required maxLength={120} value={name} onChange={e=>{reset();setName(e.target.value)}} /></label>

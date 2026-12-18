@@ -26,6 +26,12 @@ export function candidateQuoteKey(item:{exchange?:string|null;ticker?:string|nul
   return `trii:watch:${region}:${item.ticker}`
 }
 
+export function canRequestTriiTracking(item: { exchange: string; ticker: string }, symbol: string, currency: string, assetType: string, marketAccess: boolean) {
+  return marketAccess && ['stock', 'etf'].includes(assetType) && Boolean(symbol)
+    && item.ticker === symbol
+    && ((item.exchange === 'US' && currency === 'USD') || (item.exchange === 'CB' && currency === 'COP'))
+}
+
 // Deduplicated, bounded request list. Providers charge one call per key and the
 // sync caps the same way, so duplicates must not consume the limit.
 export function quoteWatchKeys(items:Array<{exchange?:string|null;ticker?:string|null;type?:string|null}>,limit=8) {

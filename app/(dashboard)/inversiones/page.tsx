@@ -23,7 +23,7 @@ type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: st
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
 type Movement = { id: string; movement_type: string; asset_name: string | null; ticker: string | null; quantity: number | null; amount: number | null; currency_code: string; occurred_at: string; provider: string; broker_name: string }
 
-export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; tools?: string; journal?: string }> }) {
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; trii?: string; day?: string; tools?: string; journal?: string; view?: string }> }) {
   const filters = await searchParams
   const supabase = await createClient()
   const [{ data: { user } }, { data, error }, { data: movementsData }, snapshots] = await Promise.all([
@@ -259,8 +259,8 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <p className="mt-2">{isCurrentSnapshot ? 'Incluye posiciones manuales e importadas con valoración. Evita registrar dos veces el mismo activo del mismo broker.' : 'Solo incluye posiciones importadas del día seleccionado.'} La variación compara posiciones abiertas con costo conocido y positivo. Excluye ventas y dividendos. El acumulado no cambia tus presupuestos.</p>
       </details>
     </section>}
-    <PortfolioPanels key={journalUrl(journalPage) + (filters.saved ?? '')}
-      initial={filters.journal || filters.saved === 'activity' ? 'records' : filters.saved ? 'holdings' : undefined}
+    <PortfolioPanels key={journalUrl(journalPage) + (filters.saved ?? '') + (filters.view ?? '')}
+      initial={filters.view === 'positions' ? 'holdings' : filters.journal || filters.saved === 'activity' ? 'records' : filters.saved ? 'holdings' : undefined}
       panels={[
         ...(snapshots.length ? [{ id: 'history', title: 'Evolución por broker', hint: 'Compara el portafolio o el precio de un activo entre cortes diarios.', content: <>
       {history.flat().some(Boolean) ? history : <p className="mt-2 text-sm">Necesitas cortes de dos días distintos para ver la evolución.</p>}

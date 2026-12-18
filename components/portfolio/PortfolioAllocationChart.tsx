@@ -53,7 +53,13 @@ export function PortfolioAllocationChart({ positions, rates }: { positions: Allo
         <label className="min-w-0 max-w-full text-xs text-ledger-muted">Agrupar por<select className="input mt-1 block w-full min-w-0" value={groupBy} onChange={event => { setGroupBy(event.target.value as 'instrument' | 'type' | 'broker'); setSelectedSlice(null) }}><option value="instrument">Instrumento</option><option value="type">Tipo de activo</option><option value="broker">Broker</option></select></label>
       </div>
     </div>
-    <p className="mt-3 text-sm text-ledger-muted" role="status">Selecciona una porción o su nombre para ver cuánto representa del total valorado. {unavailable > 0 && 'Distribución parcial. Sin precio: ' + selectedPositions.filter(item => item.value === null).map(item => item.name + ' · ' + labels[item.assetType]).join(', ')}</p>
+    <p className="mt-3 text-sm text-ledger-muted">Selecciona una porción o su nombre para ver cuánto representa del total valorado.</p>
+    {unavailable > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-800/20 bg-amber-50/80 p-4 text-sm text-ledger-text">
+      <p className="font-semibold">Distribución parcial: {unavailable} {unavailable === 1 ? 'inversión necesita valoración' : 'inversiones necesitan valoración'}</p>
+      <p className="mt-1">{selectedPositions.filter(item => item.value === null).map(item => `${item.name} · ${item.broker}`).join(', ')}.</p>
+      <p className="mt-1">No se incluyen en el gráfico ni en el total valorado hasta tener un precio o valor registrado.</p>
+      <a className="mt-2 inline-block font-semibold text-ledger-green underline" href="/inversiones?view=positions#manual-activity">Revisar posiciones y actualizar valores</a>
+    </div>}
     {total > 0 ? <div className="mt-4 grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="relative h-64 min-w-0"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={visible} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="82%" paddingAngle={visible.length > 12 ? 0 : 1} isAnimationActive={false}>{visible.map((item, index) => <Cell key={item.name} fill={colors[index] ?? 'hsl(' + (index * 137.5 % 360) + ' 44% 42%)'} stroke="#fffdf7" strokeWidth={selectedSlice === item.name ? 4 : 2} style={{ cursor: 'pointer' }} onClick={() => setSelectedSlice(selectedSlice === item.name ? null : item.name)} />)}</Pie><Tooltip content={({ active: tooltipActive, payload }) => {
         const item = payload?.[0]?.payload as { name?: string; value?: number } | undefined
