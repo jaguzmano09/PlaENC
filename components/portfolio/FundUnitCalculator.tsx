@@ -52,13 +52,13 @@ export function FundUnitCalculator({ linkCurrency, initialCode = '', initialKind
     {linkCurrency ? <>
       <input type="hidden" name="key" value={quote?.key ?? ''} />
       <input type="hidden" name="units" value={units} />
-      <p className="my-2 text-xs text-ledger-muted">Si el corte más reciente de la SFC es anterior a tu saldo actual, conservamos tu valor y la actualización empezará cuando haya un corte más nuevo. La SFC no informa la moneda: confírmala con tu extracto.</p>
+      <p className="my-2 text-xs text-ledger-muted">Si el corte más reciente de la SFC es anterior a tu saldo actual, conservamos tu valor y la actualización empezará cuando haya un corte más nuevo. La SFC no informa la moneda: confírmala con tu extracto. Si haces aportes o retiros, actualiza tus participaciones aquí; la SFC no las cambia por ti.</p>
       <button type="submit" className="btn btn-primary" disabled={busy || !valid || !quote}>Confirmo clase, participaciones y moneda {linkCurrency} · Activar actualización</button>
     </> : <>
     {valid && quote && currency && <>
       <input type="hidden" name="fund_units" value={units} />
       <label className="my-2 flex items-start gap-2"><input key={quote.key + units + currency} type="checkbox" name="follow_fund" value={quote.key} />
-        Confirmo la entidad, la clase, la moneda y las participaciones de mi extracto. Usar el precio de la SFC al guardar y actualizarlo automáticamente con estas participaciones.</label>
+        Confirmo la entidad, la clase, la moneda y las participaciones de mi extracto. Usar el precio de la SFC al guardar y actualizarlo automáticamente con estas participaciones. Si hago aportes o retiros, debo actualizarlas.</label>
     </>}
     <p className="my-2">Para usar solo el valor de hoy, deja la actualización desmarcada y copia el monto al formulario.</p>
     <button type="button" className="btn btn-secondary" disabled={!valid || busy} onClick={event => {

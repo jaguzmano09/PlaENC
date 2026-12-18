@@ -332,7 +332,8 @@ function ManualCurrencyGroup({ currency, rows, today, marketAccess, imported, he
           <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
           {item.pricing_key.startsWith('trii:watch:') && <p role="status">{item.price_checked_at ? 'Último intento de consulta: ' + formatDateTime(item.price_checked_at) + '. El valor mostrado puede ser anterior si no hubo una cotización nueva.' : 'Pendiente de la próxima sincronización con Trii.'}</p>}
           <p>Fuente de seguimiento · {item.fund_units ? 'SFC · ' + item.fund_units.toLocaleString('es-CO',{maximumFractionDigits:10}) + ' participaciones' : 'Trii · ' + item.pricing_key.split(':').at(-1)}</p>
-          {item.fund_units_estimated && <p role="status" className="mt-2 rounded-lg bg-amber-100/80 p-3 text-amber-900">Valoración aproximada: las participaciones se tomaron redondeadas y la clase 800 se basa en la información pública. Confírmalas con tu extracto para obtener un valor más preciso.</p>}
+          {item.fund_units_estimated && <p role="status" className="mt-2 rounded-lg bg-amber-100/80 p-3 text-amber-900">Valoración aproximada: las participaciones o la clase necesitan confirmación. Revísalas en tu extracto para obtener un valor más preciso.</p>}
+          {item.pricing_key.startsWith('sfc:') && <p className="mt-2 text-ledger-muted">La SFC actualiza el valor por participación, pero no informa tus aportes ni retiros. Si cambian tus participaciones, vuelve a vincular el fondo con las unidades actuales.</p>}
           <p>Si falta el precio, se conserva el último valor. Al editar, confirma la fuente para mantenerla activa.</p>
           <button className="underline" name="mode" value="manual">Desactivar actualización</button>
         </form>}
