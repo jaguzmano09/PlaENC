@@ -1,7 +1,7 @@
 import { linkPrice } from '@/lib/actions/portfolio'
 import { FundUnitCalculator } from '@/components/portfolio/FundUnitCalculator'
 import { PortfolioPanels } from '@/components/portfolio/PortfolioPanels'
-import { OperationFields } from '@/components/portfolio/OperationFields'
+import { ManualOperationForm } from '@/components/portfolio/ManualOperationForm'
 import { PortfolioPriceChangeNotice, type PortfolioPriceChange } from '@/components/portfolio/PortfolioPriceChangeNotice'
 import { PortfolioHistory } from '@/components/portfolio/PortfolioHistory'
 import { WorkspacePageHeader } from '@/components/ui/WorkspacePageHeader'
@@ -12,7 +12,6 @@ import { todayInBogota } from '@/lib/date-utils'
 import { PortfolioAllocationChart, type AllocationPosition } from '@/components/portfolio/PortfolioAllocationChart'
 import { getDailyCopReferenceRates } from '@/lib/finance/exchange-rates'
 import { calculatePortfolioCopEstimate } from '@/lib/portfolio/reporting'
-import { PortfolioCurrency } from '@/components/portfolio/PortfolioCurrency'
 import { PortfolioPositionForm, type ImportedIdentity, type HeldIdentity } from '@/components/portfolio/PortfolioPositionForm'
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
 
@@ -208,14 +207,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         { id: 'csv', title: 'Importar CSV', hint: 'Varias posiciones desde un archivo', content: <PortfolioCsv /> },
         { id: 'trade', title: 'Registrar operación', hint: 'Compras, ventas o dividendos', content: <>
           <p className="mt-3 text-sm">Guarda un movimiento en Mis operaciones. Si cambió la cantidad que tienes, actualiza también tu posición manual.</p>
-        <form action={recordActivity} className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2 [&>label]:min-w-0">
-          <OperationFields />
-          <label>Fecha<input className="input w-full" type="date" max={today} defaultValue={today} name="occurred_at" required /></label>
-          <label>Broker<input className="input w-full" name="broker_name" maxLength={100} required /></label>
-          <label>Activo<input className="input w-full" name="asset_name" maxLength={120} required /></label>
-          <PortfolioCurrency />
-          <button className="btn btn-primary">Guardar operación</button>
-        </form>
+        <ManualOperationForm positions={positions.map(({id, asset_name, broker_name, currency_code, ticker}) => ({id, asset_name, broker_name, currency_code, ticker}))} today={today} />
         </> },
       ]} />
     {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'pricing' ? 'No pudimos vincular la fuente. Revisa el activo y vuelve a consultar el precio.' : filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
