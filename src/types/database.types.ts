@@ -843,7 +843,7 @@ export type Database = {
         Relationships: []
       }
       portfolio_manual_activity: {
-        Row: { sold_cost: number | null; id: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
+        Row: { position_id: string | null; sold_cost: number | null; id: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
         Insert: { sold_cost?: number | null; id?: string; user_id: string; broker_name: string; asset_name: string; occurred_at: string; movement_type: string; amount: number; quantity: number | null; currency_code: string }
         Update: never
         Relationships: []
@@ -1287,6 +1287,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_manual_portfolio_trade: { Args: { p_request_id: string; p_position_id: string; p_version: string; p_type: string; p_date: string; p_amount: number; p_quantity: number }; Returns: undefined }
       create_whatsapp_link_challenge: { Args: { p_code_hash: string; p_consent_version: string; p_expires_at: string; p_user_id: string }; Returns: boolean }
       record_whatsapp_link_attempt: { Args: { p_sender_hash: string }; Returns: { allowed: boolean; attempts: number }[] }
       consume_whatsapp_link_challenge: { Args: { p_code_hash: string; p_provider_message_id: string; p_sender_hash: string }; Returns: string }

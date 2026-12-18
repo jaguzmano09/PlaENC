@@ -27,6 +27,15 @@ export async function recordActivity(form: FormData) {
     amount: get('amount'), quantity: get('quantity'), soldCost: get('sold_cost') })) {
     redirect('/inversiones?error=activity#manual-activity')
   }
+  if (!get('remove') && form.has('apply_position')) {
+    const {error} = await db.rpc('apply_manual_portfolio_trade', {
+      p_request_id: get('request_id'), p_position_id: get('position_id'), p_version: get('position_version'),
+      p_type: movement, p_date: get('occurred_at'), p_amount: Number(get('amount')), p_quantity: Number(get('quantity')),
+    })
+    if (error) redirect('/inversiones?error=linked_trade#manual-activity')
+    revalidatePath('/inversiones')
+    redirect('/inversiones?saved=linked_trade#manual-activity')
+  }
   const { error } = get('remove')
     ? await db.from('portfolio_manual_activity').delete().eq('user_id',user.id).eq('id',get('remove'))
     : await db.from('portfolio_manual_activity').insert({

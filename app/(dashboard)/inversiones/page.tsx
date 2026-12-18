@@ -199,7 +199,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       context="Valores informativos · separados de tus cuentas y presupuestos"
     />
     <PortfolioPanels actions key={'actions-' + (filters.error ?? filters.saved ?? filters.tools ?? 'closed')}
-      initial={filters.error === 'csv' ? 'csv' : filters.error === 'activity' ? 'trade' : filters.tools === '1' || filters.error === 'invalid' ? 'position' : undefined}
+      initial={filters.error === 'csv' ? 'csv' : ['activity','linked_trade'].includes(filters.error ?? '') ? 'trade' : filters.tools === '1' || filters.error === 'invalid' ? 'position' : undefined}
       panels={[
         { id: 'position', title: 'Agregar inversión', hint: 'Un activo que ya tienes', content: <div id="add-position">
           <p className="mt-3 text-sm">Registra una posición actual. Si tu broker ya la importó, evita agregarla dos veces.</p>
@@ -208,11 +208,11 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         { id: 'csv', title: 'Importar CSV', hint: 'Varias posiciones desde un archivo', content: <PortfolioCsv /> },
         { id: 'trade', title: 'Registrar operación', hint: 'Compras, ventas o dividendos', content: <>
           <p className="mt-3 text-sm text-ledger-muted">Anota compras, ventas, dividendos, aportes y retiros para consultarlos en un solo lugar.</p>
-        <ManualOperationForm positions={positions.map(({id, asset_name, broker_name, currency_code, ticker}) => ({id, asset_name, broker_name, currency_code, ticker}))} today={today} />
+        <ManualOperationForm positions={positions.map(({id, asset_name, broker_name, currency_code, ticker, asset_type, updated_at, cost_basis}) => ({id, asset_name, broker_name, currency_code, ticker, asset_type, updated_at, cost_basis}))} today={today} requestId={crypto.randomUUID()} />
         </> },
       ]} />
-    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'quantity_value' ? 'No se guardó la posición: al cambiar las unidades, indica también su nuevo valor total o precio por unidad.' : filters.error === 'pricing' ? 'No pudimos vincular la fuente. Revisa el activo y vuelve a consultar el precio.' : filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
-    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'fund_kept' ? 'Vinculamos el fondo con la SFC. El corte publicado es anterior a tu saldo actual, así que conservamos tu valor y se actualizará cuando haya un corte más reciente.' : filters.saved === 'pricing' ? 'Fuente de valoración actualizada.' : filters.saved === 'activity' ? 'Operaciones actualizadas.' : filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
+    {filters.error && <p role="alert" className="feedback feedback-error">{filters.error === 'linked_trade' ? 'No se guardó la operación ni cambió la posición. Verifica que sea de hoy, que queden unidades después de una venta y vuelve a cargar la página si la posición cambió.' : filters.error === 'quantity_value' ? 'No se guardó la posición: al cambiar las unidades, indica también su nuevo valor total o precio por unidad.' : filters.error === 'pricing' ? 'No pudimos vincular la fuente. Revisa el activo y vuelve a consultar el precio.' : filters.error === 'activity' ? 'No se guardó la operación. Revisa el monto, la fecha y la moneda.' : filters.error === 'csv' ? 'No se importó el archivo. Revisa fechas futuras y posiciones manuales repetidas.' : filters.error === 'invalid' ? 'Revisa los datos de la posición.' : 'No pudimos guardar ese cambio. Inténtalo de nuevo.'}</p>}
+    {filters.saved && <p role="status" className="feedback feedback-success">{filters.saved === 'linked_trade' ? 'Operación y posición actualizadas. La valoración usa el último precio disponible.' : filters.saved === 'fund_kept' ? 'Vinculamos el fondo con la SFC. El corte publicado es anterior a tu saldo actual, así que conservamos tu valor y se actualizará cuando haya un corte más reciente.' : filters.saved === 'pricing' ? 'Fuente de valoración actualizada.' : filters.saved === 'activity' ? 'Operaciones actualizadas.' : filters.saved === 'csv' ? 'Otros activos importados.' : 'Posición guardada.'}</p>}
     {filters.trii && <p role={['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'status' : 'alert'} className={`feedback ${['connected', 'synced', 'disconnected', 'sync_throttled', 'sync_in_progress'].includes(filters.trii) ? 'feedback-success' : 'feedback-error'}`}>{triiMessage(filters.trii)}</p>}
     {filters.day && !selectedDay && <p role="status" className="feedback feedback-error">No hay un corte guardado para esa fecha; mostramos los datos más recientes disponibles.</p>}
 
@@ -254,7 +254,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </details>
     </section>}
     <PortfolioPanels key={journalUrl(journalPage) + (filters.saved ?? '') + (filters.view ?? '')}
-      initial={filters.view === 'positions' ? 'holdings' : filters.journal || filters.saved === 'activity' ? 'records' : filters.saved ? 'holdings' : undefined}
+      initial={filters.view === 'positions' ? 'holdings' : filters.journal || ['activity','linked_trade'].includes(filters.saved ?? '') ? 'records' : filters.saved ? 'holdings' : undefined}
       panels={[
         ...(snapshots.length ? [{ id: 'history', title: 'Evolución por broker', hint: 'Compara el portafolio o el precio de un activo entre cortes diarios.', content: <>
       {history.flat().some(Boolean) ? history : <p className="mt-2 text-sm">Necesitas cortes de dos días distintos para ver la evolución.</p>}
@@ -279,7 +279,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {isCurrentSnapshot && positions.length > 0 && <div className="mt-5 border-t border-ledger-line pt-4"><h2 className="font-serif text-lg">Posiciones manuales</h2>{Array.from(groupManualPositions(positions).entries()).map(([currency, rows]) => <ManualCurrencyGroup imported={imported} held={held} triiConnected={triiConnected} key={currency} currency={currency} rows={rows} today={today} marketAccess={marketAccess} />)}</div>}
         </> }] : []),
         ...(movements.length ? [{ id: 'imported', title: 'Movimientos del broker', hint: 'Últimos movimientos importados. No afectan tus presupuestos.', content: <ul className="mt-3 divide-y divide-ledger-line">{movements.map((movement) => <li key={movement.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="font-medium text-ledger-text">{movementLabel(movement.movement_type)} · {movement.broker_name}{movement.asset_name ? ` · ${movement.asset_name}` : movement.ticker ? ` · ${movement.ticker}` : ''}</span><span className="text-ledger-muted">{movement.amount !== null ? formatMoney(movement.amount, movement.currency_code) : ''}{movement.quantity !== null ? ` · ${movement.quantity.toLocaleString('es-CO')} unidades` : ''} · {formatDate(movement.occurred_at)}</span></li>)}</ul> }] : []),
-        { id: 'records', title: 'Mis operaciones', hint: 'Compras, ventas y otros movimientos que anotaste a mano. No modifican tus posiciones.', content: <>
+        { id: 'records', title: 'Mis operaciones', hint: 'Compras, ventas y otros movimientos que anotaste a mano.', content: <>
       {summary.error ? <p role="alert">No pudimos calcular el resultado de tus operaciones. Vuelve a cargar el portafolio.</p> :
         Boolean(summary.data?.length) && <section className="my-4">
           <h3 className="font-semibold">Resultado de tus operaciones</h3>
@@ -303,7 +303,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </nav>}
       {activity.data?.map(row => <form key={row.id} action={recordActivity} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
         <span className="break-words">{row.occurred_at} · {movementLabel(row.movement_type)} · {row.broker_name} · {row.asset_name} · {formatMoney(row.amount,row.currency_code)} {row.currency_code}{row.sold_cost !== null && <span className="block">Costo {formatMoney(row.sold_cost,row.currency_code)} · Resultado bruto {formatMoney(row.amount - row.sold_cost,row.currency_code)}</span>}{row.quantity && ' · ' + row.quantity + ' unidades'}</span>
-        <button className="btn btn-secondary" name="remove" value={row.id}>Eliminar registro</button>
+        {row.position_id ? <span className="text-xs text-ledger-muted">Actualizó una posición · no se elimina por separado</span> : <button className="btn btn-secondary" name="remove" value={row.id}>Eliminar registro</button>}
       </form>)}
         </> },
       ]} />
