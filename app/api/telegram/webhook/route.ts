@@ -14,7 +14,8 @@ import { TELEGRAM_CONSENT_VERSION, TELEGRAM_INCOME_CONSENT_VERSION } from '@/lib
 import { formatMovementSummary } from '@/lib/telegram/month-summary'
 import { advanceIncome, incomeConfirmationOption, normalizeIncomeOption, startIncome, type IncomeContext, type IncomeReply, type IncomeState } from '@/lib/telegram/income-conversation'
 import { normalizeExpenseOption, protectExpenseOptions } from '@/lib/telegram/expense-confirmation'
-import { protectReplacementDraft, readReplacementDraft } from '@/lib/telegram/replacement-draft'
+import { openTelegramDraft, sealTelegramDraft } from '@/lib/telegram/draft-envelope'
+import { readReplacementDraft } from '@/lib/telegram/replacement-draft'
 import { menuLabelForCallback, shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_INLINE_MENU, TELEGRAM_MENU } from '@/lib/telegram/menu'
 import type { Json } from '@/lib/types/database.types'
 
@@ -36,6 +37,9 @@ type StoredConversation = { version: 1; capture: ExpenseCaptureState; option_ids
 type StoredIncome = { version: 2; flow: 'income'; capture: IncomeState; option_ids: string[]; submission_id: string; last: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
+function unpackDraft(value: unknown, secret: string, owner: string) {
+  return isRecord(value) && value.version === 3 ? openTelegramDraft(secret, owner, value) : { draft: value, plaintext: null }
+}
 function isUuid(value: unknown): value is string { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) }
 function isTelegramId(value: unknown): value is number { return typeof value === 'number' && Number.isSafeInteger(value) && value !== 0 }
 
@@ -225,7 +229,8 @@ async function processExpenseMessage(
 ) {
   const context = await loadExpenseCaptureContext(service, userId)
   if (!context) throw new Error('Telegram expense context unavailable')
-  const stored = rawState ? decodeConversation(rawState, config.linkSecret, userId) : null
+  const unpacked = rawState ? unpackDraft(rawState, config.linkSecret, userId) : null
+  const stored = unpacked ? decodeConversation(unpacked.draft, config.linkSecret, userId) : null
   if (rawState && !stored) throw new Error('Telegram conversation unavailable')
 
   let reply: ExpenseCaptureReply | null = null
@@ -312,7 +317,7 @@ async function processExpenseMessage(
   if (reply.confirmation) {
     const confirmation = reply.confirmation
     const replyEnvelope = encryptTelegramReply(config.linkSecret, CONFIRMED_EXPENSE_REPLY)
-    const { data, error } = await service.rpc('confirm_telegram_expense', {
+    const args = {
       p_user_id: userId, p_chat_hash: chatHash, p_update_id: String(updateId), p_submission_id: submissionId,
       p_occurred_at: confirmation.occurred_at, p_amount: confirmation.amount, p_description: confirmation.description,
       p_account_id: confirmation.account_id, p_wallet_id: confirmation.wallet_id, p_category_id: confirmation.category_id,
@@ -320,7 +325,10 @@ async function processExpenseMessage(
       p_source_cop_rate_date: confirmation.source_cop_rate_date,
       p_source_cop_rate_source: confirmation.source_cop_rate_source,
       p_reply_envelope: replyEnvelope,
-    })
+    }
+    const { data, error } = unpacked?.plaintext
+      ? await service.rpc('confirm_telegram_expense_encrypted', { ...args, p_revealed_draft: unpacked.plaintext })
+      : await service.rpc('confirm_telegram_expense', args)
     if (error || !data?.[0]?.transaction_id) throw new Error('Telegram expense confirmation unavailable')
     return
   }
@@ -336,7 +344,7 @@ async function processExpenseMessage(
   const { data: saved, error } = await service.rpc('save_telegram_webhook_reply', {
     p_update_id: String(updateId),
     p_user_id: userId,
-    p_conversation_state: (next && replacement ? { ...next, replacement: protectReplacementDraft(config.linkSecret, userId, replacement) } : next) as unknown as Json | null,
+    p_conversation_state: next ? sealTelegramDraft(config.linkSecret, userId, next) as unknown as Json : null,
     p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null,
     p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)),
   })
@@ -402,7 +410,8 @@ async function respondWithoutChangingDraft(service: ReturnType<typeof createServ
 }
 
 async function processIncomeMessage(service: ReturnType<typeof createServiceRoleClient>, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>, userId: string, chatHash: string, updateId: number, rawState: unknown, input: string, isCallback: boolean, authorized: boolean) {
-  const existing = rawState ? decodeIncome(rawState) : null
+  const unpacked = rawState ? unpackDraft(rawState, config.linkSecret, userId) : null
+  const existing = unpacked ? decodeIncome(unpacked.draft) : null
   if (rawState && !existing) return false
   const state = existing?.capture ?? startIncome(bogotaToday(), authorized).state!
   const needsContext = !['input', 'consent'].includes(state.stage) && (state.stage !== 'details' || input === 'income:details')
@@ -449,13 +458,16 @@ async function processIncomeMessage(service: ReturnType<typeof createServiceRole
     const capture = reply.state!
     if (!capture.amount || !capture.description || !capture.account_id || !capture.category_id || !capture.source_cop_rate || !capture.source_cop_rate_date || !capture.source_cop_rate_source) throw new Error('Telegram income draft incomplete')
     const receipt = `✅ Ingreso registrado en PlaENC\n\n${capture.description} · ${capture.amount.toLocaleString('es-CO', { maximumFractionDigits: 2 })} ${capture.currency_code}\n\nPuedes elegir «Registrar ingreso» o escribir otro, por ejemplo: «Recibí 500.000 por salario». Toca «Menú principal» para ver más opciones.`
-    const { data, error } = await service.rpc('confirm_telegram_income', {
+    const args = {
       p_user_id: userId, p_chat_hash: chatHash, p_update_id: String(updateId), p_submission_id: submissionId,
       p_occurred_at: capture.occurred_at, p_amount: capture.amount, p_description: capture.description,
       p_account_id: capture.account_id, p_wallet_id: capture.wallet_id ?? null, p_category_id: capture.category_id,
       p_source_cop_rate: capture.source_cop_rate, p_source_cop_rate_date: capture.source_cop_rate_date, p_source_cop_rate_source: capture.source_cop_rate_source,
       p_reply_envelope: encryptTelegramReply(config.linkSecret, receipt),
-    })
+    }
+    const { data, error } = unpacked?.plaintext
+      ? await service.rpc('confirm_telegram_income_encrypted', { ...args, p_revealed_draft: unpacked.plaintext })
+      : await service.rpc('confirm_telegram_income', args)
     if (error || !data?.[0]?.transaction_id) throw new Error('Telegram income confirmation unavailable')
     return true
   }
@@ -465,7 +477,7 @@ async function processIncomeMessage(service: ReturnType<typeof createServiceRole
   const options = truncated && cancelOption ? [...allOptions.filter((option) => option.id !== 'income:cancel').slice(0, MAX_OPTION_LINES - 1), cancelOption] : allOptions.slice(0, MAX_OPTION_LINES)
   const payload: TelegramReplyPayload = { text: `${reply.text}${truncated ? '\n\nSi no encuentras una opción, continúa en PlaENC.' : ''}`.slice(0, MAX_TELEGRAM_TEXT), inline_keyboard: buildInlineKeyboard(options) }
   const next: StoredIncome | null = reply.state ? { version: 2, flow: 'income', capture: reply.state, option_ids: options.map((option) => option.id), submission_id: submissionId, last: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) } : null
-  const { data, error } = await service.rpc('save_telegram_webhook_reply', { p_update_id: String(updateId), p_user_id: userId, p_conversation_state: next as unknown as Json | null, p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null, p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) })
+  const { data, error } = await service.rpc('save_telegram_webhook_reply', { p_update_id: String(updateId), p_user_id: userId, p_conversation_state: next ? sealTelegramDraft(config.linkSecret, userId, next) as unknown as Json : null, p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null, p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)) })
   if (error || !data) throw new Error('Telegram income reply unavailable')
   return true
 }
@@ -473,9 +485,10 @@ async function processIncomeMessage(service: ReturnType<typeof createServiceRole
 async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, userId: string, config: NonNullable<ReturnType<typeof getTelegramConfiguration>>): Promise<TelegramReplyPayload> {
   const { data, error } = await service.from('telegram_conversations').select('state').eq('user_id', userId).gt('expires_at', new Date().toISOString()).maybeSingle()
   if (error) throw new Error('Telegram draft unavailable')
-  const income = data ? decodeIncome(data.state) : null
+  const stateValue = data ? unpackDraft(data.state, config.linkSecret, userId).draft : null
+  const income = stateValue ? decodeIncome(stateValue) : null
   if (income) return parseTelegramReply(decryptTelegramReply(config.linkSecret, income.last))
-  const stored = data ? decodeConversation(data.state, config.linkSecret, userId) : null
+  const stored = stateValue ? decodeConversation(stateValue, config.linkSecret, userId) : null
   if (!stored) return { text: 'No tienes un borrador activo. Elige una opción del menú para empezar.' }
   if (stored.replacement) return { text: 'Tienes un gasto pendiente y un movimiento nuevo. Elige cuál quieres conservar.', inline_keyboard: buildInlineKeyboard([{ id: 'draft:replace', label: 'Reemplazar borrador' }, { id: 'draft:keep', label: 'Continuar borrador' }]) }
   const prompts: Record<string, string> = {
@@ -666,7 +679,10 @@ export async function POST(request: Request) {
   }
   const { data: draftRow, error: draftError } = await service.from('telegram_conversations').select('state').eq('user_id', connection.user_id).gt('expires_at', new Date().toISOString()).maybeSingle()
   if (draftError) { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
-  const incomeDraft = draftRow ? decodeIncome(draftRow.state) : null
+  let decodedDraft: unknown
+  try { decodedDraft = draftRow ? unpackDraft(draftRow.state, config.linkSecret, connection.user_id).draft : null }
+  catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
+  const incomeDraft = decodedDraft ? decodeIncome(decodedDraft) : null
   const directIncome = incoming.kind === 'text' && /^(?:(?:recib[ií]|ingres[eé]|gan[eé])|me\s+pagaron)\s+/i.test(incoming.text)
   const startIncomeRequested = menuText === TELEGRAM_MENU.income
   const incomeCallback = incoming.kind === 'callback' && incoming.optionId.startsWith('income:')
@@ -679,7 +695,7 @@ export async function POST(request: Request) {
     }
     const incomeInput = startIncomeRequested ? 'income:start' : incoming.kind === 'callback' ? incoming.optionId : incoming.text
     try {
-      await processIncomeMessage(service, config, connection.user_id, chatHash, updateId, incomeDraft, incomeInput, incoming.kind === 'callback' && !startIncomeRequested, connection.income_consent_version === TELEGRAM_INCOME_CONSENT_VERSION)
+      await processIncomeMessage(service, config, connection.user_id, chatHash, updateId, draftRow?.state ?? null, incomeInput, incoming.kind === 'callback' && !startIncomeRequested, connection.income_consent_version === TELEGRAM_INCOME_CONSENT_VERSION)
       const delivered = await deliverStoredReply(service, config, updateId, chatId, connection.user_id)
       return delivered ? Response.json({ received: true }, { status: 200 }) : Response.json({ error: 'reply_delivery_unavailable' }, { status: 503 })
     } catch { await releaseEvent(service, updateId); return Response.json({ error: 'message_unavailable' }, { status: 503 }) }
