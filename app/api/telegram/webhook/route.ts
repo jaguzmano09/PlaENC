@@ -14,6 +14,7 @@ import { TELEGRAM_CONSENT_VERSION, TELEGRAM_INCOME_CONSENT_VERSION } from '@/lib
 import { formatMovementSummary } from '@/lib/telegram/month-summary'
 import { advanceIncome, incomeConfirmationOption, normalizeIncomeOption, startIncome, type IncomeContext, type IncomeReply, type IncomeState } from '@/lib/telegram/income-conversation'
 import { normalizeExpenseOption, protectExpenseOptions } from '@/lib/telegram/expense-confirmation'
+import { protectReplacementDraft, readReplacementDraft } from '@/lib/telegram/replacement-draft'
 import { menuLabelForCallback, shouldAskToReplaceDraft, TELEGRAM_HELP, TELEGRAM_INLINE_MENU, TELEGRAM_MENU } from '@/lib/telegram/menu'
 import type { Json } from '@/lib/types/database.types'
 
@@ -71,7 +72,7 @@ function parseIncomingUpdate(payload: unknown): IncomingUpdate | null {
   return null
 }
 
-function decodeConversation(value: unknown): StoredConversation | null {
+function decodeConversation(value: unknown, secret: string): StoredConversation | null {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.capture) || !Array.isArray(value.option_ids)
     || !value.option_ids.every((item) => typeof item === 'string') || !isUuid(value.submission_id)) return null
   const state = value.capture
@@ -95,7 +96,9 @@ function decodeConversation(value: unknown): StoredConversation | null {
       if (!['cop', 'frankfurter_reference', 'manual'].includes(state.source_cop_rate_source as string)) return null
     }
   }
-  return value as unknown as StoredConversation
+  const replacement = value.replacement === undefined ? undefined : readReplacementDraft(secret, value.replacement)
+  if (value.replacement !== undefined && !replacement) return null
+  return { ...value, ...(replacement ? { replacement } : {}) } as unknown as StoredConversation
 }
 
 function decodeIncome(value: unknown): StoredIncome | null {
@@ -222,7 +225,7 @@ async function processExpenseMessage(
 ) {
   const context = await loadExpenseCaptureContext(service, userId)
   if (!context) throw new Error('Telegram expense context unavailable')
-  const stored = rawState ? decodeConversation(rawState) : null
+  const stored = rawState ? decodeConversation(rawState, config.linkSecret) : null
   if (rawState && !stored) throw new Error('Telegram conversation unavailable')
 
   let reply: ExpenseCaptureReply | null = null
@@ -333,7 +336,7 @@ async function processExpenseMessage(
   const { data: saved, error } = await service.rpc('save_telegram_webhook_reply', {
     p_update_id: String(updateId),
     p_user_id: userId,
-    p_conversation_state: next as unknown as Json | null,
+    p_conversation_state: (next && replacement ? { ...next, replacement: protectReplacementDraft(config.linkSecret, replacement) } : next) as unknown as Json | null,
     p_conversation_expires_at: next ? new Date(Date.now() + CONVERSATION_TTL_MS).toISOString() : null,
     p_reply_envelope: encryptTelegramReply(config.linkSecret, serializeTelegramReply(payload)),
   })
@@ -472,7 +475,7 @@ async function resumeDraft(service: ReturnType<typeof createServiceRoleClient>, 
   if (error) throw new Error('Telegram draft unavailable')
   const income = data ? decodeIncome(data.state) : null
   if (income) return parseTelegramReply(decryptTelegramReply(config.linkSecret, income.last))
-  const stored = data ? decodeConversation(data.state) : null
+  const stored = data ? decodeConversation(data.state, config.linkSecret) : null
   if (!stored) return { text: 'No tienes un borrador activo. Elige una opción del menú para empezar.' }
   if (stored.replacement) return { text: 'Tienes un gasto pendiente y un movimiento nuevo. Elige cuál quieres conservar.', inline_keyboard: buildInlineKeyboard([{ id: 'draft:replace', label: 'Reemplazar borrador' }, { id: 'draft:keep', label: 'Continuar borrador' }]) }
   const prompts: Record<string, string> = {
