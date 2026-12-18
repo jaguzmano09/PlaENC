@@ -206,7 +206,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         </div> },
         { id: 'csv', title: 'Importar CSV', hint: 'Varias posiciones desde un archivo', content: <PortfolioCsv /> },
         { id: 'trade', title: 'Registrar operación', hint: 'Compras, ventas o dividendos', content: <>
-          <p className="mt-3 text-sm">Guarda un movimiento en Mis operaciones. Si cambió la cantidad que tienes, actualiza también tu posición manual.</p>
+          <p className="mt-3 text-sm text-ledger-muted">Anota compras, ventas, dividendos, aportes y retiros para consultarlos en un solo lugar.</p>
         <ManualOperationForm positions={positions.map(({id, asset_name, broker_name, currency_code, ticker}) => ({id, asset_name, broker_name, currency_code, ticker}))} today={today} />
         </> },
       ]} />
