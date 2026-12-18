@@ -6,6 +6,8 @@
 // Usage: node scripts/inspect-sfc-fund.mjs <codigo_negocio> <tipo_participacion>
 // Example: node scripts/inspect-sfc-fund.mjs 123532 1
 
+import { createHash } from 'node:crypto'
+
 const [code, participation] = process.argv.slice(2)
 if (!/^\d{1,12}$/.test(code ?? '') || !/^\d{1,12}$/.test(participation ?? '')) {
   console.error('Uso: node scripts/inspect-sfc-fund.mjs <codigo_negocio> <tipo_participacion>')
@@ -51,4 +53,7 @@ if (identities.size > 1) {
   console.log(`\nAviso: el corte ${newest} tiene ${identities.size} identidades distintas. La vinculación exige una clase inequívoca.`)
 } else {
   console.log(`\nEl corte ${newest} tiene una identidad única. Confirma la moneda y las participaciones con tu extracto.`)
+  const row = rows[0]
+  const identity = createHash('sha256').update(JSON.stringify([row.nombre_patrimonio, row.nombre_entidad, row.principal_compartimento])).digest('hex')
+  console.log(`Identificador de fuente: sfc:${code}:${participation}:${identity}`)
 }

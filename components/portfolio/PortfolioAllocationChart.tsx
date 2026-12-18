@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { formatMoney } from '@/lib/finance/currency'
 
-export type AllocationPosition = { id: string; name: string; assetType: string; broker: string; currency: string; value: number | null }
+export type AllocationPosition = { id: string; name: string; assetType: string; broker: string; currency: string; value: number | null; estimated?: boolean }
 type ChartRate = { rateToCop: number; rateDate: string }
 const COMBINED_COP = 'COP_ESTIMATE'
 
@@ -54,6 +54,7 @@ export function PortfolioAllocationChart({ positions, rates }: { positions: Allo
       </div>
     </div>
     <p className="mt-3 text-sm text-ledger-muted">Selecciona una porción o su nombre para ver cuánto representa del total valorado.</p>
+    {selectedPositions.some(item => item.estimated && item.value !== null) && <p role="status" className="mt-3 rounded-xl border border-amber-800/20 bg-amber-50/80 p-3 text-sm text-amber-900">La distribución y el total incluyen fondos con participaciones aproximadas. Confirma las unidades y la clase en Posiciones para mejorar la precisión.</p>}
     {unavailable > 0 && <div role="status" className="mt-3 rounded-xl border border-amber-800/20 bg-amber-50/80 p-4 text-sm text-ledger-text">
       <p className="font-semibold">Distribución parcial: {unavailable} {unavailable === 1 ? 'inversión necesita valoración' : 'inversiones necesitan valoración'}</p>
       <p className="mt-1">{selectedPositions.filter(item => item.value === null).map(item => `${item.name} · ${item.broker}`).join(', ')}.</p>

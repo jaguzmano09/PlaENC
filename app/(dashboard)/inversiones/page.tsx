@@ -17,7 +17,7 @@ import { PortfolioPositionForm, type ImportedIdentity, type HeldIdentity } from 
 import { PortfolioCsv } from '@/components/portfolio/PortfolioCsv'
 
 const assetLabels: Record<string, string> = { stock: 'Acción', etf: 'ETF', fund: 'Fondo de inversión', crypto: 'Criptoactivo', fixed_income: 'Renta fija', real_estate: 'Inmueble', cash: 'Efectivo', other: 'Otro activo' }
-type Position = { price_checked_at:string|null; pricing_key:string|null; fund_units:number|null; updated_at:string; id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; change_pct: number | null; change_compared_at: string | null; contribution_date: string | null; notes: string | null }
+type Position = { fund_units_estimated:boolean; price_checked_at:string|null; pricing_key:string|null; fund_units:number|null; updated_at:string; id: string; asset_name: string; asset_type: string; broker_name: string; ticker: string | null; quantity: number; cost_basis: number; current_value: number | null; currency_code: string; valued_at: string | null; change_pct: number | null; change_compared_at: string | null; contribution_date: string | null; notes: string | null }
 type ImportedPosition = { id: string; snapshot_id: string; provider_asset_id: string; asset_name: string; asset_type: string; ticker: string | null; quantity: number; cost_basis: number | null; current_value: number | null; currency_code: string; unit_price: number | null; price_source: string | null; quote_delayed: boolean | null; market_open: boolean | null; quoted_at: string | null; change_pct: number | null; change_compared_at: string | null }
 
 type Snapshot = { id: string; captured_at: string; provider: string; broker_name: string; connection_id: string | null }
@@ -161,7 +161,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     ...copEstimate.usedRates.map((rate) => [rate.currency, { rateToCop: rate.rateToCop, rateDate: rate.rateDate }]),
   ]) as Record<string, { rateToCop: number; rateDate: string }>
   const allocationPositions: AllocationPosition[] = [
-    ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value })) : []),
+    ...(isCurrentSnapshot ? positions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: item.broker_name, currency: item.currency_code, value: item.current_value, estimated: item.fund_units_estimated })) : []),
     ...importedPositions.map(item => ({ id: item.id, name: item.asset_name, assetType: item.asset_type, broker: snapshotById.get(item.snapshot_id)?.broker_name ?? 'Broker', currency: item.currency_code, value: item.current_value })),
   ]
 
@@ -239,6 +239,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
           <p className="mt-3 text-sm text-ledger-muted">{totals.size === 1 && totals.has('COP') ? 'Valor en COP' : 'Equivalente estimado en COP'}{!copEstimate.complete && ' · Parcial'}</p>
           <p className="mt-1 font-serif text-3xl tabular-nums text-ledger-green sm:text-4xl">{copEstimate.knownCop > 0 || copEstimate.complete ? formatMoney(copEstimate.knownCop,'COP') : 'Sin valor convertible'}</p>
           <p className="mt-2 text-sm">{allocationPositions.length} {allocationPositions.length === 1 ? 'posición' : 'posiciones'} · {selectedDay ? 'Corte del ' + selectedDay : 'Últimos valores disponibles'}</p>
+          {allocationPositions.some(item => item.estimated && item.value !== null) && <p className="mt-2 text-sm text-amber-900">Incluye fondos con participaciones aproximadas.</p>}
           {!copEstimate.complete && <p className="mt-2 text-sm text-amber-900">{copEstimate.unvaluedPositions} sin valoración · {copEstimate.missingRates} monedas sin tasa COP.</p>}
         {copEstimate.usedRates.length > 0 && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ledger-muted">{copEstimate.usedRates.map((rate) => <li key={rate.currency}>1 {rate.currency} = {formatMoney(rate.rateToCop, 'COP')} · referencia {rate.rateDate}</li>)}</ul>}
         </div>
@@ -331,6 +332,7 @@ function ManualCurrencyGroup({ currency, rows, today, marketAccess, imported, he
           <input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.updated_at} />
           {item.pricing_key.startsWith('trii:watch:') && <p role="status">{item.price_checked_at ? 'Último intento de consulta: ' + formatDateTime(item.price_checked_at) + '. El valor mostrado puede ser anterior si no hubo una cotización nueva.' : 'Pendiente de la próxima sincronización con Trii.'}</p>}
           <p>Fuente de seguimiento · {item.fund_units ? 'SFC · ' + item.fund_units.toLocaleString('es-CO',{maximumFractionDigits:10}) + ' participaciones' : 'Trii · ' + item.pricing_key.split(':').at(-1)}</p>
+          {item.fund_units_estimated && <p role="status" className="mt-2 rounded-lg bg-amber-100/80 p-3 text-amber-900">Valoración aproximada: las participaciones se tomaron redondeadas y la clase 800 se basa en la información pública. Confírmalas con tu extracto para obtener un valor más preciso.</p>}
           <p>Si falta el precio, se conserva el último valor. Al editar, confirma la fuente para mantenerla activa.</p>
           <button className="underline" name="mode" value="manual">Desactivar actualización</button>
         </form>}

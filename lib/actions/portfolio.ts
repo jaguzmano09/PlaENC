@@ -11,6 +11,7 @@ import { parsePositions } from '@/lib/portfolio/csv'
 import { compareManualStockValuation } from '@/lib/portfolio/manual-price-change'
 import { mergeInstrumentCandidates, matchesInstrumentQuery, candidateQuoteKey, quoteWatchKeys, type InstrumentCandidate } from '@/lib/portfolio/instrument-candidates'
 import { keepsNewerValuation } from '@/lib/portfolio/valuation-guard'
+import { preserveEstimatedFundUnits } from '@/lib/portfolio/fund-estimate'
 
 export async function recordActivity(form: FormData) {
   const db = await createClient()
@@ -276,7 +277,7 @@ export async function savePortfolioPosition(formData: FormData) {
   }
   const existingPosition = id
     ? await supabase.from('portfolio_positions')
-      .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at, pricing_key, fund_units, price_checked_at')
+      .select('asset_name, asset_type, ticker, quantity, current_value, currency_code, valued_at, pricing_key, fund_units, fund_units_estimated, price_checked_at')
       .eq('id', id).eq('user_id', user.id).maybeSingle()
     : null
   if (existingPosition?.error || (id && !existingPosition?.data)) redirect(`${PORTFOLIO_PATH}?error=save`)
@@ -332,7 +333,7 @@ export async function savePortfolioPosition(formData: FormData) {
     current_value: currentValue,
     currency_code: currencyCode,
     valued_at: sourceDate && !keptOlderFundCut ? sourceDate : valuedAt,
-    pricing_key: pricingKey, fund_units: units, price_checked_at: sourceDate ? new Date().toISOString() : same && pricingKey === previous.pricing_key ? previous.price_checked_at : null,
+    pricing_key: pricingKey, fund_units: units, fund_units_estimated: preserveEstimatedFundUnits({sameIdentity:Boolean(same),previousEstimated:previous?.fund_units_estimated ?? false,previousKey:previous?.pricing_key ?? null,nextKey:pricingKey,confirmedNewUnits:formData.has('follow_fund')}), price_checked_at: sourceDate ? new Date().toISOString() : same && pricingKey === previous.pricing_key ? previous.price_checked_at : null,
     change_pct: priceChange.change_pct,
     change_compared_at: priceChange.change_compared_at,
     notes: notes || null,
@@ -398,7 +399,7 @@ export async function linkPrice(form: FormData) {
   if (price && !(price.current_value > 0 && price.current_value < 1e14)) redirect(fail)
   const now = new Date().toISOString()
   const result = await db.from('portfolio_positions').update({
-    ...(price ?? {pricing_key:null,fund_units:null}), change_pct:null, change_compared_at:null,
+    ...(price ?? {pricing_key:null,fund_units:null}), fund_units_estimated:false, change_pct:null, change_compared_at:null,
     price_checked_at:price ? now : null, updated_at:now,
   }).eq('user_id',user.id).eq('id',row.id).eq('updated_at',row.updated_at).select('id').single()
   if (result.error) redirect(fail)

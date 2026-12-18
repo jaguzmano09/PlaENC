@@ -2,6 +2,8 @@
 
 ## Quote fallback — 2026-12-18
 
+Fund positions can retain an `fund_units_estimated` flag when the owner explicitly chooses approximate tracking from rounded units or an unconfirmed class. The portfolio allocation, accumulated total and position details identify these as approximate. The flag remains on scheduled updates and is cleared only when the member explicitly relinks the source with confirmed units, or removes the link. SFC values can lag the broker and do not account for subsequent deposits or withdrawals until the member updates their units.
+
 On December 18 the SFC dataset returned unique latest-cut identities for Acciones USA VOO (business code 123532, participation 800) and Accicuenta Mayor Riesgo (115128, participation 800), managed by Acciones y Valores. Published fund identity does not prove a member's class or units; linking still requires confirmation against the member's statement, and no units were inferred from a previously entered balance. A linked Trii position now labels `price_checked_at` as an attempt rather than claiming the attempt failed merely because it differs from the valuation timestamp.
 
 Production verification on December 18: at the owner's request an existing unvalued USD ETF was explicitly linked to its matching Trii US ticker without changing quantity or entering a price. A subsequent signed sync processed the connection successfully and stored a positive USD valuation. The saved time is the provider-query time, not a verified exchange observation time. A read-only authenticated-role check confirmed that the owner could read the position and a different synthetic subject could not. This does not verify a second user's OAuth journey, all assets, real-time quotes, or a non-Trii fallback.
