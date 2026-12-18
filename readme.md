@@ -117,6 +117,8 @@ Adding an investment starts with an optional name or ticker search. [OpenFIGI](h
 
 When a selected US/USD or Colombia/COP stock or ETF has no current Trii quote, members with market access can still opt into future quote attempts and enter a manual value. Unvalued positions are named in the allocation view and excluded from monetary totals until valued. A saved tracking request does not guarantee provider coverage.
 
+Read-only production checks on December 18 observed repeated successful weekday scheduler runs and a recent successful Trii sync. This does not prove coverage of every instrument; VXUS had no saved price or linked source when checked. See the portfolio specification for remaining isolation and provider-validation work.
+
 Trii stock quantities can arrive without a total value, with an explicit per-share price, or with neither. A fresh compatible stock quote supplies the current market value and per-unit price, even when the broker also reports an older total. If quote retrieval fails or returns an invalid/mismatched result, the broker-reported total or a valid holdings per-unit value remains the fallback. Historical charts use saved broker cuts by currency.
 
 The CSV template previews up to 100 manual positions across brokers before a single insert. Use semicolons and decimal points. Open-position comparisons use known positive costs and known valuations per currency. They exclude dividends and closed positions.
