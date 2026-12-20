@@ -38,3 +38,23 @@ test('rollover alone does not make an account active in the selected month', () 
   assert.equal(grouped.find((group) => group.id === 'assigned')?.activePeriodActivity, true)
   assert.equal(grouped.find((group) => group.id === 'movement')?.activePeriodActivity, true)
 })
+
+test('historical activity stays relevant but requires both an active account and an active pocket to count this period', () => {
+  const grouped = groupDashboardAccounts([
+    account('closed-account', false),
+    account('closed-pocket'),
+    account('current'),
+  ], [
+    destination('closed-account', 0, { hasActivity: true }),
+    destination('closed-pocket', 0, { hasActivity: true, isActive: false }),
+    destination('current', 0, { hasActivity: true }),
+  ])
+
+  assert.deepEqual(grouped.map(({ id, relevant, activePeriodActivity }) => ({
+    id, relevant, activePeriodActivity,
+  })), [
+    { id: 'current', relevant: true, activePeriodActivity: true },
+    { id: 'closed-pocket', relevant: true, activePeriodActivity: false },
+    { id: 'closed-account', relevant: true, activePeriodActivity: false },
+  ])
+})
