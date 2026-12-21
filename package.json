@@ -46,7 +46,7 @@
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.7.1",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^16.5.3",
     "postcss": "^8.5.28",
     "server-only": "^0.0.1",
     "supabase": "3.5.0",
